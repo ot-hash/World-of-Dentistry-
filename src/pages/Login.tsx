@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signIn, signUp } from "../lib/auth";
 
@@ -13,7 +13,7 @@ export default function Login() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
     setSuccess("");
@@ -25,7 +25,7 @@ export default function Login() {
           throw new Error("يرجى كتابة الاسم الكامل");
         }
 
-        const result = await signUp(email, password, fullName);
+        const result = await signUp(email, password, fullName.trim());
 
         if (!result.session) {
           setSuccess("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل.");
@@ -56,9 +56,7 @@ export default function Login() {
           <h1 className="text-3xl font-extrabold text-teal-700">
             Dental World
           </h1>
-          <p className="text-slate-500 mt-2">
-            عالم طب الأسنان
-          </p>
+          <p className="text-slate-500 mt-2">عالم طب الأسنان</p>
         </Link>
 
         <h2 className="text-2xl font-bold text-slate-800 mb-2">
@@ -82,6 +80,7 @@ export default function Login() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="اكتب اسمك الكامل"
+                autoComplete="name"
                 required
                 className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
               />
@@ -97,6 +96,7 @@ export default function Login() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="example@email.com"
+              autoComplete="email"
               required
               className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
             />
@@ -111,6 +111,7 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="أدخل كلمة المرور"
+              autoComplete={isRegister ? "new-password" : "current-password"}
               minLength={6}
               required
               className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
@@ -166,4 +167,4 @@ export default function Login() {
       </section>
     </main>
   );
-            }
+}
