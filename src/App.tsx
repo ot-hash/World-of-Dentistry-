@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  Link,
+} from "react-router-dom";
 import Login from "./pages/Login";
+import ClinicDetails from "./pages/ClinicDetails";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { supabase } from "./lib/supabase";
 
@@ -73,7 +80,11 @@ function Home() {
   );
 
   const specialties = useMemo(
-    () => [...new Set(dentists.map((dentist) => dentist.specialty).filter(Boolean))],
+    () => [
+      ...new Set(
+        dentists.map((dentist) => dentist.specialty).filter(Boolean)
+      ),
+    ],
     [dentists]
   );
 
@@ -136,7 +147,9 @@ function Home() {
         </section>
 
         <section className="bg-white rounded-3xl border shadow-sm p-6 mb-10">
-          <h2 className="text-xl font-bold mb-5">ابحث عن عيادة أو طبيب</h2>
+          <h2 className="text-xl font-bold mb-5">
+            ابحث عن عيادة أو طبيب
+          </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <input
@@ -153,7 +166,9 @@ function Home() {
             >
               <option value="">كل المدن</option>
               {cities.map((item) => (
-                <option key={item} value={item}>{item}</option>
+                <option key={item} value={item}>
+                  {item}
+                </option>
               ))}
             </select>
 
@@ -164,7 +179,9 @@ function Home() {
             >
               <option value="">كل التخصصات</option>
               {specialties.map((item) => (
-                <option key={item} value={item}>{item}</option>
+                <option key={item} value={item}>
+                  {item}
+                </option>
               ))}
             </select>
           </div>
@@ -183,7 +200,9 @@ function Home() {
 
         <section>
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-extrabold">العيادات المتاحة</h2>
+            <h2 className="text-2xl font-extrabold">
+              العيادات المتاحة
+            </h2>
             <span className="text-sm text-slate-500">
               {filteredClinics.length} عيادة
             </span>
@@ -222,7 +241,7 @@ function Home() {
               return (
                 <article
                   key={clinic.id}
-                  className="bg-white border rounded-3xl overflow-hidden shadow-sm"
+                  className="bg-white border rounded-3xl overflow-hidden shadow-sm hover:shadow-md transition-shadow"
                 >
                   {clinic.image_url ? (
                     <img
@@ -295,7 +314,9 @@ function Home() {
                               )}
 
                               <div>
-                                <p className="font-bold">{dentist.full_name}</p>
+                                <p className="font-bold">
+                                  {dentist.full_name}
+                                </p>
                                 <p className="text-sm text-teal-700">
                                   {dentist.specialty || "طبيب أسنان"}
                                 </p>
@@ -305,6 +326,13 @@ function Home() {
                         </div>
                       )}
                     </div>
+
+                    <Link
+                      to={`/clinic/${clinic.id}`}
+                      className="block text-center mt-6 bg-teal-700 hover:bg-teal-800 text-white rounded-xl py-3 font-bold"
+                    >
+                      عرض تفاصيل العيادة
+                    </Link>
                   </div>
                 </article>
               );
@@ -327,6 +355,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/clinic/:id" element={<ClinicDetails />} />
         <Route
           path="/appointments"
           element={
