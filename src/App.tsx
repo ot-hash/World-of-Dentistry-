@@ -1,73 +1,321 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { BrowserRouter, Routes, Route, Navigate, Link } from "react-router-dom";
 import Login from "./pages/Login";
 import ProtectedRoute from "./components/ProtectedRoute";
-import { useState } from "react";
+import { supabase } from "./lib/supabase";
+
+type Clinic = {
+  id: string;
+  name: string;
+  city: string;
+  address: string;
+  description: string;
+  phone: string;
+  image_url: string | null;
+  is_active: boolean;
+};
+
+type Dentist = {
+  id: string;
+  clinic_id: string;
+  full_name: string;
+  specialty: string;
+  bio: string;
+  image_url: string | null;
+  is_approved: boolean;
+};
 
 function Home() {
-  const [language, setLanguage] = useState<"ar" | "en">("ar");
-  const ar = language === "ar";
+  const [clinics, setClinics] = useState<Clinic[]>([]);
+  const [dentists, setDentists] = useState<Dentist[]>([]);
+  const [search, setSearch] = useState("");
+  const [city, setCity] = useState("");
+  const [specialty, setSpecialty] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    async function loadData() {
+      setLoading(true);
+      setError("");
+
+      const [clinicResult, dentistResult] = await Promise.all([
+        supabase
+          .from("clinics")
+          .select("id,name,city,address,description,phone,image_url,is_active")
+          .eq("is_active", true),
+        supabase
+          .from("dentists")
+          .select("id,clinic_id,full_name,specialty,bio,image_url,is_approved")
+          .eq("is_approved", true),
+      ]);
+
+      if (clinicResult.error || dentistResult.error) {
+        setError(
+          clinicResult.error?.message ||
+          dentistResult.error?.message ||
+          "تعذر تحميل البيانات"
+        );
+      } else {
+        setClinics((clinicResult.data || []) as Clinic[]);
+        setDentists((dentistResult.data || []) as Dentist[]);
+      }
+
+      setLoading(false);
+    }
+
+    loadData();
+  }, []);
+
+  const cities = useMemo(
+    () => [...new Set(clinics.map((clinic) => clinic.city).filter(Boolean))],
+    [clinics]
+  );
+
+  const specialties = useMemo(
+    () => [...new Set(dentists.map((dentist) => dentist.specialty).filter(Boolean))],
+    [dentists]
+  );
+
+  const filteredClinics = clinics.filter((clinic) => {
+    const clinicDentists = dentists.filter(
+      (dentist) => dentist.clinic_id === clinic.id
+    );
+
+    const matchesSearch =
+      !search ||
+      clinic.name.toLowerCase().includes(search.toLowerCase()) ||
+      clinic.city.toLowerCase().includes(search.toLowerCase()) ||
+      clinic.address.toLowerCase().includes(search.toLowerCase()) ||
+      clinicDentists.some((dentist) =>
+        dentist.full_name.toLowerCase().includes(search.toLowerCase())
+      );
+
+    const matchesCity = !city || clinic.city === city;
+
+    const matchesSpecialty =
+      !specialty ||
+      clinicDentists.some((dentist) => dentist.specialty === specialty);
+
+    return matchesSearch && matchesCity && matchesSpecialty;
+  });
 
   return (
-    <div dir={ar ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 text-slate-800">
-      <header className="bg-white border-b p-5">
-        <div className="max-w-6xl mx-auto flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-bold text-teal-700">Dental World</h1>
-            <p className="text-xs text-slate-500">عالم طب الأسنان</p>
-          </div>
-          <button
-            onClick={() => setLanguage(ar ? "en" : "ar")}
-            className="border rounded-xl px-4 py-2"
+    <div dir="rtl" className="min-h-screen bg-slate-50 text-slate-800">
+      <header className="bg-white border-b sticky top-0 z-10">
+        <div className="max-w-6xl mx-auto px-5 py-4 flex justify-between items-center">
+          <Link to="/" className="flex items-center gap-3">
+            <span className="text-3xl">🦷</span>
+            <div>
+              <h1 className="text-xl font-extrabold text-teal-700">
+                Dental World
+              </h1>
+              <p className="text-xs text-slate-500">عالم طب الأسنان</p>
+            </div>
+          </Link>
+
+          <Link
+            to="/login"
+            className="bg-teal-700 hover:bg-teal-800 text-white rounded-xl px-5 py-2 font-bold"
           >
-            {ar ? "English" : "العربية"}
-          </button>
+            تسجيل الدخول
+          </Link>
         </div>
       </header>
 
-      <nav className="bg-white border-b p-4">
-        <div className="max-w-6xl mx-auto flex flex-wrap gap-5">
-          <a href="/" className="font-semibold">{ar ? "الرئيسية" : "Home"}</a>
-          <a href="/login" className="font-semibold">{ar ? "تسجيل الدخول" : "Login"}</a>
-          <a href="/appointments" className="font-semibold">{ar ? "حجوزاتي" : "Appointments"}</a>
-        </div>
-      </nav>
-
-      <main className="max-w-6xl mx-auto px-5 py-12">
-        <section className="rounded-3xl bg-gradient-to-l from-teal-800 to-cyan-600 p-8 md:p-14 text-white">
+      <main className="max-w-6xl mx-auto px-5 py-10">
+        <section className="rounded-3xl bg-gradient-to-l from-teal-900 to-cyan-600 p-8 md:p-12 text-white mb-10">
           <p className="text-teal-100 mb-3">DENTAL WORLD · LIBYA</p>
-          <h2 className="text-3xl md:text-5xl font-bold mb-5">
-            {ar ? "مرحباً بك في عالم طب الأسنان" : "Welcome to Dental World"}
+          <h2 className="text-3xl md:text-5xl font-extrabold mb-5">
+            اعثر على طبيب أسنانك بسهولة
           </h2>
-          <p className="max-w-2xl leading-8 mb-8">
-            {ar
-              ? "منصة تجمع المرضى بأطباء وعيادات الأسنان وتسهل البحث وحجز المواعيد."
-              : "A platform connecting patients with dental clinics and dentists."}
+          <p className="leading-8 text-teal-50 max-w-2xl">
+            اكتشف عيادات الأسنان والأطباء في مختلف المدن الليبية، وابحث عن
+            التخصص المناسب لك.
           </p>
-          <a href="/login" className="inline-block bg-white text-teal-800 rounded-xl px-6 py-3 font-bold">
-            {ar ? "ابدأ الآن" : "Get Started"}
-          </a>
         </section>
 
-        <section className="mt-12">
-          <h2 className="text-2xl font-bold mb-6">
-            {ar ? "خدمات عالم طب الأسنان" : "Our Services"}
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {(ar
-              ? ["البحث عن الأطباء", "حجز المواعيد", "تقييم العيادات", "الدعم والمساعدة"]
-              : ["Find Dentists", "Book Appointments", "Clinic Reviews", "Support"]
-            ).map((item) => (
-              <div key={item} className="bg-white rounded-2xl p-6 border shadow-sm">
-                <div className="text-2xl mb-3">✦</div>
-                <h3 className="font-bold">{item}</h3>
-              </div>
-            ))}
+        <section className="bg-white rounded-3xl border shadow-sm p-6 mb-10">
+          <h2 className="text-xl font-bold mb-5">ابحث عن عيادة أو طبيب</h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="اسم العيادة أو الطبيب..."
+              className="w-full border border-slate-200 rounded-xl p-3 outline-none focus:border-teal-600"
+            />
+
+            <select
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              className="w-full border border-slate-200 rounded-xl p-3 bg-white"
+            >
+              <option value="">كل المدن</option>
+              {cities.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+
+            <select
+              value={specialty}
+              onChange={(e) => setSpecialty(e.target.value)}
+              className="w-full border border-slate-200 rounded-xl p-3 bg-white"
+            >
+              <option value="">كل التخصصات</option>
+              {specialties.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            onClick={() => {
+              setSearch("");
+              setCity("");
+              setSpecialty("");
+            }}
+            className="text-teal-700 font-bold mt-4"
+          >
+            مسح خيارات البحث
+          </button>
+        </section>
+
+        <section>
+          <div className="flex justify-between items-center mb-6">
+            <h2 className="text-2xl font-extrabold">العيادات المتاحة</h2>
+            <span className="text-sm text-slate-500">
+              {filteredClinics.length} عيادة
+            </span>
+          </div>
+
+          {loading && (
+            <p className="text-center py-16 text-slate-500">
+              جاري تحميل العيادات والأطباء...
+            </p>
+          )}
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 rounded-2xl p-5">
+              حدث خطأ أثناء تحميل البيانات: {error}
+            </div>
+          )}
+
+          {!loading && !error && filteredClinics.length === 0 && (
+            <div className="bg-white border rounded-2xl p-10 text-center">
+              <div className="text-5xl mb-4">🏥</div>
+              <h3 className="font-bold text-xl mb-2">
+                لا توجد عيادات متاحة حالياً
+              </h3>
+              <p className="text-slate-500">
+                ستظهر العيادات هنا عند إضافتها واعتمادها من الإدارة.
+              </p>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {filteredClinics.map((clinic) => {
+              const clinicDentists = dentists.filter(
+                (dentist) => dentist.clinic_id === clinic.id
+              );
+
+              return (
+                <article
+                  key={clinic.id}
+                  className="bg-white border rounded-3xl overflow-hidden shadow-sm"
+                >
+                  {clinic.image_url ? (
+                    <img
+                      src={clinic.image_url}
+                      alt={clinic.name}
+                      className="w-full h-48 object-cover"
+                    />
+                  ) : (
+                    <div className="h-40 bg-teal-50 flex items-center justify-center text-6xl">
+                      🏥
+                    </div>
+                  )}
+
+                  <div className="p-6">
+                    <h3 className="text-xl font-extrabold text-slate-800">
+                      {clinic.name}
+                    </h3>
+
+                    <p className="text-teal-700 mt-2 font-semibold">
+                      📍 {clinic.city}
+                    </p>
+
+                    {clinic.address && (
+                      <p className="text-slate-500 text-sm mt-2">
+                        العنوان: {clinic.address}
+                      </p>
+                    )}
+
+                    {clinic.description && (
+                      <p className="text-slate-600 leading-7 mt-3">
+                        {clinic.description}
+                      </p>
+                    )}
+
+                    {clinic.phone && (
+                      <a
+                        href={`tel:${clinic.phone}`}
+                        className="inline-block mt-3 text-teal-700 font-bold"
+                      >
+                        ☎ {clinic.phone}
+                      </a>
+                    )}
+
+                    <div className="border-t mt-5 pt-5">
+                      <h4 className="font-bold mb-3">
+                        أطباء العيادة ({clinicDentists.length})
+                      </h4>
+
+                      {clinicDentists.length === 0 ? (
+                        <p className="text-sm text-slate-400">
+                          لا يوجد أطباء معتمدون حالياً.
+                        </p>
+                      ) : (
+                        <div className="space-y-3">
+                          {clinicDentists.map((dentist) => (
+                            <div
+                              key={dentist.id}
+                              className="flex items-center gap-3 bg-slate-50 rounded-xl p-3"
+                            >
+                              {dentist.image_url ? (
+                                <img
+                                  src={dentist.image_url}
+                                  alt={dentist.full_name}
+                                  className="w-12 h-12 rounded-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-12 h-12 rounded-full bg-teal-100 flex items-center justify-center text-2xl">
+                                  👨‍⚕️
+                                </div>
+                              )}
+
+                              <div>
+                                <p className="font-bold">{dentist.full_name}</p>
+                                <p className="text-sm text-teal-700">
+                                  {dentist.specialty || "طبيب أسنان"}
+                                </p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
       </main>
 
-      <footer className="text-center text-slate-500 py-8">
-        © {new Date().getFullYear()} Dental World
+      <footer className="bg-slate-900 text-slate-300 text-center py-8 mt-16">
+        © {new Date().getFullYear()} Dental World – عالم طب الأسنان
+        <p className="text-sm mt-2">صحتك وابتسامتك تهمنا</p>
       </footer>
     </div>
   );
@@ -83,7 +331,9 @@ function App() {
           path="/appointments"
           element={
             <ProtectedRoute>
-              <div className="p-8 text-center">صفحة حجوزات المريض قيد التطوير</div>
+              <div className="p-8 text-center">
+                صفحة حجوزات المريض قيد التطوير
+              </div>
             </ProtectedRoute>
           }
         />
@@ -94,3 +344,4 @@ function App() {
 }
 
 export default App;
+      
