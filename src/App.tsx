@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import Login from "./pages/Login";
 import ClinicDetails from "./pages/ClinicDetails";
+import DentistSchedule from "./pages/DentistSchedule";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { supabase } from "./lib/supabase";
 
@@ -356,6 +357,7 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/clinic/:id" element={<ClinicDetails />} />
+
         <Route
           path="/appointments"
           element={
@@ -366,6 +368,16 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+        <Route
+          path="/dentist/schedule"
+          element={
+            <ProtectedRoute>
+              <DentistSchedule />
+            </ProtectedRoute>
+          }
+        />
+
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
@@ -373,4 +385,3 @@ function App() {
 }
 
 export default App;
-      
