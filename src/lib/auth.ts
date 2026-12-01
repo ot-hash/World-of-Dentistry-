@@ -1,4 +1,5 @@
-import { supabase } from "./supabase";
+
+import { supabase, setRememberMeStorage } from "./supabase";
 
 export async function signUp(
   email: string,
@@ -22,8 +23,11 @@ export async function signUp(
 
 export async function signIn(
   email: string,
-  password: string
+  password: string,
+  rememberMe: boolean = true
 ) {
+  setRememberMeStorage(rememberMe);
+
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
     password,
