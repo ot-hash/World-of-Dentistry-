@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 
-const WARNING_TIME = 55 * 60 * 1000;
-const LOGOUT_TIME = 60 * 60 * 1000;
+const WARNING_TIME = 55 * 1000;
+const LOGOUT_TIME = 60 * 1000;
 
 export default function SessionManager() {
   const [showWarning, setShowWarning] = useState(false);
