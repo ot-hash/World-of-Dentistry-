@@ -11,6 +11,7 @@ import ClinicDetails from "./pages/ClinicDetails";
 import DentistSchedule from "./pages/DentistSchedule";
 import ProtectedRoute from "./components/ProtectedRoute";
 import HomeAccountButton from "./components/HomeAccountButton";
+import SessionManager from "./components/SessionManager";
 import { supabase } from "./lib/supabase";
 
 type Clinic = {
@@ -349,6 +350,8 @@ function Home() {
 function App() {
   return (
     <BrowserRouter>
+      <SessionManager />
+
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
@@ -381,3 +384,4 @@ function App() {
 }
 
 export default App;
+        
