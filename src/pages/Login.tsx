@@ -1,4 +1,3 @@
-
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signIn, signUp } from "../lib/auth";
@@ -11,6 +10,7 @@ export default function Login() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -27,7 +27,11 @@ export default function Login() {
           throw new Error("يرجى كتابة الاسم الكامل");
         }
 
-        const result = await signUp(email, password, fullName.trim());
+        const result = await signUp(
+          email,
+          password,
+          fullName.trim()
+        );
 
         if (!result.session) {
           setSuccess(
@@ -37,19 +41,25 @@ export default function Login() {
           navigate("/appointments");
         }
       } else {
-        const result = await signIn(email, password);
+        const result = await signIn(
+          email,
+          password,
+          rememberMe
+        );
+
         const user = result.user;
 
         if (!user) {
           throw new Error("تعذر التحقق من الحساب");
         }
 
-        const { data: dentist, error: dentistError } = await supabase
-          .from("dentists")
-          .select("id")
-          .eq("user_id", user.id)
-          .eq("is_approved", true)
-          .maybeSingle();
+        const { data: dentist, error: dentistError } =
+          await supabase
+            .from("dentists")
+            .select("id")
+            .eq("user_id", user.id)
+            .eq("is_approved", true)
+            .maybeSingle();
 
         if (dentistError) {
           throw dentistError;
@@ -63,7 +73,9 @@ export default function Login() {
       }
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "حدث خطأ، حاول مرة أخرى"
+        err instanceof Error
+          ? err.message
+          : "حدث خطأ، حاول مرة أخرى"
       );
     } finally {
       setLoading(false);
@@ -81,7 +93,9 @@ export default function Login() {
           <h1 className="text-3xl font-extrabold text-teal-700">
             Dental World
           </h1>
-          <p className="text-slate-500 mt-2">عالم طب الأسنان</p>
+          <p className="text-slate-500 mt-2">
+            عالم طب الأسنان
+          </p>
         </Link>
 
         <h2 className="text-2xl font-bold text-slate-800 mb-2">
@@ -136,12 +150,26 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="أدخل كلمة المرور"
-              autoComplete={isRegister ? "new-password" : "current-password"}
+              autoComplete={
+                isRegister ? "new-password" : "current-password"
+              }
               minLength={6}
               required
               className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
             />
           </div>
+
+          {!isRegister && (
+            <label className="flex items-center gap-3 text-sm text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="w-4 h-4 accent-teal-700"
+              />
+              <span>تذكرني على هذا الجهاز</span>
+            </label>
+          )}
 
           {error && (
             <p className="text-sm text-red-600 bg-red-50 p-3 rounded-xl">
@@ -192,4 +220,4 @@ export default function Login() {
       </section>
     </main>
   );
-}
+      }
