@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 
 type Schedule = {
@@ -10,6 +10,15 @@ type Schedule = {
   end_time: string;
   slot_duration_minutes: number;
   is_active: boolean;
+};
+
+type Notification = {
+  id: string;
+  title: string;
+  message: string;
+  type: string;
+  is_read: boolean;
+  created_at: string;
 };
 
 const days = [
@@ -23,19 +32,44 @@ const days = [
 ];
 
 export default function DentistSchedule() {
+  const navigate = useNavigate();
+
+  const [userId, setUserId] = useState("");
   const [dentistId, setDentistId] = useState("");
   const [dentistName, setDentistName] = useState("");
   const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+
   const [day, setDay] = useState("0");
   const [start, setStart] = useState("09:00");
   const [end, setEnd] = useState("17:00");
   const [duration, setDuration] = useState("30");
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  async function loadData() {
+  const unreadCount = notifications.filter(
+    (item) => !item.is_read
+  ).length;
+
+  const loadNotifications = useCallback(async (currentUserId: string) => {
+    const { data, error: notificationError } = await supabase
+      .from("notifications")
+      .select("id,title,message,type,is_read,created_at")
+      .eq("user_id", currentUserId)
+      .order("created_at", { ascending: false })
+      .limit(30);
+
+    if (!notificationError) {
+      setNotifications((data || []) as Notification[]);
+    }
+  }, []);
+
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError("");
 
@@ -47,6 +81,8 @@ export default function DentistSchedule() {
       setLoading(false);
       return;
     }
+
+    setUserId(authData.user.id);
 
     const { data: dentist, error: dentistError } = await supabase
       .from("dentists")
@@ -77,12 +113,93 @@ export default function DentistSchedule() {
       setSchedules((data || []) as Schedule[]);
     }
 
+    await loadNotifications(authData.user.id);
     setLoading(false);
-  }
+  }, [loadNotifications]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    const channel = supabase
+      .channel("doctor-notifications-" + userId)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "notifications",
+          filter: "user_id=eq." + userId,
+        },
+        () => {
+          loadNotifications(userId);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId, loadNotifications]);
+
+  async function handleLogout() {
+    const confirmed = window.confirm("هل تريد تسجيل الخروج؟");
+    if (!confirmed) return;
+
+    setLoggingOut(true);
+
+    try {
+      const { error: logoutError } = await supabase.auth.signOut();
+
+      if (logoutError) throw logoutError;
+
+      navigate("/login", { replace: true });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "تعذر تسجيل الخروج."
+      );
+      setLoggingOut(false);
+    }
+  }
+
+  async function markAsRead(id: string) {
+    const { error: updateError } = await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("id", id)
+      .eq("user_id", userId);
+
+    if (updateError) {
+      setError("تعذر تحديث الإشعار: " + updateError.message);
+      return;
+    }
+
+    setNotifications((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, is_read: true } : item
+      )
+    );
+  }
+
+  async function markAllAsRead() {
+    const { error: updateError } = await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("user_id", userId)
+      .eq("is_read", false);
+
+    if (updateError) {
+      setError("تعذر تحديث الإشعارات.");
+      return;
+    }
+
+    setNotifications((current) =>
+      current.map((item) => ({ ...item, is_read: true }))
+    );
+  }
 
   async function addSchedule() {
     setError("");
@@ -133,10 +250,7 @@ export default function DentistSchedule() {
   }
 
   async function deleteSchedule(id: string) {
-    const confirmed = window.confirm(
-      "هل تريد حذف فترة العمل هذه؟"
-    );
-
+    const confirmed = window.confirm("هل تريد حذف فترة العمل هذه؟");
     if (!confirmed) return;
 
     setError("");
@@ -157,32 +271,137 @@ export default function DentistSchedule() {
   }
 
   return (
-    <main
-      dir="rtl"
-      className="min-h-screen bg-slate-50 text-slate-800"
-    >
-      <header className="bg-white border-b">
-        <div className="max-w-5xl mx-auto px-5 py-5 flex justify-between items-center">
-          <Link to="/" className="text-xl font-extrabold text-teal-700">
-            🦷 Dental World
+    <main dir="rtl" className="min-h-screen bg-slate-50 text-slate-800">
+      <header className="bg-white border-b shadow-sm sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
+          <Link to="/" className="flex items-center gap-2">
+            <span className="text-3xl">🦷</span>
+            <div>
+              <h1 className="font-extrabold text-xl text-teal-700">
+                Dental World
+              </h1>
+              <p className="text-xs text-slate-500">عالم طب الأسنان</p>
+            </div>
           </Link>
-          <Link to="/" className="text-sm text-slate-600 font-bold">
-            الرئيسية
-          </Link>
+
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <button
+                onClick={() => setShowNotifications(!showNotifications)}
+                aria-label="الإشعارات"
+                className="relative w-11 h-11 rounded-xl border bg-white hover:bg-slate-50 flex items-center justify-center text-xl"
+              >
+                🔔
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -left-1 min-w-5 h-5 px-1 rounded-full bg-red-600 text-white text-xs font-extrabold flex items-center justify-center">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {showNotifications && (
+                <div className="absolute left-0 top-14 w-80 max-w-[90vw] bg-white border shadow-xl rounded-2xl overflow-hidden z-50">
+                  <div className="p-4 border-b flex justify-between items-center">
+                    <h3 className="font-extrabold">الإشعارات</h3>
+                    {unreadCount > 0 && (
+                      <button
+                        onClick={markAllAsRead}
+                        className="text-xs text-teal-700 font-bold"
+                      >
+                        قراءة الكل
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-80 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="p-6 text-center text-sm text-slate-500">
+                        لا توجد إشعارات حتى الآن.
+                      </p>
+                    ) : (
+                      notifications.map((item) => (
+                        <button
+                          key={item.id}
+                          onClick={() => {
+                            if (!item.is_read) markAsRead(item.id);
+                          }}
+                          className={`w-full text-right p-4 border-b hover:bg-slate-50 ${
+                            !item.is_read ? "bg-teal-50" : "bg-white"
+                          }`}
+                        >
+                          <div className="flex justify-between gap-2">
+                            <span className="font-bold text-sm">
+                              {item.title}
+                            </span>
+                            {!item.is_read && (
+                              <span className="w-2 h-2 rounded-full bg-red-600 mt-1 shrink-0" />
+                            )}
+                          </div>
+                          <p className="text-sm text-slate-600 mt-1">
+                            {item.message}
+                          </p>
+                          <p className="text-xs text-slate-400 mt-2">
+                            {new Date(item.created_at).toLocaleString("ar-LY")}
+                          </p>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="rounded-xl bg-red-50 border border-red-100 text-red-700 px-3 py-2 text-sm font-bold hover:bg-red-100 disabled:opacity-50"
+            >
+              {loggingOut ? "..." : "تسجيل الخروج"}
+            </button>
+          </div>
         </div>
       </header>
 
-      <div className="max-w-5xl mx-auto px-5 py-8">
-        <section className="mb-8">
-          <p className="text-teal-700 font-bold mb-2">
+      <div className="max-w-6xl mx-auto px-4 py-8">
+        <section className="rounded-3xl bg-gradient-to-l from-teal-950 to-teal-700 text-white p-6 md:p-9 mb-8 shadow-lg">
+          <p className="text-teal-200 font-bold mb-2">
             لوحة تحكم الطبيب
           </p>
-          <h1 className="text-3xl font-extrabold">
-            إدارة أوقات العمل
+          <h1 className="text-3xl md:text-4xl font-extrabold">
+            أهلاً بك، {dentistName || "دكتورنا"}
           </h1>
-          <p className="text-slate-500 mt-2">
-            {dentistName || "جاري تحميل بيانات الطبيب..."}
+          <p className="text-teal-100 mt-3">
+            إدارة أوقات العمل ومتابعة الإشعارات من مكان واحد.
           </p>
+          <Link
+            to="/"
+            className="inline-block mt-5 bg-white text-teal-800 rounded-xl px-5 py-3 font-bold hover:bg-teal-50"
+          >
+            العودة إلى الرئيسية
+          </Link>
+        </section>
+
+        <section className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
+          <div className="bg-white rounded-2xl border p-5 shadow-sm">
+            <p className="text-sm text-slate-500">فترات العمل</p>
+            <p className="text-3xl font-extrabold text-teal-700 mt-2">
+              {schedules.length}
+            </p>
+          </div>
+
+          <div className="bg-white rounded-2xl border p-5 shadow-sm">
+            <p className="text-sm text-slate-500">إشعارات غير مقروءة</p>
+            <p className="text-3xl font-extrabold text-red-600 mt-2">
+              {unreadCount}
+            </p>
+          </div>
+
+          <div className="bg-white rounded-2xl border p-5 shadow-sm col-span-2 md:col-span-1">
+            <p className="text-sm text-slate-500">حالة الحساب</p>
+            <p className="text-lg font-extrabold text-green-700 mt-2">
+              ✓ طبيب معتمد
+            </p>
+          </div>
         </section>
 
         {loading && (
@@ -197,12 +416,26 @@ export default function DentistSchedule() {
           </div>
         )}
 
+        {message && (
+          <div className="bg-green-50 border border-green-200 text-green-700 rounded-xl p-4 mb-6">
+            {message}
+          </div>
+        )}
+
         {!loading && dentistId && (
           <>
-            <section className="bg-white rounded-3xl border shadow-sm p-6 mb-8">
-              <h2 className="text-xl font-extrabold mb-6">
-                إضافة فترة عمل جديدة
-              </h2>
+            <section className="bg-white rounded-3xl border shadow-sm p-6 md:p-8 mb-8">
+              <div className="mb-6">
+                <p className="text-teal-700 font-bold text-sm">
+                  إعدادات العيادة
+                </p>
+                <h2 className="text-2xl font-extrabold mt-1">
+                  إضافة فترة عمل جديدة
+                </h2>
+                <p className="text-slate-500 text-sm mt-2">
+                  حدد يوم وساعات استقبال المرضى ومدة كل موعد.
+                </p>
+              </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <label className="font-bold text-sm">
@@ -210,7 +443,7 @@ export default function DentistSchedule() {
                   <select
                     value={day}
                     onChange={(e) => setDay(e.target.value)}
-                    className="block w-full mt-2 border rounded-xl p-3 bg-white"
+                    className="block w-full mt-2 border border-slate-200 rounded-xl p-3 bg-white"
                   >
                     {days.map((name, index) => (
                       <option key={index} value={index}>
@@ -225,7 +458,7 @@ export default function DentistSchedule() {
                   <select
                     value={duration}
                     onChange={(e) => setDuration(e.target.value)}
-                    className="block w-full mt-2 border rounded-xl p-3 bg-white"
+                    className="block w-full mt-2 border border-slate-200 rounded-xl p-3 bg-white"
                   >
                     <option value="30">30 دقيقة</option>
                     <option value="45">45 دقيقة</option>
@@ -239,7 +472,7 @@ export default function DentistSchedule() {
                     type="time"
                     value={start}
                     onChange={(e) => setStart(e.target.value)}
-                    className="block w-full mt-2 border rounded-xl p-3"
+                    className="block w-full mt-2 border border-slate-200 rounded-xl p-3"
                   />
                 </label>
 
@@ -249,7 +482,7 @@ export default function DentistSchedule() {
                     type="time"
                     value={end}
                     onChange={(e) => setEnd(e.target.value)}
-                    className="block w-full mt-2 border rounded-xl p-3"
+                    className="block w-full mt-2 border border-slate-200 rounded-xl p-3"
                   />
                 </label>
               </div>
@@ -259,20 +492,24 @@ export default function DentistSchedule() {
                 disabled={saving}
                 className="w-full mt-6 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white rounded-xl py-3 font-bold"
               >
-                {saving ? "جاري الحفظ..." : "إضافة فترة العمل"}
+                {saving ? "جاري الحفظ..." : "+ إضافة فترة العمل"}
               </button>
-
-              {message && (
-                <p className="text-green-700 bg-green-50 rounded-xl p-3 mt-4">
-                  {message}
-                </p>
-              )}
             </section>
 
-            <section className="bg-white rounded-3xl border shadow-sm p-6">
-              <h2 className="text-xl font-extrabold mb-5">
-                جدول العمل الحالي
-              </h2>
+            <section className="bg-white rounded-3xl border shadow-sm p-6 md:p-8">
+              <div className="flex justify-between items-center mb-6">
+                <div>
+                  <p className="text-teal-700 font-bold text-sm">
+                    جدول العيادة
+                  </p>
+                  <h2 className="text-2xl font-extrabold mt-1">
+                    أوقات العمل الحالية
+                  </h2>
+                </div>
+                <span className="bg-teal-50 text-teal-800 rounded-full px-3 py-1 text-sm font-bold">
+                  {schedules.length} فترة
+                </span>
+              </div>
 
               {schedules.length === 0 ? (
                 <p className="text-center text-slate-500 py-8">
@@ -283,13 +520,13 @@ export default function DentistSchedule() {
                   {schedules.map((item) => (
                     <article
                       key={item.id}
-                      className="border rounded-2xl p-4 flex flex-wrap justify-between items-center gap-4"
+                      className="border border-slate-200 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-4"
                     >
                       <div>
-                        <h3 className="font-extrabold">
+                        <h3 className="font-extrabold text-lg">
                           {days[item.day_of_week]}
                         </h3>
-                        <p className="text-sm text-slate-600 mt-1">
+                        <p className="text-slate-600 mt-1">
                           {item.start_time.slice(0, 5)} –{" "}
                           {item.end_time.slice(0, 5)}
                         </p>
@@ -300,7 +537,7 @@ export default function DentistSchedule() {
 
                       <button
                         onClick={() => deleteSchedule(item.id)}
-                        className="text-red-600 border border-red-200 rounded-xl px-4 py-2 font-bold"
+                        className="text-red-600 border border-red-200 rounded-xl px-4 py-2 font-bold hover:bg-red-50"
                       >
                         حذف الفترة
                       </button>
@@ -312,6 +549,11 @@ export default function DentistSchedule() {
           </>
         )}
       </div>
+
+      <footer className="text-center text-slate-400 text-sm py-8">
+        Dental World © {new Date().getFullYear()} – عالم طب الأسنان
+      </footer>
     </main>
   );
-      }
+                                        }
+    
