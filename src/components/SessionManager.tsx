@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 
 const WARNING_TIME = 55 * 1000;
 const LOGOUT_TIME = 60 * 1000;
 
 export default function SessionManager() {
+  const navigate = useNavigate();
+
   const [showWarning, setShowWarning] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(5 * 60);
 
@@ -41,9 +44,9 @@ export default function SessionManager() {
     } finally {
       authenticated.current = false;
       loggingOut.current = false;
-      window.location.replace("/login?reason=idle");
+      navigate("/login?reason=idle", { replace: true });
     }
-  }, [clearTimers]);
+  }, [clearTimers, navigate]);
 
   const checkInactivity = useCallback(() => {
     if (!authenticated.current) return;
@@ -56,7 +59,7 @@ export default function SessionManager() {
       return;
     }
 
-    if (remaining <= 5 * 60 * 1000) {
+    if (remaining <= LOGOUT_TIME - WARNING_TIME) {
       setShowWarning(true);
       setSecondsLeft(Math.ceil(remaining / 1000));
     }
