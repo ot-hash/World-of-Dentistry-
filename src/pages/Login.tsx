@@ -1,6 +1,8 @@
+
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signIn, signUp } from "../lib/auth";
+import { supabase } from "../lib/supabase";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -28,13 +30,36 @@ export default function Login() {
         const result = await signUp(email, password, fullName.trim());
 
         if (!result.session) {
-          setSuccess("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل.");
+          setSuccess(
+            "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل."
+          );
         } else {
-          navigate("/");
+          navigate("/appointments");
         }
       } else {
-        await signIn(email, password);
-        navigate("/");
+        const result = await signIn(email, password);
+        const user = result.user;
+
+        if (!user) {
+          throw new Error("تعذر التحقق من الحساب");
+        }
+
+        const { data: dentist, error: dentistError } = await supabase
+          .from("dentists")
+          .select("id")
+          .eq("user_id", user.id)
+          .eq("is_approved", true)
+          .maybeSingle();
+
+        if (dentistError) {
+          throw dentistError;
+        }
+
+        if (dentist) {
+          navigate("/dentist/schedule");
+        } else {
+          navigate("/appointments");
+        }
       }
     } catch (err) {
       setError(
