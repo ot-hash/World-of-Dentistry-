@@ -10,6 +10,7 @@ import Login from "./pages/Login";
 import ClinicDetails from "./pages/ClinicDetails";
 import DentistSchedule from "./pages/DentistSchedule";
 import ProtectedRoute from "./components/ProtectedRoute";
+import HomeAccountButton from "./components/HomeAccountButton";
 import { supabase } from "./lib/supabase";
 
 type Clinic = {
@@ -126,12 +127,7 @@ function Home() {
             </div>
           </Link>
 
-          <Link
-            to="/login"
-            className="bg-teal-700 hover:bg-teal-800 text-white rounded-xl px-5 py-2 font-bold"
-          >
-            تسجيل الدخول
-          </Link>
+          <HomeAccountButton />
         </div>
       </header>
 
