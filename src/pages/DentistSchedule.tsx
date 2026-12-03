@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import ConfirmationDialog from "../components/ConfirmationDialog";
+import { Bell, X } from "lucide-react";
 
 type Schedule = {
   id: string;
@@ -56,6 +57,8 @@ export default function DentistSchedule() {
   const [newTime, setNewTime] = useState("10:00");
   const [appointmentBusy, setAppointmentBusy] = useState<string | null>(null);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [selectedNotifications, setSelectedNotifications] = useState<string[]>([]);
+  const [notificationBusy, setNotificationBusy] = useState(false);
   const [confirmation, setConfirmation] = useState<{ title: string; message: string; confirmLabel: string; tone: "danger" | "success"; action: () => void } | null>(null);
 
   const [day, setDay] = useState("0");
@@ -83,6 +86,7 @@ export default function DentistSchedule() {
 
     if (!notificationError) {
       setNotifications((data || []) as Notification[]);
+      setSelectedNotifications(current => current.filter(id => (data || []).some((item: any) => item.id === id)));
     }
   }, []);
 
@@ -226,7 +230,25 @@ export default function DentistSchedule() {
   async function deleteNotification(id: string) {
     const { error: deleteError } = await supabase.from("notifications").delete().eq("id", id).eq("user_id", userId);
     if (deleteError) setError("تعذر حذف الإشعار: " + deleteError.message);
-    else setNotifications(current => current.filter(item => item.id !== id));
+    else { setNotifications(current => current.filter(item => item.id !== id)); setSelectedNotifications(current => current.filter(itemId => itemId !== id)); }
+  }
+
+  async function deleteSelectedNotifications() {
+    if (!selectedNotifications.length || notificationBusy) return;
+    setNotificationBusy(true); setError("");
+    const { error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId).in("id", selectedNotifications);
+    if (deleteError) setError("تعذر حذف الإشعارات المحددة: " + deleteError.message);
+    else { setNotifications(current => current.filter(item => !selectedNotifications.includes(item.id))); setSelectedNotifications([]); }
+    setNotificationBusy(false);
+  }
+
+  async function deleteAllNotifications() {
+    if (!notifications.length || notificationBusy) return;
+    setNotificationBusy(true); setError("");
+    const { error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId);
+    if (deleteError) setError("تعذر حذف كل الإشعارات: " + deleteError.message);
+    else { setNotifications([]); setSelectedNotifications([]); }
+    setNotificationBusy(false);
   }
 
   async function markAllAsRead() {
@@ -385,53 +407,21 @@ export default function DentistSchedule() {
               </button>
 
               {showNotifications && (
-                <div className="absolute left-0 top-14 w-80 max-w-[90vw] bg-white border shadow-xl rounded-2xl overflow-hidden z-50">
-                  <div className="p-4 border-b flex justify-between items-center">
-                    <h3 className="font-extrabold">الإشعارات</h3>
-                    {unreadCount > 0 && (
-                      <button
-                        onClick={markAllAsRead}
-                        className="text-xs text-teal-700 font-bold"
-                      >
-                        قراءة الكل
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="max-h-80 overflow-y-auto">
-                    {notifications.length === 0 ? (
-                      <p className="p-6 text-center text-sm text-slate-500">
-                        لا توجد إشعارات حتى الآن.
-                      </p>
-                    ) : (
-                      notifications.map((item) => (
-                        <button
-                          key={item.id}
-                          onClick={() => {
-                            if (!item.is_read) markAsRead(item.id);
-                          }}
-                          className={`w-full text-right p-4 border-b hover:bg-slate-50 ${
-                            !item.is_read ? "bg-teal-50" : "bg-white"
-                          }`}
-                        >
-                          <div className="flex justify-between gap-2">
-                            <span className="font-bold text-sm">
-                              {item.title}
-                            </span>
-                            {!item.is_read && (
-                              <span className="w-2 h-2 rounded-full bg-red-600 mt-1 shrink-0" />
-                            )}
-                          </div>
-                          <p className="text-sm text-slate-600 mt-1">
-                            {item.message}
-                          </p>
-                          <div className="mt-2 flex items-center justify-between gap-2">
-                            <p className="text-xs text-slate-400">{new Date(item.created_at).toLocaleString("ar-LY")}</p>
-                            <span role="button" tabIndex={0} onClick={(event) => { event.stopPropagation(); void deleteNotification(item.id); }} onKeyDown={(event) => { if (event.key === "Enter") { event.stopPropagation(); void deleteNotification(item.id); } }} className="text-xs font-bold text-rose-600">حذف</span>
-                          </div>
-                        </button>
-                      ))
-                    )}
+                <div className="absolute right-0 top-12 z-[60] w-[min(22rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                  <div className="flex items-center justify-between gap-2 border-b p-3"><h3 className="text-sm font-extrabold">الإشعارات</h3><button onClick={() => setShowNotifications(false)} aria-label="إغلاق" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><X size={18}/></button></div>
+                  {notifications.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50 px-3 py-2 text-[11px]">
+                    <label className="flex items-center gap-2 font-bold text-slate-600"><input type="checkbox" checked={notifications.length > 0 && selectedNotifications.length === notifications.length} onChange={(e) => setSelectedNotifications(e.target.checked ? notifications.map(n => n.id) : [])}/> تحديد الكل</label>
+                    <div className="flex flex-wrap items-center gap-3"><button onClick={() => void markAllAsRead()} className="font-bold text-teal-700">قراءة الكل</button><button disabled={notificationBusy || !selectedNotifications.length} onClick={() => void deleteSelectedNotifications()} className="font-bold text-rose-600 disabled:opacity-40">حذف المحدد ({selectedNotifications.length})</button><button disabled={notificationBusy} onClick={() => void deleteAllNotifications()} className="font-bold text-rose-700 disabled:opacity-40">حذف الكل</button></div>
+                  </div>}
+                  <div className="max-h-[min(65vh,24rem)] overflow-y-auto">
+                    {notifications.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">لا توجد إشعارات حتى الآن.</p> : notifications.map(item => (
+                      <div key={item.id} className={`border-b p-3 ${item.is_read ? "bg-white" : "bg-teal-50"}`}>
+                        <div className="flex items-start gap-2"><input type="checkbox" aria-label="تحديد الإشعار" checked={selectedNotifications.includes(item.id)} onChange={e => setSelectedNotifications(current => e.target.checked ? [...current,item.id] : current.filter(id => id !== item.id))} className="mt-1 shrink-0"/>
+                          <button onClick={() => { if (!item.is_read) void markAsRead(item.id); }} className="min-w-0 flex-1 text-right"><div className="flex items-center justify-between gap-2"><span className="text-sm font-bold">{item.title}</span>{!item.is_read && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-red-600"/>}</div><p className="mt-1 text-xs leading-5 text-slate-600">{item.message}</p><p className="mt-2 text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString("ar-LY")}</p></button>
+                          <button onClick={() => void deleteNotification(item.id)} className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50">حذف</button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
