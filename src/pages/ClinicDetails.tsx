@@ -1,206 +1,140 @@
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 
-type Clinic = {
-  id: string;
-  name: string;
-  city: string;
-  address: string;
-  description: string;
-  phone: string;
-  image_url: string | null;
-};
-
-type Dentist = {
-  id: string;
-  full_name: string;
-  specialty: string;
-  bio: string;
-  image_url: string | null;
-};
+type Clinic = { id: string; name: string; city: string; address: string; description: string; phone: string; image_url: string | null };
+type Dentist = { id: string; full_name: string; specialty: string; bio: string; image_url: string | null };
+type Schedule = { id: string; dentist_id: string; day_of_week: number; start_time: string; end_time: string; slot_duration_minutes: number; is_active: boolean };
+type Slot = { time: string; available: boolean };
+const days = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+const timeToMinutes = (value: string) => { const [h, m] = value.slice(0, 5).split(":").map(Number); return h * 60 + m; };
+const minutesToTime = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+const todayString = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 export default function ClinicDetails() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [clinic, setClinic] = useState<Clinic | null>(null);
   const [dentists, setDentists] = useState<Dentist[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [bookingDentist, setBookingDentist] = useState<string | null>(null);
+  const [date, setDate] = useState(todayString());
+  const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [bookedTimes, setBookedTimes] = useState<string[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [selectedTime, setSelectedTime] = useState("");
+  const [notes, setNotes] = useState("");
+  const [booking, setBooking] = useState(false);
+  const [bookingMessage, setBookingMessage] = useState("");
+  const [bookingError, setBookingError] = useState("");
 
   useEffect(() => {
     async function loadClinic() {
-      if (!id) {
-        setError("رابط العيادة غير صحيح");
-        setLoading(false);
-        return;
-      }
-
+      if (!id) { setError("رابط العيادة غير صحيح"); setLoading(false); return; }
       const [clinicResult, dentistResult] = await Promise.all([
-        supabase
-          .from("clinics")
-          .select("id,name,city,address,description,phone,image_url")
-          .eq("id", id)
-          .eq("is_active", true)
-          .maybeSingle(),
-
-        supabase
-          .from("dentists")
-          .select("id,full_name,specialty,bio,image_url")
-          .eq("clinic_id", id)
-          .eq("is_approved", true),
+        supabase.from("clinics").select("id,name,city,address,description,phone,image_url").eq("id", id).eq("is_active", true).maybeSingle(),
+        supabase.from("dentists").select("id,full_name,specialty,bio,image_url").eq("clinic_id", id).eq("is_approved", true),
       ]);
-
-      if (clinicResult.error || dentistResult.error) {
-        setError("تعذر تحميل معلومات العيادة. حاول مرة أخرى.");
-      } else if (!clinicResult.data) {
-        setError("العيادة غير موجودة أو غير متاحة حالياً.");
-      } else {
-        setClinic(clinicResult.data as Clinic);
-        setDentists((dentistResult.data || []) as Dentist[]);
-      }
-
+      if (clinicResult.error || dentistResult.error) setError("تعذر تحميل معلومات العيادة. حاول مرة أخرى.");
+      else if (!clinicResult.data) setError("العيادة غير موجودة أو غير متاحة حالياً.");
+      else { setClinic(clinicResult.data as Clinic); setDentists((dentistResult.data || []) as Dentist[]); }
       setLoading(false);
     }
-
-    loadClinic();
+    void loadClinic();
   }, [id]);
 
-  if (loading) {
-    return (
-      <div dir="rtl" className="min-h-screen flex items-center justify-center">
-        جاري تحميل معلومات العيادة...
-      </div>
-    );
+  useEffect(() => {
+    let cancelled = false;
+    async function loadSlots() {
+      if (!bookingDentist || !date) return;
+      setSlotsLoading(true); setBookingError(""); setBookingMessage(""); setSelectedTime("");
+      const weekday = new Date(date + "T12:00:00").getDay();
+      const [scheduleResult, appointmentResult] = await Promise.all([
+        supabase.from("dentist_working_hours").select("id,dentist_id,day_of_week,start_time,end_time,slot_duration_minutes,is_active").eq("dentist_id", bookingDentist).eq("day_of_week", weekday).eq("is_active", true).order("start_time"),
+        supabase.from("appointments").select("appointment_time,status").eq("dentist_id", bookingDentist).eq("appointment_date", date).not("status", "in", '("cancelled","rejected")'),
+      ]);
+      if (cancelled) return;
+      if (scheduleResult.error) setBookingError("تعذر تحميل أوقات الطبيب: " + scheduleResult.error.message);
+      else if (appointmentResult.error) setBookingError("تعذر التحقق من المواعيد المحجوزة: " + appointmentResult.error.message);
+      setSchedules((scheduleResult.data || []) as Schedule[]);
+      setBookedTimes((appointmentResult.data || []).map((item: { appointment_time: string }) => item.appointment_time.slice(0, 5)));
+      setSlotsLoading(false);
+    }
+    void loadSlots();
+    return () => { cancelled = true; };
+  }, [bookingDentist, date]);
+
+  const slots = useMemo<Slot[]>(() => {
+    const occupied = new Set(bookedTimes);
+    const now = new Date();
+    return schedules.flatMap((schedule) => {
+      const start = timeToMinutes(schedule.start_time);
+      const end = timeToMinutes(schedule.end_time);
+      const duration = Math.max(10, schedule.slot_duration_minutes || 30);
+      const result: Slot[] = [];
+      for (let value = start; value + duration <= end; value += duration) {
+        const time = minutesToTime(value);
+        const slotDate = new Date(date + "T" + time + ":00");
+        const isFuture = slotDate.getTime() > now.getTime();
+        result.push({ time, available: !occupied.has(time) && isFuture });
+      }
+      return result;
+    });
+  }, [schedules, bookedTimes, date]);
+
+  async function submitBooking(event: FormEvent) {
+    event.preventDefault(); setBookingError(""); setBookingMessage("");
+    if (!bookingDentist || !clinic || !selectedTime) { setBookingError("اختر الطبيب والموعد أولاً."); return; }
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) {
+      navigate("/login", { state: { from: `/clinic/${clinic.id}` } });
+      return;
+    }
+    setBooking(true);
+    const { error: insertError } = await supabase.from("appointments").insert({
+      patient_id: authData.user.id, dentist_id: bookingDentist, clinic_id: clinic.id,
+      appointment_date: date, appointment_time: selectedTime, status: "pending", notes: notes.trim() || null,
+    });
+    if (insertError) setBookingError(insertError.message.includes("duplicate") ? "هذا الموعد تم حجزه للتو. اختر موعداً آخر." : "تعذر إرسال طلب الحجز: " + insertError.message);
+    else {
+      setBookingMessage("تم إرسال طلب الحجز بنجاح! سيصلك إشعار عند تحديث حالة الموعد.");
+      setSelectedTime(""); setNotes("");
+      const { data } = await supabase.from("appointments").select("appointment_time,status").eq("dentist_id", bookingDentist).eq("appointment_date", date).not("status", "in", '("cancelled","rejected")');
+      setBookedTimes((data || []).map((item: { appointment_time: string }) => item.appointment_time.slice(0, 5)));
+    }
+    setBooking(false);
   }
 
-  if (error || !clinic) {
-    return (
-      <main dir="rtl" className="min-h-screen bg-slate-50 p-6">
-        <div className="max-w-3xl mx-auto bg-white rounded-2xl p-8 text-center">
-          <p className="text-red-600 mb-5">
-            {error || "تعذر العثور على العيادة"}
-          </p>
-          <Link to="/" className="text-teal-700 font-bold">
-            العودة إلى الرئيسية
-          </Link>
-        </div>
-      </main>
-    );
-  }
+  if (loading) return <div dir="rtl" className="min-h-screen flex items-center justify-center text-slate-500">جاري تحميل معلومات العيادة...</div>;
+  if (error || !clinic) return <main dir="rtl" className="min-h-screen bg-slate-50 p-6"><div className="max-w-3xl mx-auto bg-white rounded-2xl p-8 text-center"><p className="text-red-600 mb-5">{error || "تعذر العثور على العيادة"}</p><Link to="/" className="text-teal-700 font-bold">العودة إلى الرئيسية</Link></div></main>;
 
   return (
-    <main dir="rtl" className="min-h-screen bg-slate-50 text-slate-800">
-      <header className="bg-white border-b">
-        <div className="max-w-5xl mx-auto px-5 py-4 flex justify-between items-center">
-          <Link to="/" className="font-extrabold text-teal-700 text-xl">
-            🦷 Dental World
-          </Link>
-          <Link to="/" className="text-sm text-slate-600 font-bold">
-            العودة للعيادات
-          </Link>
-        </div>
-      </header>
-
-      <div className="max-w-5xl mx-auto px-5 py-8">
-        <section className="bg-white rounded-3xl overflow-hidden border shadow-sm">
-          {clinic.image_url ? (
-            <img
-              src={clinic.image_url}
-              alt={clinic.name}
-              className="w-full h-64 md:h-80 object-cover"
-            />
-          ) : (
-            <div className="h-56 md:h-72 bg-teal-50 flex items-center justify-center text-8xl">
-              🏥
-            </div>
-          )}
-
-          <div className="p-6 md:p-9">
-            <p className="text-teal-700 font-bold mb-2">
-              📍 {clinic.city}
-            </p>
-
-            <h1 className="text-3xl md:text-4xl font-extrabold mb-5">
-              {clinic.name}
-            </h1>
-
-            {clinic.address && (
-              <p className="text-slate-600 mb-3">
-                <strong>العنوان:</strong> {clinic.address}
-              </p>
-            )}
-
-            {clinic.description && (
-              <p className="text-slate-600 leading-8">
-                {clinic.description}
-              </p>
-            )}
-
-            {clinic.phone && (
-              <a
-                href={`tel:${clinic.phone}`}
-                className="inline-flex mt-6 bg-teal-700 hover:bg-teal-800 text-white rounded-xl px-6 py-3 font-bold"
-              >
-                ☎ الاتصال بالعيادة
-              </a>
-            )}
-          </div>
+    <main dir="rtl" className="min-h-screen bg-[#f4f8f8] text-slate-800">
+      <header className="bg-white/90 backdrop-blur border-b sticky top-0 z-20"><div className="max-w-6xl mx-auto px-5 py-4 flex justify-between items-center"><Link to="/" className="font-black text-teal-800 text-xl">🦷 Dental World</Link><Link to="/appointments" className="text-sm text-teal-700 font-bold">لوحة المريض</Link></div></header>
+      <div className="max-w-6xl mx-auto px-4 py-8 sm:px-6">
+        <section className="overflow-hidden rounded-[2rem] border bg-white shadow-sm">
+          {clinic.image_url ? <img src={clinic.image_url} alt={clinic.name} className="w-full h-64 md:h-96 object-cover" /> : <div className="h-56 md:h-72 bg-gradient-to-br from-teal-100 to-cyan-50 flex items-center justify-center text-8xl">🏥</div>}
+          <div className="p-6 md:p-9"><p className="text-teal-700 font-bold mb-2">📍 {clinic.city}</p><h1 className="text-3xl md:text-4xl font-black mb-5">{clinic.name}</h1>{clinic.address && <p className="text-slate-600 mb-3"><strong>العنوان:</strong> {clinic.address}</p>}{clinic.description && <p className="text-slate-600 leading-8">{clinic.description}</p>}{clinic.phone && <a href={`tel:${clinic.phone}`} className="inline-flex mt-6 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl px-5 py-3 font-bold">☎ الاتصال بالعيادة</a>}</div>
         </section>
-
         <section className="mt-10">
-          <div className="mb-6">
-            <h2 className="text-2xl font-extrabold">أطباء العيادة</h2>
-            <p className="text-slate-500 mt-2">
-              الأطباء المعتمدون لدى هذه العيادة
-            </p>
-          </div>
-
-          {dentists.length === 0 ? (
-            <div className="bg-white border rounded-2xl p-8 text-center text-slate-500">
-              لا يوجد أطباء معتمدون مسجلون في هذه العيادة حالياً.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {dentists.map((dentist) => (
-                <article
-                  key={dentist.id}
-                  className="bg-white border rounded-2xl p-5 flex gap-4 items-start"
-                >
-                  {dentist.image_url ? (
-                    <img
-                      src={dentist.image_url}
-                      alt={dentist.full_name}
-                      className="w-20 h-20 rounded-2xl object-cover"
-                    />
-                  ) : (
-                    <div className="w-20 h-20 rounded-2xl bg-teal-50 flex items-center justify-center text-4xl">
-                      👨‍⚕️
-                    </div>
-                  )}
-
-                  <div>
-                    <h3 className="font-extrabold text-lg">
-                      {dentist.full_name}
-                    </h3>
-                    <p className="text-teal-700 font-semibold mt-1">
-                      {dentist.specialty || "طبيب أسنان"}
-                    </p>
-                    {dentist.bio && (
-                      <p className="text-sm text-slate-500 mt-2 leading-6">
-                        {dentist.bio}
-                      </p>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
+          <div className="mb-6"><p className="text-sm font-extrabold text-teal-700">فريقنا الطبي</p><h2 className="text-2xl md:text-3xl font-black mt-1">اختر طبيبك واحجز موعدك</h2><p className="text-slate-500 mt-2">تعرف على الأطباء المعتمدين واختر الموعد المناسب حسب جدول العمل المتاح.</p></div>
+          {dentists.length === 0 ? <div className="bg-white border rounded-2xl p-8 text-center text-slate-500">لا يوجد أطباء معتمدون مسجلون في هذه العيادة حالياً.</div> : <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">{dentists.map((dentist) => <article key={dentist.id} className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
+            <div className="flex gap-4 items-center">{dentist.image_url ? <img src={dentist.image_url} alt={dentist.full_name} className="w-20 h-20 rounded-2xl object-cover" /> : <div className="w-20 h-20 rounded-2xl bg-teal-50 flex items-center justify-center text-4xl">👨‍⚕️</div>}<div className="min-w-0"><h3 className="font-black text-lg">{dentist.full_name}</h3><p className="text-teal-700 font-semibold mt-1">{dentist.specialty || "طبيب أسنان"}</p></div></div>
+            {dentist.bio && <p className="text-sm text-slate-500 mt-4 leading-7">{dentist.bio}</p>}
+            <button onClick={() => { setBookingDentist(bookingDentist === dentist.id ? null : dentist.id); setBookingMessage(""); setBookingError(""); }} className="w-full mt-5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white py-3 font-extrabold shadow-sm">{bookingDentist === dentist.id ? "إغلاق الحجز" : "احجز موعدك مع الطبيب"}</button>
+            {bookingDentist === dentist.id && <form onSubmit={(event) => void submitBooking(event)} className="mt-5 border-t pt-5 space-y-4">
+              <label className="block text-sm font-bold">اختر تاريخ الزيارة<input type="date" min={todayString()} value={date} onChange={(e) => setDate(e.target.value)} className="mt-2 block w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600" required /></label>
+              {slotsLoading ? <p className="text-sm text-slate-500 py-4">جاري البحث عن الأوقات المتاحة...</p> : schedules.length === 0 ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">لا توجد ساعات عمل مسجلة لهذا الطبيب في اليوم المختار. جرّب يوماً آخر.</p> : slots.length === 0 ? <p className="text-sm text-slate-500">لا توجد مواعيد متاحة في هذا اليوم.</p> : <div><p className="text-sm font-bold mb-3">الأوقات المتاحة</p><div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{slots.map((slot) => <button type="button" key={slot.time} disabled={!slot.available} onClick={() => setSelectedTime(slot.time)} className={`rounded-xl border px-2 py-3 text-sm font-bold transition ${selectedTime === slot.time ? "border-teal-700 bg-teal-700 text-white" : slot.available ? "border-teal-100 bg-teal-50 text-teal-800 hover:border-teal-500" : "border-slate-100 bg-slate-100 text-slate-300 line-through cursor-not-allowed"}`}>{slot.time}</button>)}</div></div>}
+              <label className="block text-sm font-bold">ملاحظات للطبيب (اختياري)<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={500} placeholder="اكتب أي تفاصيل تساعد الطبيب..." className="mt-2 block w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-teal-600" /></label>
+              {bookingError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{bookingError}</p>}{bookingMessage && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{bookingMessage}</p>}
+              <button type="submit" disabled={booking || !selectedTime || slotsLoading} className="w-full rounded-xl bg-gradient-to-l from-teal-800 to-teal-600 py-3 font-extrabold text-white disabled:opacity-40">{booking ? "جارٍ إرسال طلبك..." : "تأكيد طلب الحجز"}</button>
+              <p className="text-xs leading-5 text-slate-400">سيتم إرسال الطلب للطبيب بحالة «بانتظار التأكيد» ولن يصبح الموعد مؤكداً إلا بعد موافقة العيادة.</p>
+            </form>}
+          </article>)}</div>}
         </section>
       </div>
-
-      <footer className="bg-slate-900 text-slate-300 text-center py-7 mt-16">
-        © {new Date().getFullYear()} Dental World – عالم طب الأسنان
-      </footer>
+      <footer className="bg-slate-900 text-slate-300 text-center py-8 mt-16">© {new Date().getFullYear()} Dental World – عالم طب الأسنان</footer>
     </main>
   );
-            }
+}
