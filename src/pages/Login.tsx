@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { signIn, signUp } from "../lib/auth";
+import { requestPasswordReset, signIn, signUp } from "../lib/auth";
 import { supabase } from "../lib/supabase";
+
+type FormMode = "login" | "register" | "forgot";
 
 export default function Login() {
   const navigate = useNavigate();
-
-  const [isRegister, setIsRegister] = useState(false);
+  const [mode, setMode] = useState<FormMode>("login");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -15,61 +16,66 @@ export default function Login() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const normalizedEmail = email.trim().toLowerCase();
+  const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail);
+
+  function changeMode(nextMode: FormMode) {
+    setMode(nextMode);
+    setError("");
+    setSuccess("");
+    setPassword("");
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
     setSuccess("");
+
+    if (!emailLooksValid) {
+      setError("يرجى إدخال بريد إلكتروني صحيح، مثل name@example.com");
+      return;
+    }
+
+    if (mode !== "forgot" && password.length < 6) {
+      setError("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+      return;
+    }
+
     setLoading(true);
 
     try {
-      if (isRegister) {
+      if (mode === "forgot") {
+        await requestPasswordReset(normalizedEmail);
+        setSuccess("إذا كان البريد مسجلاً لدينا، ستصلك رسالة تحتوي على رابط إعادة تعيين كلمة المرور. تحقق أيضاً من مجلد الرسائل غير المرغوب فيها.");
+      } else if (mode === "register") {
         if (!fullName.trim()) {
           throw new Error("يرجى كتابة الاسم الكامل");
         }
 
-        const result = await signUp(
-          email,
-          password,
-          fullName.trim()
-        );
+        const result = await signUp(normalizedEmail, password, fullName.trim());
 
         if (!result.session) {
-          setSuccess(
-            "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل."
-          );
+          setSuccess("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل.");
         } else {
           navigate("/appointments");
         }
       } else {
-        const result = await signIn(
-          email,
-          password,
-          rememberMe
-        );
-
+        const result = await signIn(normalizedEmail, password, rememberMe);
         const user = result.user;
 
         if (!user) {
           throw new Error("تعذر التحقق من الحساب");
         }
 
-        const { data: dentist, error: dentistError } =
-          await supabase
-            .from("dentists")
-            .select("id")
-            .eq("user_id", user.id)
-            .eq("is_approved", true)
-            .maybeSingle();
+        const { data: dentist, error: dentistError } = await supabase
+          .from("dentists")
+          .select("id")
+          .eq("user_id", user.id)
+          .eq("is_approved", true)
+          .maybeSingle();
 
-        if (dentistError) {
-          throw dentistError;
-        }
-
-        if (dentist) {
-          navigate("/dentist/schedule");
-        } else {
-          navigate("/appointments");
-        }
+        if (dentistError) throw dentistError;
+        navigate(dentist ? "/dentist/schedule" : "/appointments");
       }
     } catch (err) {
       setError(
@@ -82,6 +88,20 @@ export default function Login() {
     }
   }
 
+  const heading =
+    mode === "register"
+      ? "إنشاء حساب جديد"
+      : mode === "forgot"
+        ? "استعادة كلمة المرور"
+        : "مرحباً بعودتك";
+
+  const description =
+    mode === "register"
+      ? "أنشئ حسابك للوصول إلى خدماتنا وحجز المواعيد"
+      : mode === "forgot"
+        ? "أدخل بريدك الإلكتروني وسنرسل لك رابطاً آمناً لإعادة تعيين كلمة المرور"
+        : "سجل الدخول لمتابعة مواعيدك وخدماتك";
+
   return (
     <main
       dir="rtl"
@@ -90,30 +110,17 @@ export default function Login() {
       <section className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-100 p-7 sm:p-9">
         <Link to="/" className="block text-center mb-8">
           <div className="text-4xl mb-2">🦷</div>
-          <h1 className="text-3xl font-extrabold text-teal-700">
-            Dental World
-          </h1>
-          <p className="text-slate-500 mt-2">
-            عالم طب الأسنان
-          </p>
+          <h1 className="text-3xl font-extrabold text-teal-700">Dental World</h1>
+          <p className="text-slate-500 mt-2">عالم طب الأسنان</p>
         </Link>
 
-        <h2 className="text-2xl font-bold text-slate-800 mb-2">
-          {isRegister ? "إنشاء حساب جديد" : "مرحباً بعودتك"}
-        </h2>
-
-        <p className="text-slate-500 text-sm mb-7">
-          {isRegister
-            ? "أنشئ حسابك للوصول إلى خدماتنا وحجز المواعيد"
-            : "سجل الدخول لمتابعة مواعيدك وخدماتك"}
-        </p>
+        <h2 className="text-2xl font-bold text-slate-800 mb-2">{heading}</h2>
+        <p className="text-slate-500 text-sm mb-7">{description}</p>
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          {isRegister && (
+          {mode === "register" && (
             <div>
-              <label className="block text-sm font-semibold mb-2">
-                الاسم الكامل
-              </label>
+              <label className="block text-sm font-semibold mb-2">الاسم الكامل</label>
               <input
                 type="text"
                 value={fullName}
@@ -127,58 +134,69 @@ export default function Login() {
           )}
 
           <div>
-            <label className="block text-sm font-semibold mb-2">
-              البريد الإلكتروني
-            </label>
+            <label className="block text-sm font-semibold mb-2">البريد الإلكتروني</label>
             <input
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => setEmail(e.target.value.replace(/\s/g, "").toLowerCase())}
+              onBlur={() => setEmail((value) => value.trim().toLowerCase())}
               placeholder="example@email.com"
               autoComplete="email"
+              autoCapitalize="none"
+              inputMode="email"
+              spellCheck={false}
               required
               className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-semibold mb-2">
-              كلمة المرور
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="أدخل كلمة المرور"
-              autoComplete={
-                isRegister ? "new-password" : "current-password"
-              }
-              minLength={6}
-              required
-              className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
-            />
-          </div>
-
-          {!isRegister && (
-            <label className="flex items-center gap-3 text-sm text-slate-700 cursor-pointer">
+          {mode !== "forgot" && (
+            <div>
+              <label className="block text-sm font-semibold mb-2">كلمة المرور</label>
               <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-4 h-4 accent-teal-700"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="أدخل كلمة المرور"
+                autoComplete={mode === "register" ? "new-password" : "current-password"}
+                minLength={6}
+                required
+                className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
               />
-              <span>تذكرني على هذا الجهاز</span>
-            </label>
+            </div>
+          )}
+
+          {mode === "login" && (
+            <>
+              <div className="flex justify-between items-center gap-3">
+                <label className="flex items-center gap-3 text-sm text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="w-4 h-4 accent-teal-700"
+                  />
+                  <span>تذكرني على هذا الجهاز</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => changeMode("forgot")}
+                  className="text-sm font-bold text-teal-700"
+                >
+                  نسيت كلمة المرور؟
+                </button>
+              </div>
+            </>
           )}
 
           {error && (
-            <p className="text-sm text-red-600 bg-red-50 p-3 rounded-xl">
+            <p role="alert" className="text-sm text-red-600 bg-red-50 p-3 rounded-xl">
               {error}
             </p>
           )}
 
           {success && (
-            <p className="text-sm text-green-700 bg-green-50 p-3 rounded-xl">
+            <p role="status" className="text-sm text-green-700 bg-green-50 p-3 rounded-xl">
               {success}
             </p>
           )}
@@ -190,34 +208,41 @@ export default function Login() {
           >
             {loading
               ? "يرجى الانتظار..."
-              : isRegister
+              : mode === "register"
                 ? "إنشاء الحساب"
-                : "تسجيل الدخول"}
+                : mode === "forgot"
+                  ? "إرسال رابط الاستعادة"
+                  : "تسجيل الدخول"}
           </button>
         </form>
 
         <div className="text-center mt-7 text-sm text-slate-600">
-          {isRegister ? "لديك حساب بالفعل؟" : "ليس لديك حساب؟"}
-          <button
-            type="button"
-            onClick={() => {
-              setIsRegister(!isRegister);
-              setError("");
-              setSuccess("");
-            }}
-            className="text-teal-700 font-bold mr-2"
-          >
-            {isRegister ? "تسجيل الدخول" : "إنشاء حساب"}
-          </button>
+          {mode === "forgot" ? (
+            <button
+              type="button"
+              onClick={() => changeMode("login")}
+              className="text-teal-700 font-bold"
+            >
+              العودة إلى تسجيل الدخول
+            </button>
+          ) : (
+            <>
+              {mode === "register" ? "لديك حساب بالفعل؟" : "ليس لديك حساب؟"}
+              <button
+                type="button"
+                onClick={() => changeMode(mode === "register" ? "login" : "register")}
+                className="text-teal-700 font-bold mr-2"
+              >
+                {mode === "register" ? "تسجيل الدخول" : "إنشاء حساب"}
+              </button>
+            </>
+          )}
         </div>
 
-        <Link
-          to="/"
-          className="block text-center text-sm text-slate-400 mt-6"
-        >
+        <Link to="/" className="block text-center text-sm text-slate-400 mt-6">
           العودة إلى الرئيسية
         </Link>
       </section>
     </main>
   );
-      }
+}
