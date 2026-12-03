@@ -73,6 +73,10 @@ export default function Login() {
           throw new Error("تعذر التحقق من الحساب");
         }
 
+        const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+        if (profileError) throw profileError;
+        if (profile?.role === "admin") { navigate("/admin"); return; }
+
         const { data: dentist, error: dentistError } = await supabase
           .from("dentists")
           .select("id")
