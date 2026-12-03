@@ -14,6 +14,9 @@ import PatientDashboard from "./pages/PatientDashboard";
 import ProtectedRoute from "./components/ProtectedRoute";
 import HomeAccountButton from "./components/HomeAccountButton";
 import SessionManager from "./components/SessionManager";
+import AdminRoute from "./components/AdminRoute";
+import AdminDashboard from "./pages/AdminDashboard";
+import ThemeToggle from "./components/ThemeToggle";
 import { supabase } from "./lib/supabase";
 
 type Clinic = {
@@ -117,7 +120,7 @@ function Home() {
   });
 
   return (
-    <div dir="rtl" className="min-h-screen bg-slate-50 text-slate-800">
+    <div dir="rtl" className="min-h-screen bg-slate-50 text-slate-800 home-shell">
       <header className="bg-white border-b sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-5 py-4 flex justify-between items-center">
           <Link to="/" className="flex items-center gap-3">
@@ -146,7 +149,7 @@ function Home() {
           </p>
         </section>
 
-        <section className="bg-white rounded-3xl border shadow-sm p-6 mb-10">
+        <section id="clinic-search" className="bg-white rounded-3xl border shadow-sm p-6 mb-10">
           <h2 className="text-xl font-bold mb-5">
             ابحث عن عيادة أو طبيب
           </h2>
@@ -353,12 +356,14 @@ function App() {
   return (
     <BrowserRouter>
       <SessionManager />
+      <ThemeToggle />
 
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/clinic/:id" element={<ClinicDetails />} />
+        <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
 
         <Route
           path="/appointments"
