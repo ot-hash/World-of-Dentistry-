@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { supabase } from "../lib/supabase";
+import {
+  Activity, Building2, CalendarDays, CheckCircle2, ChevronRight, Clock3,
+  LogOut, Search, ShieldCheck, Stethoscope, Users, XCircle, RefreshCw,
+  LayoutDashboard, Bell, Eye, UserRound, MapPin
+} from "lucide-react";
+import ConfirmationDialog from "../components/ConfirmationDialog";
+
+type Profile = { id: string; full_name: string | null; phone: string | null; role: string; created_at: string | null };
+type Clinic = { id: string; name: string; city: string; address: string | null; phone: string | null; is_active: boolean | null; created_at: string | null };
+type Dentist = { id: string; user_id: string | null; clinic_id: string | null; full_name: string; specialty: string | null; is_approved: boolean | null };
+type Appointment = { id: string; patient_id: string; dentist_id: string; clinic_id: string; appointment_date: string; appointment_time: string; status: string | null; notes: string | null };
+type Tab = "overview" | "clinics" | "dentists" | "appointments" | "users";
+
+const statusLabel: Record<string, string> = {
+  pending: "بانتظار التأكيد", confirmed: "مؤكد", rejected: "مرفوض",
+  rescheduled: "موعد بديل", cancelled: "ملغي", completed: "مكتمل"
+};
+
+export default function AdminDashboard() {
+  const navigate = useNavigate();
+  const [tab, setTab] = useState<Tab>("overview");
+  const [adminName, setAdminName] = useState("مدير المنصة");
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [clinics, setClinics] = useState<Clinic[]>([]);
+  const [dentists, setDentists] = useState<Dentist[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [confirm, setConfirm] = useState<{title:string;message:string;label:string;action:()=>Promise<void>}|null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) { navigate("/login", { replace: true }); return; }
+    const [p,c,d,a] = await Promise.all([
+      supabase.from("profiles").select("id,full_name,phone,role,created_at").order("created_at",{ascending:false}).limit(300),
+      supabase.from("clinics").select("id,name,city,address,phone,is_active,created_at").order("created_at",{ascending:false}),
+      supabase.from("dentists").select("id,user_id,clinic_id,full_name,specialty,is_approved").order("full_name"),
+      supabase.from("appointments").select("id,patient_id,dentist_id,clinic_id,appointment_date,appointment_time,status,notes").order("appointment_date",{ascending:false}).limit(300)
+    ]);
+    const failed = p.error || c.error || d.error || a.error;
+    if (failed) setError("تعذر تحميل بعض بيانات الإدارة: " + failed.message);
+    setProfiles((p.data || []) as Profile[]);
+    setClinics((c.data || []) as Clinic[]);
+    setDentists((d.data || []) as Dentist[]);
+    setAppointments((a.data || []) as Appointment[]);
+    const me = (p.data || []).find((x: Profile) => x.id === auth.user!.id);
+    if (me?.role !== "admin") { navigate("/", { replace: true }); return; }
+    setAdminName(me.full_name || "مدير المنصة");
+    setLoading(false);
+  }, [navigate]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const filteredClinics = useMemo(() => clinics.filter(x => (x.name+" "+x.city).toLowerCase().includes(search.toLowerCase())), [clinics,search]);
+  const filteredDentists = useMemo(() => dentists.filter(x => (x.full_name+" "+(x.specialty||"")).toLowerCase().includes(search.toLowerCase())), [dentists,search]);
+  const filteredAppointments = useMemo(() => appointments.filter(x => (x.status||"pending").toLowerCase().includes(search.toLowerCase()) || x.appointment_date.includes(search)), [appointments,search]);
+  const filteredProfiles = useMemo(() => profiles.filter(x => ((x.full_name||"")+" "+(x.phone||"")+" "+x.role).toLowerCase().includes(search.toLowerCase())), [profiles,search]);
+  const pending = appointments.filter(x => (x.status || "pending") === "pending").length;
+
+  async function toggleClinic(item: Clinic) {
+    setBusyId(item.id); setError(""); setSuccess("");
+    const { error: e } = await supabase.from("clinics").update({is_active: !item.is_active}).eq("id",item.id);
+    if (e) setError(e.message); else { setSuccess(item.is_active ? "تم إيقاف ظهور العيادة." : "تم تفعيل العيادة وظهورها للمرضى."); await load(); }
+    setBusyId("");
+  }
+  async function toggleDentist(item: Dentist) {
+    setBusyId(item.id); setError(""); setSuccess("");
+    const { error: e } = await supabase.from("dentists").update({is_approved: !item.is_approved}).eq("id",item.id);
+    if (e) setError(e.message); else { setSuccess(item.is_approved ? "تم إلغاء اعتماد الطبيب." : "تم اعتماد الطبيب بنجاح."); await load(); }
+    setBusyId("");
+  }
+  async function changeAppointment(item: Appointment, status: string) {
+    setBusyId(item.id); setError(""); setSuccess("");
+    const { error: e } = await supabase.from("appointments").update({status}).eq("id",item.id);
+    if (e) setError(e.message); else { setSuccess("تم تحديث حالة الحجز."); await load(); }
+    setBusyId("");
+  }
+  async function logout() {
+    const { error: e } = await supabase.auth.signOut();
+    if (e) setError(e.message); else navigate("/login",{replace:true});
+  }
+
+  const tabs: {id:Tab;label:string;icon:typeof LayoutDashboard}[] = [
+    {id:"overview",label:"نظرة عامة",icon:LayoutDashboard},
+    {id:"clinics",label:"العيادات",icon:Building2},
+    {id:"dentists",label:"الأطباء",icon:Stethoscope},
+    {id:"appointments",label:"الحجوزات",icon:CalendarDays},
+    {id:"users",label:"المستخدمون",icon:Users}
+  ];
+
+  return <main dir="rtl" className="min-h-screen bg-[#f3f7f8] text-slate-800">
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <Link to="/" className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-cyan-700 text-white"><ShieldCheck size={24}/></span><span><b className="block text-lg font-black text-slate-900">Dental World</b><small className="text-xs text-slate-500">مركز إدارة المنصة</small></span></Link>
+        <div className="flex items-center gap-2"><button onClick={()=>void load()} className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-600 hover:bg-slate-50"><RefreshCw size={16}/> تحديث</button><button onClick={()=>setConfirm({title:"تسجيل الخروج",message:"هل أنت متأكد من تسجيل الخروج من لوحة الإدارة؟",label:"نعم، تسجيل الخروج",action:logout})} className="flex h-10 items-center gap-2 rounded-xl bg-rose-50 px-3 text-sm font-bold text-rose-700 hover:bg-rose-100"><LogOut size={16}/> خروج</button></div>
+      </div>
+    </header>
+    <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:py-9">
+      <aside className="h-fit rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm">
+        <div className="mb-5 rounded-2xl bg-gradient-to-br from-[#073b3b] to-[#0e9189] p-5 text-white"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15"><ShieldCheck size={23}/></span><p className="mt-4 text-xs text-teal-100">مرحباً بك</p><h2 className="mt-1 text-lg font-black">{adminName}</h2><p className="mt-1 text-xs text-teal-100">مدير النظام · صلاحيات كاملة</p></div>
+        <nav className="grid grid-cols-2 gap-2 lg:grid-cols-1">{tabs.map(t=>{const I=t.icon;return <button key={t.id} onClick={()=>{setTab(t.id);setSearch("");}} className={"flex items-center gap-3 rounded-xl px-3 py-3 text-right text-sm font-extrabold transition "+(tab===t.id?"bg-teal-50 text-teal-800 ring-1 ring-teal-100":"text-slate-500 hover:bg-slate-50")}><I size={18}/>{t.label}{t.id==="appointments"&&pending>0&&<span className="mr-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] text-white">{pending}</span>}</button>})}</nav>
+        <Link to="/" className="mt-5 flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-3 text-sm font-bold text-slate-500 hover:text-teal-700"><ChevronRight size={16}/> العودة للموقع</Link>
+      </aside>
+      <section className="min-w-0">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-black tracking-wider text-teal-700">ADMINISTRATION CENTER</p><h1 className="mt-1 text-2xl font-black text-slate-900 sm:text-3xl">{tabs.find(x=>x.id===tab)?.label}</h1><p className="mt-2 text-sm text-slate-500">إدارة ومتابعة خدمات عالم طب الأسنان من مكان واحد.</p></div>{tab!=="overview"&&<div className="relative w-full sm:w-72"><Search className="absolute right-3 top-3 text-slate-400" size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="بحث..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-10 pl-3 text-sm outline-none focus:border-teal-500"/></div>}</div>
+        {error&&<div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-bold text-rose-700">{error}</div>}
+        {success&&<div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-emerald-700">{success}</div>}
+        {loading?<div className="rounded-3xl border bg-white py-20 text-center text-slate-500"><Activity className="mx-auto mb-3 animate-pulse text-teal-600"/>جارٍ تحميل لوحة الإدارة...</div>:<>
+          {tab==="overview"&&<><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[{label:"العيادات",value:clinics.length,icon:Building2,color:"bg-cyan-50 text-cyan-700"},{label:"الأطباء",value:dentists.length,icon:Stethoscope,color:"bg-teal-50 text-teal-700"},{label:"المستخدمون",value:profiles.length,icon:Users,color:"bg-violet-50 text-violet-700"},{label:"حجوزات معلقة",value:pending,icon:Clock3,color:"bg-amber-50 text-amber-700"}].map(k=>{const I=k.icon;return <article key={k.label} className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm"><span className={"inline-flex rounded-xl p-3 "+k.color}><I size={21}/></span><p className="mt-4 text-sm font-bold text-slate-500">{k.label}</p><strong className="mt-1 block text-3xl font-black text-slate-900">{k.value}</strong></article>})}
+          </div><div className="mt-6 grid gap-5 xl:grid-cols-2"><section className="rounded-3xl border bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><h2 className="font-black">آخر الحجوزات</h2><button onClick={()=>setTab("appointments")} className="text-xs font-extrabold text-teal-700">عرض الكل</button></div>{appointments.slice(0,5).map(a=><div key={a.id} className="flex items-center justify-between gap-3 border-b py-4 last:border-0"><span className="min-w-0"><b className="block text-sm">{a.appointment_date}</b><small className="text-slate-500">{a.appointment_time.slice(0,5)} · {statusLabel[a.status||"pending"]||a.status}</small></span><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{a.id.slice(0,8)}</span></div>)}{appointments.length===0&&<p className="py-8 text-center text-sm text-slate-400">لا توجد حجوزات حتى الآن.</p>}</section><section className="rounded-3xl border bg-white p-5 shadow-sm"><div className="flex items-center justify-between"><h2 className="font-black">حالة العيادات</h2><button onClick={()=>setTab("clinics")} className="text-xs font-extrabold text-teal-700">إدارة العيادات</button></div>{clinics.slice(0,5).map(c=><div key={c.id} className="flex items-center justify-between gap-3 border-b py-4 last:border-0"><span className="min-w-0"><b className="block truncate text-sm">{c.name}</b><small className="text-slate-500">{c.city}</small></span><span className={"rounded-full px-3 py-1 text-xs font-bold "+(c.is_active?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500")}>{c.is_active?"نشطة":"متوقفة"}</span></div>)}</section></div></>}
+          {tab==="clinics"&&<div className="grid gap-4 xl:grid-cols-2">{filteredClinics.map(c=><article key={c.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700"><Building2/></span><span className={"rounded-full px-3 py-1 text-xs font-bold "+(c.is_active?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500")}>{c.is_active?"ظاهرة للمرضى":"غير ظاهرة"}</span></div><h3 className="mt-4 text-lg font-black">{c.name}</h3><p className="mt-1 flex items-center gap-1 text-sm text-slate-500"><MapPin size={14}/>{c.city} · {c.address||"لم يحدد العنوان"}</p>{c.phone&&<p className="mt-2 text-xs text-slate-500">{c.phone}</p>}<button disabled={busyId===c.id} onClick={()=>setConfirm({title:c.is_active?"إيقاف العيادة":"تفعيل العيادة",message:c.is_active?"لن تظهر هذه العيادة للمرضى حتى إعادة تفعيلها. هل تريد المتابعة؟":"ستصبح العيادة متاحة للمرضى في الموقع. هل تريد المتابعة؟",label:c.is_active?"نعم، إيقاف":"نعم، تفعيل",action:async()=>{setConfirm(null);await toggleClinic(c);}})} className="mt-5 w-full rounded-xl border border-teal-200 bg-teal-50 py-2.5 text-sm font-extrabold text-teal-800 disabled:opacity-50">{busyId===c.id?"جارٍ التحديث...":c.is_active?"إيقاف ظهور العيادة":"تفعيل العيادة"}</button></article>)}{filteredClinics.length===0&&<p className="col-span-full rounded-2xl bg-white p-10 text-center text-slate-400">لا توجد نتائج.</p>}</div>}
+          {tab==="dentists"&&<div className="space-y-3">{filteredDentists.map(d=><article key={d.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-white p-4 shadow-sm"><span className="flex min-w-0 items-center gap-3"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Stethoscope/></span><span className="min-w-0"><b className="block truncate">{d.full_name}</b><small className="text-slate-500">{d.specialty||"طبيب أسنان"} · {clinics.find(c=>c.id===d.clinic_id)?.name||"لا توجد عيادة مرتبطة"}</small></span></span><span className="flex items-center gap-2"><span className={"rounded-full px-3 py-1 text-xs font-bold "+(d.is_approved?"bg-emerald-50 text-emerald-700":"bg-amber-50 text-amber-700")}>{d.is_approved?"معتمد":"بانتظار الاعتماد"}</span><button disabled={busyId===d.id} onClick={()=>setConfirm({title:d.is_approved?"إلغاء اعتماد الطبيب":"اعتماد الطبيب",message:d.is_approved?"سيُزال الطبيب من قائمة الأطباء المعتمدين. هل تريد المتابعة؟":"سيظهر الطبيب للمرضى بعد اعتماد حسابه. هل تريد المتابعة؟",label:d.is_approved?"إلغاء الاعتماد":"اعتماد الطبيب",action:async()=>{setConfirm(null);await toggleDentist(d);}})} className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{d.is_approved?"إلغاء الاعتماد":"اعتماد"}</button></span></article>)}{filteredDentists.length===0&&<p className="rounded-2xl bg-white p-10 text-center text-slate-400">لا توجد نتائج.</p>}</div>}
+          {tab==="appointments"&&<div className="space-y-3">{filteredAppointments.map(a=><article key={a.id} className="rounded-2xl border bg-white p-4 shadow-sm"><div className="flex flex-wrap items-start justify-between gap-3"><span><b className="block text-sm">{a.appointment_date} · {a.appointment_time.slice(0,5)}</b><small className="mt-1 block text-slate-500">رقم الحجز: {a.id.slice(0,8)} · {statusLabel[a.status||"pending"]||a.status}</small></span><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{a.status||"pending"}</span></div><div className="mt-4 flex flex-wrap gap-2">{["pending","confirmed","rejected","cancelled","completed"].map(s=><button key={s} disabled={busyId===a.id||(a.status||"pending")===s} onClick={()=>setConfirm({title:"تغيير حالة الحجز",message:"هل تريد تغيير حالة هذا الحجز إلى: "+(statusLabel[s]||s)+"؟",label:"تأكيد التغيير",action:async()=>{setConfirm(null);await changeAppointment(a,s);}})} className={"rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-40 "+((a.status||"pending")===s?"bg-teal-100 text-teal-800":"border border-slate-200 text-slate-600 hover:border-teal-300")}>{statusLabel[s]}</button>)}</div></article>)}{filteredAppointments.length===0&&<p className="rounded-2xl bg-white p-10 text-center text-slate-400">لا توجد حجوزات مطابقة.</p>}</div>}
+          {tab==="users"&&<div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="grid grid-cols-[1fr_1fr_auto] gap-3 border-b bg-slate-50 px-4 py-3 text-xs font-black text-slate-500"><span>المستخدم</span><span>الهاتف</span><span>الدور</span></div>{filteredProfiles.map(p=><div key={p.id} className="grid grid-cols-[1fr_1fr_auto] items-center gap-3 border-b px-4 py-4 text-sm last:border-0"><span className="flex min-w-0 items-center gap-2"><UserRound size={17} className="shrink-0 text-teal-700"/><span className="min-w-0"><b className="block truncate">{p.full_name||"بدون اسم"}</b><small className="block truncate text-[10px] text-slate-400">{p.id.slice(0,8)}</small></span></span><span className="truncate text-xs text-slate-500">{p.phone||"—"}</span><span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold">{p.role}</span></div>)}{filteredProfiles.length===0&&<p className="p-10 text-center text-slate-400">لا توجد نتائج.</p>}</div>}
+        </>}
+      </section>
+    </div>
+    <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-400">Dental World · لوحة الإدارة · © {new Date().getFullYear()}</footer>
+    <ConfirmationDialog open={!!confirm} title={confirm?.title||""} message={confirm?.message||""} confirmLabel={confirm?.label||"تأكيد"} tone="success" busy={!!busyId} onConfirm={()=>{if(confirm)void confirm.action();}} onCancel={()=>setConfirm(null)}/>
+  </main>;
+}
