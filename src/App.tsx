@@ -7,6 +7,7 @@ import {
   Link,
 } from "react-router-dom";
 import Login from "./pages/Login";
+import ResetPassword from "./pages/ResetPassword";
 import ClinicDetails from "./pages/ClinicDetails";
 import DentistSchedule from "./pages/DentistSchedule";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -355,6 +356,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/clinic/:id" element={<ClinicDetails />} />
 
         <Route
