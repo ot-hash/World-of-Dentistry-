@@ -166,6 +166,18 @@ export default function DentistSchedule() {
           loadNotifications(userId);
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "appointments",
+          filter: "dentist_id=eq." + dentistId,
+        },
+        () => {
+          loadData();
+        }
+      )
       .subscribe();
 
     return () => {
