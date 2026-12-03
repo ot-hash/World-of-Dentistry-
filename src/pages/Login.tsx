@@ -54,7 +54,7 @@ export default function Login() {
           throw new Error("يرجى كتابة الاسم الكامل");
         }
 
-        if (!/^\\+2189\\d{8}$/.test(normalizedPhone)) {
+        if (!/^\+2189\d{8}$/.test(normalizedPhone)) {
           throw new Error("يرجى إدخال رقم هاتف ليبي صحيح، مثل 0912345678");
         }
 
@@ -159,7 +159,7 @@ export default function Login() {
           <div>
             <label className="block text-sm font-semibold mb-2">البريد الإلكتروني</label>
             <input
-              type="text"
+              type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value.replace(/\s/g, "").toLowerCase())}
               onBlur={() => setEmail((value) => value.trim().toLowerCase())}
