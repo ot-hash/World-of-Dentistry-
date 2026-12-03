@@ -14,6 +14,7 @@ type Dentist = { id: string; user_id: string | null; clinic_id: string | null; f
 type Appointment = { id: string; patient_id: string; dentist_id: string; clinic_id: string; appointment_date: string; appointment_time: string; status: string | null; notes: string | null };
 type Application = { id: string; user_id: string; clinic_name: string; city: string; address: string; contact_phone: string; description: string | null; status: string; created_at: string };
 type Tab = "overview" | "applications" | "clinics" | "dentists" | "appointments" | "users";
+type Notification = { id: string; title: string; message: string; type: string; appointment_id: string | null; is_read: boolean; created_at: string };
 
 const statusLabel: Record<string, string> = {
   pending: "بانتظار التأكيد", confirmed: "مؤكد", rejected: "مرفوض",
@@ -29,6 +30,10 @@ export default function AdminDashboard() {
   const [dentists, setDentists] = useState<Dentist[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [selectedNotifications, setSelectedNotifications] = useState<string[]>([]);
+  const [notificationBusy, setNotificationBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [search, setSearch] = useState("");
@@ -57,6 +62,9 @@ export default function AdminDashboard() {
     const me = (p.data || []).find((x: Profile) => x.id === auth.user!.id);
     if (me?.role !== "admin") { navigate("/", { replace: true }); return; }
     setAdminName(me.full_name || "مدير المنصة");
+    const { data: noticeRows, error: noticeError } = await supabase.from("notifications").select("id,title,message,type,appointment_id,is_read,created_at").eq("user_id", auth.user.id).order("created_at", { ascending: false }).limit(30);
+    if (noticeError) setError("تعذر تحميل إشعارات المدير: " + noticeError.message);
+    setNotifications((noticeRows || []) as Notification[]);
     setLoading(false);
   }, [navigate]);
 
@@ -67,6 +75,30 @@ export default function AdminDashboard() {
   const filteredAppointments = useMemo(() => appointments.filter(x => (x.status||"pending").toLowerCase().includes(search.toLowerCase()) || x.appointment_date.includes(search)), [appointments,search]);
   const filteredProfiles = useMemo(() => profiles.filter(x => ((x.full_name||"")+" "+(x.phone||"")+" "+x.role).toLowerCase().includes(search.toLowerCase())), [profiles,search]);
   const pending = appointments.filter(x => (x.status || "pending") === "pending").length;
+  const unreadCount = notifications.filter(item => !item.is_read).length;
+  async function markNotificationRead(item: Notification) {
+    if (item.is_read) return;
+    const auth = await supabase.auth.getUser();
+    const { error: e } = await supabase.from("notifications").update({ is_read: true }).eq("id", item.id).eq("user_id", auth.data.user?.id);
+    if (e) setError("تعذر تحديث الإشعار: " + e.message);
+    else setNotifications(current => current.map(n => n.id === item.id ? { ...n, is_read: true } : n));
+  }
+  async function openNotification(item: Notification) {
+    await markNotificationRead(item); setShowNotifications(false);
+    if (item.type === "chat_message" && item.appointment_id) { navigate("/chat/" + item.appointment_id); return; }
+    setTab("appointments"); setSearch(item.appointment_id ? item.appointment_id.slice(0, 8) : "");
+  }
+  async function deleteAdminNotifications(ids: string[] | null) {
+    if (notificationBusy) return; setNotificationBusy(true);
+    const auth = await supabase.auth.getUser(); const userId = auth.data.user?.id;
+    if (!userId) { setError("انتهت جلسة المدير."); setNotificationBusy(false); return; }
+    let query = supabase.from("notifications").delete().eq("user_id", userId);
+    if (ids) query = query.in("id", ids);
+    const { data: removed, error: e } = await query.select("id");
+    if (e) setError("تعذر حذف الإشعارات: " + e.message);
+    else { const removedIds = new Set((removed || []).map(x => x.id)); setNotifications(current => current.filter(n => !removedIds.has(n.id))); setSelectedNotifications([]); if (!removedIds.size) setError("لم يتم حذف أي إشعار."); }
+    setNotificationBusy(false);
+  }
 
   async function toggleClinic(item: Clinic) {
     setBusyId(item.id); setError(""); setSuccess("");
@@ -118,7 +150,7 @@ export default function AdminDashboard() {
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link to="/" className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-cyan-700 text-white"><ShieldCheck size={24}/></span><span><b className="block text-lg font-black text-slate-900">Dental World</b><small className="text-xs text-slate-500">مركز إدارة المنصة</small></span></Link>
-        <div className="flex items-center gap-2"><button onClick={()=>void load()} className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-600 hover:bg-slate-50"><RefreshCw size={16}/> تحديث</button><button onClick={()=>setConfirm({title:"تسجيل الخروج",message:"هل أنت متأكد من تسجيل الخروج من لوحة الإدارة؟",label:"نعم، تسجيل الخروج",action:logout})} className="flex h-10 items-center gap-2 rounded-xl bg-rose-50 px-3 text-sm font-bold text-rose-700 hover:bg-rose-100"><LogOut size={16}/> خروج</button></div>
+        <div className="flex items-center gap-2"><div className="relative"><button onClick={()=>setShowNotifications(v=>!v)} aria-label="الإشعارات" className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-teal-50"><Bell size={19}/>{unreadCount>0&&<span className="absolute -left-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-black text-white">{unreadCount>99?"99+":unreadCount}</span>}</button>{showNotifications&&<div className="fixed left-1/2 top-16 z-[100] w-[min(22rem,calc(100vw-1rem))] -translate-x-1/2 overflow-hidden rounded-2xl border bg-white shadow-2xl"><div className="flex items-center justify-between border-b p-3"><b className="text-sm">إشعارات المدير</b><button onClick={()=>setShowNotifications(false)} aria-label="إغلاق" className="rounded-lg px-2 py-1 text-slate-500">×</button></div>{notifications.length>0&&<div className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50 p-2 text-[11px]"><label className="flex items-center gap-2"><input type="checkbox" checked={selectedNotifications.length===notifications.length} onChange={e=>setSelectedNotifications(e.target.checked?notifications.map(n=>n.id):[])}/> تحديد الكل</label><button disabled={notificationBusy||!selectedNotifications.length} onClick={()=>void deleteAdminNotifications(selectedNotifications)} className="font-bold text-rose-600 disabled:opacity-40">حذف المحدد</button><button disabled={notificationBusy} onClick={()=>void deleteAdminNotifications(null)} className="font-bold text-rose-700 disabled:opacity-40">حذف الكل</button></div>}<div className="max-h-[min(65vh,24rem)] overflow-y-auto">{notifications.length===0?<p className="p-6 text-center text-sm text-slate-500">لا توجد إشعارات.</p>:notifications.map(n=><div key={n.id} className="flex items-start gap-2 border-b p-3"><input type="checkbox" checked={selectedNotifications.includes(n.id)} onChange={e=>setSelectedNotifications(cur=>e.target.checked?[...cur,n.id]:cur.filter(id=>id!==n.id))}/><button onClick={()=>void openNotification(n)} className="min-w-0 flex-1 text-right"><b className="block text-sm">{n.title}</b><span className="mt-1 block text-xs leading-5 text-slate-600">{n.message}</span><small className="text-[10px] text-slate-400">{new Date(n.created_at).toLocaleString("ar-LY")}</small></button><button onClick={()=>void deleteAdminNotifications([n.id])} className="text-xs font-bold text-rose-600">حذف</button></div>)}</div></div>}</div><button onClick={()=>void load()} className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-600 hover:bg-slate-50"><RefreshCw size={16}/> تحديث</button><button onClick={()=>setConfirm({title:"تسجيل الخروج",message:"هل أنت متأكد من تسجيل الخروج من لوحة الإدارة؟",label:"نعم، تسجيل الخروج",action:logout})} className="flex h-10 items-center gap-2 rounded-xl bg-rose-50 px-3 text-sm font-bold text-rose-700 hover:bg-rose-100"><LogOut size={16}/> خروج</button></div>
       </div>
     </header>
     <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[250px_minmax(0,1fr)] lg:py-9">
