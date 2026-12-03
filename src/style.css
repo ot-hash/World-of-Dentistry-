@@ -1,44 +1,33 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
-
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-:root {
-  font-family: 'Cairo', sans-serif;
-  color: #1e293b;
-  background: #f8fafc;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-html {
-  scroll-behavior: smooth;
-}
-
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  font-family: 'Cairo', sans-serif;
-}
-
-button {
-  font-family: inherit;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-button:focus-visible {
-  outline: 3px solid #14b8a6;
-  outline-offset: 3px;
-}
-
-::selection {
-  background: #99f6e4;
-  color: #134e4a;
-}
+:root{font-family:'Cairo',sans-serif;color:#1e293b;background:#f8fafc;font-synthesis:none;text-rendering:optimizeLegibility;color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;min-width:320px;min-height:100vh;font-family:'Cairo',sans-serif;transition:background-color .25s ease,color .25s ease}
+button{font-family:inherit;cursor:pointer;transition:all .2s ease}
+button:focus-visible{outline:3px solid #14b8a6;outline-offset:3px}
+::selection{background:#99f6e4;color:#134e4a}
+html[data-theme="dark"]{color-scheme:dark;background:#0b1519;color:#e2e8f0}
+html[data-theme="dark"] body{background:#0b1519;color:#e2e8f0}
+html[data-theme="dark"] .bg-white{background-color:#142329!important}
+html[data-theme="dark"] .bg-slate-50{background-color:#101e24!important}
+html[data-theme="dark"] .bg-slate-100{background-color:#1d3038!important}
+html[data-theme="dark"] .bg-\[\#f4f8f8\],html[data-theme="dark"] .bg-\[\#f3f7f8\]{background-color:#0b1519!important}
+html[data-theme="dark"] .text-slate-900,html[data-theme="dark"] .text-slate-800{color:#edf5f7!important}
+html[data-theme="dark"] .text-slate-700,html[data-theme="dark"] .text-slate-600{color:#c2d0d5!important}
+html[data-theme="dark"] .text-slate-500,html[data-theme="dark"] .text-slate-400{color:#91a5ad!important}
+html[data-theme="dark"] .border-slate-100,html[data-theme="dark"] .border-slate-200,html[data-theme="dark"] .border-slate-200\/70,html[data-theme="dark"] .border-slate-200\/80,html[data-theme="dark"] .border-slate-300{border-color:#29414a!important}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea{background-color:#142329!important;color:#edf5f7!important;border-color:#35515b!important}
+html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#8298a1!important}
+html[data-theme="dark"] .hover\:bg-slate-50:hover{background-color:#1d3038!important}
+html[data-theme="dark"] .hover\:bg-slate-100:hover{background-color:#29414a!important}
+html[data-theme="dark"] .bg-teal-50{background-color:#123b3a!important}
+html[data-theme="dark"] .bg-cyan-50{background-color:#123642!important}
+html[data-theme="dark"] .bg-emerald-50{background-color:#12392f!important}
+html[data-theme="dark"] .bg-amber-50{background-color:#40351b!important}
+html[data-theme="dark"] .bg-rose-50{background-color:#421f2a!important}
+html[data-theme="dark"] .bg-violet-50{background-color:#302548!important}
+html[data-theme="dark"] .dark-theme-button{background:#142329;color:#fbbf24;border-color:#35515b}
+html[data-theme="dark"] footer{background-color:#101e24!important;border-color:#29414a!important}
