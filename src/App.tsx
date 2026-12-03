@@ -39,6 +39,7 @@ type Dentist = {
   bio: string;
   image_url: string | null;
   is_approved: boolean;
+  is_active: boolean;
 };
 
 function Home() {
@@ -63,8 +64,9 @@ function Home() {
           .eq("is_active", true),
         supabase
           .from("dentists")
-          .select("id,clinic_id,full_name,specialty,bio,image_url,is_approved")
-          .eq("is_approved", true),
+          .select("id,clinic_id,full_name,specialty,bio,image_url,is_approved,is_active")
+          .eq("is_approved", true)
+          .eq("is_active", true),
       ]);
 
       if (clinicResult.error || dentistResult.error) {
