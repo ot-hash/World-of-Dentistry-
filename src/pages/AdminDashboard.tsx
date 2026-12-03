@@ -72,7 +72,7 @@ export default function AdminDashboard() {
 
   const filteredClinics = useMemo(() => clinics.filter(x => (x.name+" "+x.city).toLowerCase().includes(search.toLowerCase())), [clinics,search]);
   const filteredDentists = useMemo(() => dentists.filter(x => (x.full_name+" "+(x.specialty||"")).toLowerCase().includes(search.toLowerCase())), [dentists,search]);
-  const filteredAppointments = useMemo(() => appointments.filter(x => (x.status||"pending").toLowerCase().includes(search.toLowerCase()) || x.appointment_date.includes(search)), [appointments,search]);
+  const filteredAppointments = useMemo(() => appointments.filter(x => (x.status||"pending").toLowerCase().includes(search.toLowerCase()) || x.appointment_date.includes(search) || x.id.toLowerCase().includes(search.toLowerCase())), [appointments,search]);
   const filteredProfiles = useMemo(() => profiles.filter(x => ((x.full_name||"")+" "+(x.phone||"")+" "+x.role).toLowerCase().includes(search.toLowerCase())), [profiles,search]);
   const pending = appointments.filter(x => (x.status || "pending") === "pending").length;
   const unreadCount = notifications.filter(item => !item.is_read).length;
@@ -85,7 +85,6 @@ export default function AdminDashboard() {
   }
   async function openNotification(item: Notification) {
     await markNotificationRead(item); setShowNotifications(false);
-    if (item.type === "chat_message" && item.appointment_id) { navigate("/chat/" + item.appointment_id); return; }
     setTab("appointments"); setSearch(item.appointment_id ? item.appointment_id.slice(0, 8) : "");
   }
   async function deleteAdminNotifications(ids: string[] | null) {
