@@ -45,6 +45,8 @@ export default function PatientDashboard() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [activeTab, setActiveTab] = useState<"upcoming" | "history">("upcoming");
   const [showNotifications, setShowNotifications] = useState(false);
+  const [selectedNotifications, setSelectedNotifications] = useState<string[]>([]);
+  const [notificationBusy, setNotificationBusy] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [phoneDraft, setPhoneDraft] = useState("");
@@ -59,7 +61,7 @@ export default function PatientDashboard() {
     const { data, error: loadError } = await supabase.from("notifications")
       .select("id,title,message,type,is_read,created_at")
       .eq("user_id", id).order("created_at", { ascending: false }).limit(30);
-    if (!loadError) setNotifications((data || []) as Notification[]);
+    if (!loadError) { setNotifications((data || []) as Notification[]); setSelectedNotifications(current => current.filter(id => (data || []).some((item: any) => item.id === id))); }
   }, []);
 
   const loadDashboard = useCallback(async () => {
@@ -147,13 +149,31 @@ export default function PatientDashboard() {
   async function deleteNotification(item: Notification) {
     const { error: deleteError } = await supabase.from("notifications").delete().eq("id", item.id).eq("user_id", userId);
     if (deleteError) setError("تعذر حذف الإشعار: " + deleteError.message);
-    else setNotifications(current => current.filter(n => n.id !== item.id));
+    else { setNotifications(current => current.filter(n => n.id !== item.id)); setSelectedNotifications(current => current.filter(id => id !== item.id)); }
   }
 
   async function markAllRead() {
     const { error: updateError } = await supabase.from("notifications").update({ is_read: true }).eq("user_id", userId).eq("is_read", false);
     if (updateError) setError("تعذر تحديث الإشعارات.");
     else setNotifications((current) => current.map((n) => ({ ...n, is_read: true })));
+  }
+
+  async function deleteSelectedNotifications() {
+    if (!selectedNotifications.length || notificationBusy) return;
+    setNotificationBusy(true); setError("");
+    const { error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId).in("id", selectedNotifications);
+    if (deleteError) setError("تعذر حذف الإشعارات المحددة: " + deleteError.message);
+    else { setNotifications(current => current.filter(item => !selectedNotifications.includes(item.id))); setSelectedNotifications([]); }
+    setNotificationBusy(false);
+  }
+
+  async function deleteAllNotifications() {
+    if (!notifications.length || notificationBusy) return;
+    setNotificationBusy(true); setError("");
+    const { error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId);
+    if (deleteError) setError("تعذر حذف كل الإشعارات: " + deleteError.message);
+    else { setNotifications([]); setSelectedNotifications([]); }
+    setNotificationBusy(false);
   }
 
   async function logout() {
@@ -178,9 +198,17 @@ export default function PatientDashboard() {
                 <Bell size={19} />
                 {unreadCount > 0 && <span className="absolute -left-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-black text-white">{unreadCount > 99 ? "99+" : unreadCount}</span>}
               </button>
-              {showNotifications && <div className="absolute left-0 top-12 w-[min(22rem,90vw)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-                <div className="flex items-center justify-between border-b p-4"><strong>الإشعارات</strong><div className="flex items-center gap-3"><button onClick={() => void markAllRead()} className="text-xs font-bold text-teal-700">قراءة الكل</button><button onClick={() => setShowNotifications(false)} aria-label="إغلاق"><XCircle size={18} /></button></div></div>
-                <div className="max-h-80 overflow-y-auto">{notifications.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">لا توجد إشعارات حتى الآن.</p> : notifications.map((item) => <button key={item.id} onClick={() => void markRead(item)} className={`block w-full border-b p-4 text-right hover:bg-slate-50 ${item.is_read ? "bg-white" : "bg-teal-50/70"}`}><span className="flex items-center justify-between gap-2 text-sm font-extrabold">{item.title}{!item.is_read && <i className="h-2 w-2 rounded-full bg-teal-600" />}</span><span className="mt-1 block text-sm leading-6 text-slate-600">{item.message}</span><span className="mt-2 flex items-center justify-between gap-2 text-[11px] text-slate-400"><span>{new Date(item.created_at).toLocaleString("ar-LY")}</span><span role="button" tabIndex={0} onClick={(event) => { event.stopPropagation(); void deleteNotification(item); }} onKeyDown={(event) => { if (event.key === "Enter") { event.stopPropagation(); void deleteNotification(item); } }} className="font-bold text-rose-600">حذف</span></span></button>)}</div>
+              {showNotifications && <div className="absolute right-0 top-12 z-[60] w-[min(22rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                <div className="flex items-center justify-between gap-2 border-b p-3"><strong className="text-sm">الإشعارات</strong><button onClick={() => setShowNotifications(false)} aria-label="إغلاق" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><XCircle size={18}/></button></div>
+                {notifications.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50 px-3 py-2 text-[11px]">
+                  <label className="flex items-center gap-2 font-bold text-slate-600"><input type="checkbox" checked={notifications.length > 0 && selectedNotifications.length === notifications.length} onChange={(e) => setSelectedNotifications(e.target.checked ? notifications.map(n => n.id) : [])}/> تحديد الكل</label>
+                  <div className="flex flex-wrap items-center gap-3"><button onClick={() => void markAllRead()} className="font-bold text-teal-700">قراءة الكل</button><button disabled={notificationBusy || !selectedNotifications.length} onClick={() => void deleteSelectedNotifications()} className="font-bold text-rose-600 disabled:opacity-40">حذف المحدد ({selectedNotifications.length})</button><button disabled={notificationBusy} onClick={() => void deleteAllNotifications()} className="font-bold text-rose-700 disabled:opacity-40">حذف الكل</button></div>
+                </div>}
+                <div className="max-h-[min(65vh,24rem)] overflow-y-auto">{notifications.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">لا توجد إشعارات حتى الآن.</p> : notifications.map((item) => <div key={item.id} className={`border-b p-3 ${item.is_read ? "bg-white" : "bg-teal-50/70"}`}>
+                  <div className="flex items-start gap-2"><input aria-label="تحديد الإشعار" type="checkbox" checked={selectedNotifications.includes(item.id)} onChange={(e) => setSelectedNotifications(current => e.target.checked ? [...current,item.id] : current.filter(id => id !== item.id))} className="mt-1 shrink-0"/>
+                    <button onClick={() => void markRead(item)} className="min-w-0 flex-1 text-right"><span className="flex items-center justify-between gap-2 text-sm font-extrabold">{item.title}{!item.is_read && <i className="h-2 w-2 shrink-0 rounded-full bg-teal-600"/>}</span><span className="mt-1 block text-xs leading-5 text-slate-600">{item.message}</span><span className="mt-2 block text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString("ar-LY")}</span></button>
+                    <button onClick={() => void deleteNotification(item)} aria-label="حذف الإشعار" className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50">حذف</button>
+                  </div></div>)}</div>
               </div>}
             </div>
             <button onClick={() => void logout()} disabled={loggingOut} className="flex h-10 items-center gap-2 rounded-xl border border-rose-100 bg-rose-50 px-3 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"><LogOut size={16} /><span className="hidden sm:inline">{loggingOut ? "..." : "خروج"}</span></button>
