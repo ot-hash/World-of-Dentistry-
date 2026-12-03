@@ -14,7 +14,7 @@ type Appointment = {
   appointment_date: string; appointment_time: string; status: string | null;
   notes: string | null; created_at: string | null;
 };
-type Clinic = { id: string; name: string; city: string; address: string | null; phone: string | null };
+type Clinic = { id: string; name: string; city: string; address: string | null };
 type Dentist = { id: string; full_name: string; specialty: string | null; clinic_id: string | null };
 type Notification = { id: string; title: string; message: string; type: string; is_read: boolean; created_at: string };
 
@@ -92,7 +92,7 @@ export default function PatientDashboard() {
       const clinicIds = [...new Set(rows.map((row) => row.clinic_id).filter(Boolean))];
       const dentistIds = [...new Set(rows.map((row) => row.dentist_id).filter(Boolean))];
       const [clinicResult, dentistResult] = await Promise.all([
-        clinicIds.length ? supabase.from("clinics").select("id,name,city,address,phone").in("id", clinicIds) : Promise.resolve({ data: [], error: null }),
+        clinicIds.length ? supabase.from("clinics").select("id,name,city,address").in("id", clinicIds) : Promise.resolve({ data: [], error: null }),
         dentistIds.length ? supabase.from("dentists").select("id,full_name,specialty,clinic_id").in("id", dentistIds) : Promise.resolve({ data: [], error: null }),
       ]);
       setClinics((clinicResult.data || []) as Clinic[]);
@@ -215,7 +215,7 @@ export default function PatientDashboard() {
               const dentist = dentistById.get(item.dentist_id);
               const state = statusInfo[item.status || "pending"] || statusInfo.pending;
               const StatusIcon = state.icon;
-              return <article key={item.id} className="rounded-2xl border border-slate-200 p-4 transition hover:border-teal-200 hover:shadow-md sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Stethoscope size={21} /></span><div><h3 className="font-extrabold text-slate-900">{clinic?.name || "عيادة أسنان"}</h3><p className="mt-1 text-sm text-slate-500">{dentist?.full_name || "الطبيب المعالج"}{dentist?.specialty ? " · " + dentist.specialty : ""}</p></div></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold ring-1 ${state.className}`}><StatusIcon size={14} />{state.label}</span></div><div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 sm:grid-cols-2"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-teal-700" />{formatDate(item.appointment_date)}</span><span className="flex items-center gap-2"><Clock3 size={16} className="text-teal-700" />{formatTime(item.appointment_time)}</span></div>{clinic?.address && <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><MapPin size={14} />{clinic.address} · {clinic.city}</p>}{clinic?.phone && <a href={`tel:${clinic.phone}`} className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-teal-700"><Phone size={14} />الاتصال بالعيادة</a>}{item.notes && <p className="mt-3 border-t pt-3 text-sm leading-6 text-slate-500">ملاحظاتك: {item.notes}</p>}</article>;
+              return <article key={item.id} className="rounded-2xl border border-slate-200 p-4 transition hover:border-teal-200 hover:shadow-md sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Stethoscope size={21} /></span><div><h3 className="font-extrabold text-slate-900">{clinic?.name || "عيادة أسنان"}</h3><p className="mt-1 text-sm text-slate-500">{dentist?.full_name || "الطبيب المعالج"}{dentist?.specialty ? " · " + dentist.specialty : ""}</p></div></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold ring-1 ${state.className}`}><StatusIcon size={14} />{state.label}</span></div><div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 sm:grid-cols-2"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-teal-700" />{formatDate(item.appointment_date)}</span><span className="flex items-center gap-2"><Clock3 size={16} className="text-teal-700" />{formatTime(item.appointment_time)}</span></div>{clinic?.address && <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><MapPin size={14} />{clinic.address} · {clinic.city}</p>}{item.notes && <p className="mt-3 border-t pt-3 text-sm leading-6 text-slate-500">ملاحظاتك: {item.notes}</p>}</article>;
             })}</div>}
           </section>
 
