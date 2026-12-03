@@ -18,6 +18,15 @@ export default function HomeAccountButton() {
         return;
       }
 
+      const { data: profile } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
+
+      if (!active) return;
+      if (profile?.role === "admin") {
+        setDestination("/admin");
+        setLabel("لوحة الإدارة");
+        return;
+      }
+
       const { data: dentist, error } = await supabase
         .from("dentists")
         .select("id")
