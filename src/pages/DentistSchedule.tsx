@@ -12,6 +12,16 @@ type Schedule = {
   is_active: boolean;
 };
 
+type Appointment = {
+  id: string;
+  patient_id: string;
+  clinic_id: string;
+  appointment_date: string;
+  appointment_time: string;
+  status: string | null;
+  notes: string | null;
+};
+
 type Notification = {
   id: string;
   title: string;
@@ -39,6 +49,11 @@ export default function DentistSchedule() {
   const [dentistName, setDentistName] = useState("");
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [rescheduleTarget, setRescheduleTarget] = useState<string | null>(null);
+  const [newDate, setNewDate] = useState("");
+  const [newTime, setNewTime] = useState("10:00");
+  const [appointmentBusy, setAppointmentBusy] = useState<string | null>(null);
   const [showNotifications, setShowNotifications] = useState(false);
 
   const [day, setDay] = useState("0");
@@ -99,6 +114,19 @@ export default function DentistSchedule() {
 
     setDentistId(dentist.id);
     setDentistName(dentist.full_name);
+
+    const { data: appointmentRows, error: appointmentError } = await supabase
+      .from("appointments")
+      .select("id,patient_id,clinic_id,appointment_date,appointment_time,status,notes")
+      .eq("dentist_id", dentist.id)
+      .order("appointment_date", { ascending: true })
+      .order("appointment_time", { ascending: true });
+
+    if (appointmentError) {
+      setError("تعذر تحميل الحجوزات: " + appointmentError.message);
+    } else {
+      setAppointments((appointmentRows || []) as Appointment[]);
+    }
 
     const { data, error: scheduleError } = await supabase
       .from("dentist_working_hours")
@@ -199,6 +227,49 @@ export default function DentistSchedule() {
     setNotifications((current) =>
       current.map((item) => ({ ...item, is_read: true }))
     );
+  }
+
+  async function updateAppointmentStatus(id: string, status: "confirmed" | "rejected") {
+    setError("");
+    setMessage("");
+    setAppointmentBusy(id);
+    const { error: updateError } = await supabase
+      .from("appointments")
+      .update({ status })
+      .eq("id", id)
+      .eq("dentist_id", dentistId);
+
+    if (updateError) {
+      setError("تعذر تحديث حالة الحجز: " + updateError.message);
+    } else {
+      setAppointments((current) => current.map((item) => item.id === id ? { ...item, status } : item));
+      setMessage(status === "confirmed" ? "تم تأكيد الحجز بنجاح، وسيظهر التأكيد للمريض في حسابه." : "تم رفض الحجز، وتم تحديث حالته في حساب المريض.");
+    }
+    setAppointmentBusy(null);
+  }
+
+  async function rescheduleAppointment(id: string) {
+    if (!newDate || !newTime) {
+      setError("يرجى اختيار التاريخ والوقت الجديدين.");
+      return;
+    }
+    setError("");
+    setMessage("");
+    setAppointmentBusy(id);
+    const { error: updateError } = await supabase
+      .from("appointments")
+      .update({ appointment_date: newDate, appointment_time: newTime, status: "rescheduled" })
+      .eq("id", id)
+      .eq("dentist_id", dentistId);
+
+    if (updateError) {
+      setError("تعذر تعديل الموعد: " + updateError.message);
+    } else {
+      setAppointments((current) => current.map((item) => item.id === id ? { ...item, appointment_date: newDate, appointment_time: newTime, status: "rescheduled" } : item));
+      setMessage("تم تغيير الموعد. سيظهر التاريخ والوقت الجديدان للمريض في حسابه.");
+      setRescheduleTarget(null);
+    }
+    setAppointmentBusy(null);
   }
 
   async function addSchedule() {
@@ -424,6 +495,63 @@ export default function DentistSchedule() {
 
         {!loading && dentistId && (
           <>
+            <section className="bg-white rounded-3xl border shadow-sm p-6 md:p-8 mb-8">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+                <div>
+                  <p className="text-teal-700 font-bold text-sm">إدارة المواعيد</p>
+                  <h2 className="text-2xl font-extrabold mt-1">طلبات الحجز</h2>
+                  <p className="text-slate-500 text-sm mt-2">راجع الطلب واتخذ قرارك، وسيظهر التحديث مباشرة في حساب المريض.</p>
+                </div>
+                <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-800">
+                  {appointments.filter((item) => (item.status || "pending") === "pending").length} بانتظار القرار
+                </span>
+              </div>
+              {appointments.length === 0 ? (
+                <p className="rounded-2xl bg-slate-50 py-8 text-center text-slate-500">لا توجد حجوزات حتى الآن.</p>
+              ) : (
+                <div className="space-y-4">
+                  {appointments.map((item) => (
+                    <article key={item.id} className="rounded-2xl border border-slate-200 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <p className="font-extrabold text-slate-900">طلب حجز موعد</p>
+                          <p className="mt-1 text-sm text-slate-600">
+                            {new Date(item.appointment_date + "T12:00:00").toLocaleDateString("ar-LY", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+                            {" · "}{item.appointment_time.slice(0, 5)}
+                          </p>
+                          {item.notes && <p className="mt-2 text-sm text-slate-500">ملاحظات المريض: {item.notes}</p>}
+                        </div>
+                        <span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${item.status === "confirmed" ? "bg-emerald-50 text-emerald-700" : item.status === "rejected" ? "bg-rose-50 text-rose-700" : item.status === "rescheduled" ? "bg-sky-50 text-sky-700" : "bg-amber-50 text-amber-700"}`}>
+                          {item.status === "confirmed" ? "مؤكد" : item.status === "rejected" ? "مرفوض" : item.status === "rescheduled" ? "تم تغيير الموعد" : item.status === "completed" ? "مكتمل" : item.status === "cancelled" ? "ملغي" : "بانتظار القرار"}
+                        </span>
+                      </div>
+                      {(item.status || "pending") === "pending" && (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <button onClick={() => void updateAppointmentStatus(item.id, "confirmed")} disabled={appointmentBusy === item.id} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50">✓ قبول وتأكيد</button>
+                          <button onClick={() => { setRescheduleTarget(item.id); setNewDate(item.appointment_date); setNewTime(item.appointment_time.slice(0, 5)); }} disabled={appointmentBusy === item.id} className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-bold text-sky-700 hover:bg-sky-100 disabled:opacity-50">تغيير الموعد</button>
+                          <button onClick={() => { if (window.confirm("هل أنت متأكد من رفض هذا الحجز؟")) void updateAppointmentStatus(item.id, "rejected"); }} disabled={appointmentBusy === item.id} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">رفض الحجز</button>
+                        </div>
+                      )}
+                      {rescheduleTarget === item.id && (
+                        <div className="mt-4 rounded-xl bg-sky-50 p-4">
+                          <p className="mb-3 font-bold text-sky-900">حدد الموعد البديل</p>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <label className="text-sm font-bold text-slate-700">التاريخ الجديد<input type="date" min={new Date().toISOString().slice(0, 10)} value={newDate} onChange={(e) => setNewDate(e.target.value)} className="mt-1 w-full rounded-xl border bg-white p-3" /></label>
+                            <label className="text-sm font-bold text-slate-700">الوقت الجديد<input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} className="mt-1 w-full rounded-xl border bg-white p-3" /></label>
+                          </div>
+                          <div className="mt-3 flex gap-2">
+                            <button onClick={() => void rescheduleAppointment(item.id)} disabled={appointmentBusy === item.id} className="rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{appointmentBusy === item.id ? "جارٍ الحفظ..." : "حفظ الموعد الجديد"}</button>
+                            <button onClick={() => setRescheduleTarget(null)} className="rounded-xl border bg-white px-4 py-2.5 text-sm font-bold text-slate-600">إلغاء</button>
+                          </div>
+                          <p className="mt-2 text-xs leading-5 text-sky-800">سيتم تحديث الموعد مباشرة في صفحة المريض.</p>
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+
             <section className="bg-white rounded-3xl border shadow-sm p-6 md:p-8 mb-8">
               <div className="mb-6">
                 <p className="text-teal-700 font-bold text-sm">
