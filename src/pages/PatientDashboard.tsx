@@ -6,6 +6,7 @@ import {
   UserRound, XCircle, ChevronLeft, Stethoscope, Phone,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import ConfirmationDialog from "../components/ConfirmationDialog";
 
 type Profile = { id: string; full_name: string | null; phone: string | null; role: string };
 type Appointment = {
@@ -50,6 +51,7 @@ export default function PatientDashboard() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [showLogoutConfirmation, setShowLogoutConfirmation] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -149,7 +151,6 @@ export default function PatientDashboard() {
   }
 
   async function logout() {
-    if (!window.confirm("هل تريد تسجيل الخروج من حسابك؟")) return;
     setLoggingOut(true);
     const { error: logoutError } = await supabase.auth.signOut();
     if (logoutError) { setError(logoutError.message); setLoggingOut(false); return; }
@@ -228,6 +229,7 @@ export default function PatientDashboard() {
           </aside>
         </div>
       </div>
+      <ConfirmationDialog open={showLogoutConfirmation} title="تسجيل الخروج" message="هل أنت متأكد من تسجيل الخروج من حسابك؟" confirmLabel="نعم، تسجيل الخروج" tone="danger" busy={loggingOut} onConfirm={() => { setShowLogoutConfirmation(false); void logout(); }} onCancel={() => setShowLogoutConfirmation(false)} />
       <footer className="mt-12 border-t border-slate-200 bg-white py-7 text-center text-xs text-slate-400">Dental World © {new Date().getFullYear()} · عالم طب الأسنان · صحتك وابتسامتك تهمنا</footer>
     </main>
   );
