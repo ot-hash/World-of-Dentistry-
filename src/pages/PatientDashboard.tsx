@@ -144,6 +144,12 @@ export default function PatientDashboard() {
     if (!updateError) setNotifications((current) => current.map((n) => n.id === item.id ? { ...n, is_read: true } : n));
   }
 
+  async function deleteNotification(item: Notification) {
+    const { error: deleteError } = await supabase.from("notifications").delete().eq("id", item.id).eq("user_id", userId);
+    if (deleteError) setError("تعذر حذف الإشعار: " + deleteError.message);
+    else setNotifications(current => current.filter(n => n.id !== item.id));
+  }
+
   async function markAllRead() {
     const { error: updateError } = await supabase.from("notifications").update({ is_read: true }).eq("user_id", userId).eq("is_read", false);
     if (updateError) setError("تعذر تحديث الإشعارات.");
@@ -174,7 +180,7 @@ export default function PatientDashboard() {
               </button>
               {showNotifications && <div className="absolute left-0 top-12 w-[min(22rem,90vw)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
                 <div className="flex items-center justify-between border-b p-4"><strong>الإشعارات</strong><div className="flex items-center gap-3"><button onClick={() => void markAllRead()} className="text-xs font-bold text-teal-700">قراءة الكل</button><button onClick={() => setShowNotifications(false)} aria-label="إغلاق"><XCircle size={18} /></button></div></div>
-                <div className="max-h-80 overflow-y-auto">{notifications.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">لا توجد إشعارات حتى الآن.</p> : notifications.map((item) => <button key={item.id} onClick={() => void markRead(item)} className={`block w-full border-b p-4 text-right hover:bg-slate-50 ${item.is_read ? "bg-white" : "bg-teal-50/70"}`}><span className="flex items-center justify-between gap-2 text-sm font-extrabold">{item.title}{!item.is_read && <i className="h-2 w-2 rounded-full bg-teal-600" />}</span><span className="mt-1 block text-sm leading-6 text-slate-600">{item.message}</span><span className="mt-2 block text-[11px] text-slate-400">{new Date(item.created_at).toLocaleString("ar-LY")}</span></button>)}</div>
+                <div className="max-h-80 overflow-y-auto">{notifications.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">لا توجد إشعارات حتى الآن.</p> : notifications.map((item) => <button key={item.id} onClick={() => void markRead(item)} className={`block w-full border-b p-4 text-right hover:bg-slate-50 ${item.is_read ? "bg-white" : "bg-teal-50/70"}`}><span className="flex items-center justify-between gap-2 text-sm font-extrabold">{item.title}{!item.is_read && <i className="h-2 w-2 rounded-full bg-teal-600" />}</span><span className="mt-1 block text-sm leading-6 text-slate-600">{item.message}</span><span className="mt-2 flex items-center justify-between gap-2 text-[11px] text-slate-400"><span>{new Date(item.created_at).toLocaleString("ar-LY")}</span><span role="button" tabIndex={0} onClick={(event) => { event.stopPropagation(); void deleteNotification(item); }} onKeyDown={(event) => { if (event.key === "Enter") { event.stopPropagation(); void deleteNotification(item); } }} className="font-bold text-rose-600">حذف</span></span></button>)}</div>
               </div>}
             </div>
             <button onClick={() => void logout()} disabled={loggingOut} className="flex h-10 items-center gap-2 rounded-xl border border-rose-100 bg-rose-50 px-3 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"><LogOut size={16} /><span className="hidden sm:inline">{loggingOut ? "..." : "خروج"}</span></button>
