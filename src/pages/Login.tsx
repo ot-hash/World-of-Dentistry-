@@ -19,6 +19,7 @@ export default function Login() {
 
   const normalizedEmail = email.trim().toLowerCase();
   const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail);
+  const normalizedPhone = phone.replace(/[\s()-]/g, "").replace(/^00218/, "+218").replace(/^218/, "+218").replace(/^0(?=9\d{8}$)/, "+218");
 
   function changeMode(nextMode: FormMode) {
     setMode(nextMode);
