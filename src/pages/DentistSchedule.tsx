@@ -223,6 +223,12 @@ export default function DentistSchedule() {
     );
   }
 
+  async function deleteNotification(id: string) {
+    const { error: deleteError } = await supabase.from("notifications").delete().eq("id", id).eq("user_id", userId);
+    if (deleteError) setError("تعذر حذف الإشعار: " + deleteError.message);
+    else setNotifications(current => current.filter(item => item.id !== id));
+  }
+
   async function markAllAsRead() {
     const { error: updateError } = await supabase
       .from("notifications")
@@ -240,7 +246,7 @@ export default function DentistSchedule() {
     );
   }
 
-  async function updateAppointmentStatus(id: string, status: "confirmed" | "rejected") {
+  async function updateAppointmentStatus(id: string, status: "confirmed" | "rejected" | "completed") {
     setError("");
     setMessage("");
     setAppointmentBusy(id);
@@ -419,9 +425,10 @@ export default function DentistSchedule() {
                           <p className="text-sm text-slate-600 mt-1">
                             {item.message}
                           </p>
-                          <p className="text-xs text-slate-400 mt-2">
-                            {new Date(item.created_at).toLocaleString("ar-LY")}
-                          </p>
+                          <div className="mt-2 flex items-center justify-between gap-2">
+                            <p className="text-xs text-slate-400">{new Date(item.created_at).toLocaleString("ar-LY")}</p>
+                            <span role="button" tabIndex={0} onClick={(event) => { event.stopPropagation(); void deleteNotification(item.id); }} onKeyDown={(event) => { if (event.key === "Enter") { event.stopPropagation(); void deleteNotification(item.id); } }} className="text-xs font-bold text-rose-600">حذف</span>
+                          </div>
                         </button>
                       ))
                     )}
@@ -539,6 +546,9 @@ export default function DentistSchedule() {
                           <button onClick={() => { setRescheduleTarget(item.id); setNewDate(item.appointment_date); setNewTime(item.appointment_time.slice(0, 5)); }} disabled={appointmentBusy === item.id} className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-bold text-sky-700 hover:bg-sky-100 disabled:opacity-50">تغيير الموعد</button>
                           <button onClick={() => setConfirmation({ title: "رفض الحجز", message: "هل أنت متأكد من رفض طلب الحجز؟ سيتم إبلاغ المريض بتحديث الحالة.", confirmLabel: "نعم، رفض الحجز", tone: "danger", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "rejected"); } })} disabled={appointmentBusy === item.id} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">رفض الحجز</button>
                         </div>
+                      )}
+                      {item.status === "confirmed" && (
+                        <button onClick={() => setConfirmation({ title: "إنهاء الموعد", message: "هل تم تقديم الخدمة بالفعل؟ سيتم نقل الموعد إلى سجل المواعيد المكتملة.", confirmLabel: "نعم، تم إكمال الموعد", tone: "success", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "completed"); } })} disabled={appointmentBusy === item.id} className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-700">✓ تسجيل الموعد كمكتمل</button>
                       )}
                       {rescheduleTarget === item.id && (
                         <div className="mt-4 rounded-xl bg-sky-50 p-4">
