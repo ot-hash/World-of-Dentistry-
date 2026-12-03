@@ -7,7 +7,8 @@ function normalizeEmail(email: string) {
 export async function signUp(
   email: string,
   password: string,
-  fullName: string
+  fullName: string,
+  phone: string
 ) {
   const { data, error } = await supabase.auth.signUp({
     email: normalizeEmail(email),
@@ -15,6 +16,7 @@ export async function signUp(
     options: {
       data: {
         full_name: fullName.trim(),
+        phone,
         role: "patient",
       },
     },
