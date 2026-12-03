@@ -138,15 +138,15 @@ function Home() {
       </header>
 
       <main className="max-w-6xl mx-auto px-5 py-10">
-        <section className="rounded-3xl bg-gradient-to-l from-teal-900 to-cyan-600 p-8 md:p-12 text-white mb-10">
-          <p className="text-teal-100 mb-3">DENTAL WORLD · LIBYA</p>
-          <h2 className="text-3xl md:text-5xl font-extrabold mb-5">
-            اعثر على طبيب أسنانك بسهولة
-          </h2>
-          <p className="leading-8 text-teal-50 max-w-2xl">
-            اكتشف عيادات الأسنان والأطباء في مختلف المدن الليبية، وابحث عن
-            التخصص المناسب لك.
-          </p>
+        <section className="relative mb-10 min-h-[390px] overflow-hidden rounded-[2rem] bg-[#073b3b] text-white shadow-2xl shadow-teal-950/15 md:min-h-[440px]">
+          <img src="https://images.unsplash.com/photo-1606811971618-4486d14f3f99?auto=format&fit=crop&w=1800&q=85" alt="طبيب أسنان يفحص مريضة داخل عيادة حديثة" className="absolute inset-0 h-full w-full object-cover opacity-65"/>
+          <div className="absolute inset-0 bg-gradient-to-l from-[#052f31]/95 via-[#064c4c]/75 to-[#063d42]/10"/>
+          <div className="relative flex min-h-[390px] max-w-3xl flex-col justify-center p-7 sm:p-10 md:min-h-[440px] md:p-14">
+            <span className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-extrabold tracking-wide text-teal-50">✦ DENTAL WORLD · LIBYA</span>
+            <h2 className="max-w-2xl text-3xl font-black leading-tight sm:text-4xl md:text-5xl">ابتسامتك تبدأ من <span className="text-cyan-200">الرعاية الصحيحة</span></h2>
+            <p className="mt-5 max-w-xl text-sm leading-8 text-teal-50 sm:text-base">اكتشف أفضل عيادات الأسنان والأطباء في ليبيا، واختر التخصص والموعد المناسب لك بخطوات سهلة وآمنة.</p>
+            <div className="mt-7 flex flex-wrap gap-3"><a href="#clinic-search" className="rounded-xl bg-white px-6 py-3 text-sm font-black text-teal-900 shadow-lg transition hover:-translate-y-0.5 hover:bg-cyan-50">اكتشف العيادات الآن</a><Link to="/login" className="rounded-xl border border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur hover:bg-white/20">انضم إلى عالمنا</Link></div>
+          </div>
         </section>
 
         <section id="clinic-search" className="bg-white rounded-3xl border shadow-sm p-6 mb-10">
