@@ -150,7 +150,7 @@ export default function DentistSchedule() {
   }, [loadData]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !dentistId) return;
 
     const channel = supabase
       .channel("doctor-notifications-" + userId)
@@ -183,7 +183,7 @@ export default function DentistSchedule() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [userId, loadNotifications]);
+  }, [userId, dentistId, loadNotifications, loadData]);
 
   async function handleLogout() {
     const confirmed = window.confirm("هل تريد تسجيل الخروج؟");
