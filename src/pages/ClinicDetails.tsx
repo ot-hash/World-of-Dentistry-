@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 
-type Clinic = { id: string; name: string; city: string; address: string; description: string; phone: string; image_url: string | null };
+type Clinic = { id: string; name: string; city: string; address: string; description: string; image_url: string | null };
 type Dentist = { id: string; full_name: string; specialty: string; bio: string; image_url: string | null };
 type Schedule = { id: string; dentist_id: string; day_of_week: number; start_time: string; end_time: string; slot_duration_minutes: number; is_active: boolean };
 type Slot = { time: string; available: boolean };
@@ -35,7 +35,7 @@ export default function ClinicDetails() {
     async function loadClinic() {
       if (!id) { setError("رابط العيادة غير صحيح"); setLoading(false); return; }
       const [clinicResult, dentistResult] = await Promise.all([
-        supabase.from("clinics").select("id,name,city,address,description,phone,image_url").eq("id", id).eq("is_active", true).maybeSingle(),
+        supabase.from("clinics").select("id,name,city,address,description,image_url").eq("id", id).eq("is_active", true).maybeSingle(),
         supabase.from("dentists").select("id,full_name,specialty,bio,image_url").eq("clinic_id", id).eq("is_approved", true),
       ]);
       if (clinicResult.error || dentistResult.error) setError("تعذر تحميل معلومات العيادة. حاول مرة أخرى.");
@@ -109,7 +109,7 @@ export default function ClinicDetails() {
   }
 
   if (loading) return <div dir="rtl" className="min-h-screen flex items-center justify-center text-slate-500">جاري تحميل معلومات العيادة...</div>;
-  if (error || !clinic) return <main dir="rtl" className="min-h-screen bg-slate-50 p-6"><div className="max-w-3xl mx-auto bg-white rounded-2xl p-8 text-center"><p className="text-red-600 mb-5">{error || "تعذر العثور على العيادة"}</p><Link to="/" className="text-teal-700 font-bold">العودة إلى الرئيسية</Link></div></main>;
+  if (error || !clinic) return <main dir="rtl" className="min-h-screen bg-slate-50 p-6"><div className="max-w-3xl mx-auto bg-white rounded-2xl p-8 text-center"><p className="text-red-600 mb-5">{error || "تعذر العثور على العيادة"}</p><Link to="/" className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 font-bold text-white"><span aria-hidden="true">←</span> الرجوع للرئيسية</Link></div></main>;
 
   return (
     <main dir="rtl" className="min-h-screen bg-[#f4f8f8] text-slate-800">
@@ -117,7 +117,7 @@ export default function ClinicDetails() {
       <div className="max-w-6xl mx-auto px-4 py-8 sm:px-6">
         <section className="overflow-hidden rounded-[2rem] border bg-white shadow-sm">
           {clinic.image_url ? <img src={clinic.image_url} alt={clinic.name} className="w-full h-64 md:h-96 object-cover" /> : <div className="h-56 md:h-72 bg-gradient-to-br from-teal-100 to-cyan-50 flex items-center justify-center text-8xl">🏥</div>}
-          <div className="p-6 md:p-9"><p className="text-teal-700 font-bold mb-2">📍 {clinic.city}</p><h1 className="text-3xl md:text-4xl font-black mb-5">{clinic.name}</h1>{clinic.address && <p className="text-slate-600 mb-3"><strong>العنوان:</strong> {clinic.address}</p>}{clinic.description && <p className="text-slate-600 leading-8">{clinic.description}</p>}{clinic.phone && <a href={`tel:${clinic.phone}`} className="inline-flex mt-6 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl px-5 py-3 font-bold">☎ الاتصال بالعيادة</a>}</div>
+          <div className="p-6 md:p-9"><p className="text-teal-700 font-bold mb-2">📍 {clinic.city}</p><h1 className="text-3xl md:text-4xl font-black mb-5">{clinic.name}</h1>{clinic.address && <p className="text-slate-600 mb-3"><strong>العنوان:</strong> {clinic.address}</p>}{clinic.description && <p className="text-slate-600 leading-8">{clinic.description}</p>}</div>
         </section>
         <section className="mt-10">
           <div className="mb-6"><p className="text-sm font-extrabold text-teal-700">فريقنا الطبي</p><h2 className="text-2xl md:text-3xl font-black mt-1">اختر طبيبك واحجز موعدك</h2><p className="text-slate-500 mt-2">تعرف على الأطباء المعتمدين واختر الموعد المناسب حسب جدول العمل المتاح.</p></div>
