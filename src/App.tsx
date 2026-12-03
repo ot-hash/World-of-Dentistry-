@@ -18,6 +18,7 @@ import AdminRoute from "./components/AdminRoute";
 import AdminDashboard from "./pages/AdminDashboard";
 import ThemeToggle from "./components/ThemeToggle";
 import ClinicRegistration from "./pages/ClinicRegistration";
+import AppointmentChat from "./pages/AppointmentChat";
 import { supabase } from "./lib/supabase";
 
 type Clinic = {
@@ -372,6 +373,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/clinic/:id" element={<ClinicDetails />} />
+        <Route path="/chat/:appointmentId" element={<ProtectedRoute><AppointmentChat /></ProtectedRoute>} />
         <Route path="/register-clinic" element={<ClinicRegistration />} />
         <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
 
