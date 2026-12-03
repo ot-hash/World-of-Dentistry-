@@ -16,7 +16,7 @@ type Appointment = {
 };
 type Clinic = { id: string; name: string; city: string; address: string | null };
 type Dentist = { id: string; full_name: string; specialty: string | null; clinic_id: string | null };
-type Notification = { id: string; title: string; message: string; type: string; is_read: boolean; created_at: string };
+type Notification = { id: string; title: string; message: string; type: string; appointment_id: string | null; is_read: boolean; created_at: string };
 
 const statusInfo: Record<string, { label: string; className: string; icon: typeof Clock3 }> = {
   pending: { label: "بانتظار التأكيد", className: "bg-amber-50 text-amber-700 ring-amber-200", icon: Clock3 },
@@ -59,7 +59,7 @@ export default function PatientDashboard() {
 
   const loadNotifications = useCallback(async (id: string) => {
     const { data, error: loadError } = await supabase.from("notifications")
-      .select("id,title,message,type,is_read,created_at")
+      .select("id,title,message,type,appointment_id,is_read,created_at")
       .eq("user_id", id).order("created_at", { ascending: false }).limit(30);
     if (!loadError) { setNotifications((data || []) as Notification[]); setSelectedNotifications(current => current.filter(id => (data || []).some((item: any) => item.id === id))); }
   }, []);
@@ -140,6 +140,14 @@ export default function PatientDashboard() {
     setSaving(false);
   }
 
+  async function openNotification(item: Notification) {
+    if (!item.is_read) await markRead(item);
+    setShowNotifications(false);
+    if (item.type === "chat_message" && item.appointment_id) { navigate("/chat/" + item.appointment_id); return; }
+    if (item.appointment_id) { navigate("/appointments#appointment-" + item.appointment_id); return; }
+    navigate("/appointments");
+  }
+
   async function markRead(item: Notification) {
     if (item.is_read) return;
     const { error: updateError } = await supabase.from("notifications").update({ is_read: true }).eq("id", item.id).eq("user_id", userId);
@@ -147,8 +155,9 @@ export default function PatientDashboard() {
   }
 
   async function deleteNotification(item: Notification) {
-    const { error: deleteError } = await supabase.from("notifications").delete().eq("id", item.id).eq("user_id", userId);
+    const { data: deleted, error: deleteError } = await supabase.from("notifications").delete().eq("id", item.id).eq("user_id", userId).select("id");
     if (deleteError) setError("تعذر حذف الإشعار: " + deleteError.message);
+    else if (!deleted?.length) setError("لم يُحذف الإشعار: لم تُرجع قاعدة البيانات أي سجل محذوف.");
     else { setNotifications(current => current.filter(n => n.id !== item.id)); setSelectedNotifications(current => current.filter(id => id !== item.id)); }
   }
 
@@ -161,18 +170,19 @@ export default function PatientDashboard() {
   async function deleteSelectedNotifications() {
     if (!selectedNotifications.length || notificationBusy) return;
     setNotificationBusy(true); setError("");
-    const { error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId).in("id", selectedNotifications);
+    const { data: deleted, error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId).in("id", selectedNotifications).select("id");
     if (deleteError) setError("تعذر حذف الإشعارات المحددة: " + deleteError.message);
-    else { setNotifications(current => current.filter(item => !selectedNotifications.includes(item.id))); setSelectedNotifications([]); }
+    else if (!deleted?.length) setError("لم يتم حذف أي إشعار محدد. تحقق من صلاحيات الحساب.");
+    else { const removed = new Set(deleted.map(row => row.id)); setNotifications(current => current.filter(item => !removed.has(item.id))); setSelectedNotifications([]); }
     setNotificationBusy(false);
   }
 
   async function deleteAllNotifications() {
     if (!notifications.length || notificationBusy) return;
     setNotificationBusy(true); setError("");
-    const { error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId);
+    const { data: deleted, error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId).select("id");
     if (deleteError) setError("تعذر حذف كل الإشعارات: " + deleteError.message);
-    else { setNotifications([]); setSelectedNotifications([]); }
+    else { const removed = new Set((deleted || []).map(row => row.id)); setNotifications(current => current.filter(item => !removed.has(item.id))); setSelectedNotifications([]); if (!removed.size) setError("لا توجد إشعارات قابلة للحذف."); }
     setNotificationBusy(false);
   }
 
@@ -206,7 +216,7 @@ export default function PatientDashboard() {
                 </div>}
                 <div className="max-h-[min(65vh,24rem)] overflow-y-auto">{notifications.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">لا توجد إشعارات حتى الآن.</p> : notifications.map((item) => <div key={item.id} className={`border-b p-3 ${item.is_read ? "bg-white" : "bg-teal-50/70"}`}>
                   <div className="flex items-start gap-2"><input aria-label="تحديد الإشعار" type="checkbox" checked={selectedNotifications.includes(item.id)} onChange={(e) => setSelectedNotifications(current => e.target.checked ? [...current,item.id] : current.filter(id => id !== item.id))} className="mt-1 shrink-0"/>
-                    <button onClick={() => void markRead(item)} className="min-w-0 flex-1 text-right"><span className="flex items-center justify-between gap-2 text-sm font-extrabold">{item.title}{!item.is_read && <i className="h-2 w-2 shrink-0 rounded-full bg-teal-600"/>}</span><span className="mt-1 block text-xs leading-5 text-slate-600">{item.message}</span><span className="mt-2 block text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString("ar-LY")}</span></button>
+                    <button onClick={() => void openNotification(item)} className="min-w-0 flex-1 text-right"><span className="flex items-center justify-between gap-2 text-sm font-extrabold">{item.title}{!item.is_read && <i className="h-2 w-2 shrink-0 rounded-full bg-teal-600"/>}</span><span className="mt-1 block text-xs leading-5 text-slate-600">{item.message}</span><span className="mt-2 block text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString("ar-LY")}</span></button>
                     <button onClick={() => void deleteNotification(item)} aria-label="حذف الإشعار" className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50">حذف</button>
                   </div></div>)}</div>
               </div>}
@@ -249,7 +259,7 @@ export default function PatientDashboard() {
               const dentist = dentistById.get(item.dentist_id);
               const state = statusInfo[item.status || "pending"] || statusInfo.pending;
               const StatusIcon = state.icon;
-              return <article key={item.id} className="rounded-2xl border border-slate-200 p-4 transition hover:border-teal-200 hover:shadow-md sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Stethoscope size={21} /></span><div><h3 className="font-extrabold text-slate-900">{clinic?.name || "عيادة أسنان"}</h3><p className="mt-1 text-sm text-slate-500">{dentist?.full_name || "الطبيب المعالج"}{dentist?.specialty ? " · " + dentist.specialty : ""}</p></div></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold ring-1 ${state.className}`}><StatusIcon size={14} />{state.label}</span></div><div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 sm:grid-cols-2"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-teal-700" />{formatDate(item.appointment_date)}</span><span className="flex items-center gap-2"><Clock3 size={16} className="text-teal-700" />{formatTime(item.appointment_time)}</span></div>{clinic?.address && <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><MapPin size={14} />{clinic.address} · {clinic.city}</p>}{item.notes && <p className="mt-3 border-t pt-3 text-sm leading-6 text-slate-500">ملاحظاتك: {item.notes}</p>}<Link to={"/chat/" + item.id} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 hover:bg-teal-100">💬 مراسلة الطبيب</Link></article>;
+              return <article id={"appointment-" + item.id} key={item.id} className="rounded-2xl border border-slate-200 p-4 transition hover:border-teal-200 hover:shadow-md sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Stethoscope size={21} /></span><div><h3 className="font-extrabold text-slate-900">{clinic?.name || "عيادة أسنان"}</h3><p className="mt-1 text-sm text-slate-500">{dentist?.full_name || "الطبيب المعالج"}{dentist?.specialty ? " · " + dentist.specialty : ""}</p></div></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold ring-1 ${state.className}`}><StatusIcon size={14} />{state.label}</span></div><div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 sm:grid-cols-2"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-teal-700" />{formatDate(item.appointment_date)}</span><span className="flex items-center gap-2"><Clock3 size={16} className="text-teal-700" />{formatTime(item.appointment_time)}</span></div>{clinic?.address && <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><MapPin size={14} />{clinic.address} · {clinic.city}</p>}{item.notes && <p className="mt-3 border-t pt-3 text-sm leading-6 text-slate-500">ملاحظاتك: {item.notes}</p>}<Link to={"/chat/" + item.id} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 hover:bg-teal-100">💬 مراسلة الطبيب</Link></article>;
             })}</div>}
           </section>
 
