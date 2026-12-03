@@ -46,6 +46,7 @@ function Home() {
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("");
   const [specialty, setSpecialty] = useState("");
+  const [doctorOrder, setDoctorOrder] = useState<"asc" | "desc">("asc");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -57,7 +58,7 @@ function Home() {
       const [clinicResult, dentistResult] = await Promise.all([
         supabase
           .from("clinics")
-          .select("id,name,city,address,description,phone,image_url,is_active")
+          .select("id,name,city,address,description,image_url,is_active")
           .eq("is_active", true),
         supabase
           .from("dentists")
@@ -95,6 +96,8 @@ function Home() {
     ],
     [dentists]
   );
+
+  const sortedDentists = [...dentists].sort((a, b) => { const n = a.full_name.localeCompare(b.full_name, "ar"); return doctorOrder === "asc" ? n : -n; });
 
   const filteredClinics = clinics.filter((clinic) => {
     const clinicDentists = dentists.filter(
@@ -145,10 +148,22 @@ function Home() {
             <span className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-extrabold tracking-wide text-teal-50">✦ DENTAL WORLD · LIBYA</span>
             <h2 className="max-w-2xl text-3xl font-black leading-tight sm:text-4xl md:text-5xl">ابتسامتك تبدأ من <span className="text-cyan-200">الرعاية الصحيحة</span></h2>
             <p className="mt-5 max-w-xl text-sm leading-8 text-teal-50 sm:text-base">اكتشف أفضل عيادات الأسنان والأطباء في ليبيا، واختر التخصص والموعد المناسب لك بخطوات سهلة وآمنة.</p>
-            <div className="mt-7 flex flex-wrap gap-3"><a href="#clinic-search" className="rounded-xl bg-white px-6 py-3 text-sm font-black text-teal-900 shadow-lg transition hover:-translate-y-0.5 hover:bg-cyan-50">اكتشف العيادات الآن</a><Link to="/login" className="rounded-xl border border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur hover:bg-white/20">انضم إلى عالمنا</Link></div>
+            <div className="mt-7 flex flex-wrap gap-3"><a href="#doctor-directory" className="rounded-xl bg-white px-6 py-3 text-sm font-black text-teal-900 shadow-lg transition hover:-translate-y-0.5 hover:bg-cyan-50">اكتشف الأطباء</a><a href="#clinic-search" className="rounded-xl border border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur hover:bg-white/20">ابحث عن عيادة</a></div>
           </div>
         </section>
 
+
+        <section id="doctor-directory" className="mb-12 scroll-mt-24">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div><p className="text-sm font-extrabold text-teal-700">اختصاصيون معتمدون</p><h2 className="mt-1 text-2xl font-black">تعرّف على أطبائنا</h2><p className="mt-2 text-sm text-slate-500">اختر الطبيب المناسب وابدأ طلب الحجز من داخل Dental World.</p></div>
+            <label className="flex items-center gap-2 text-sm font-bold text-slate-600">ترتيب الأسماء <select value={doctorOrder} onChange={(e) => setDoctorOrder(e.target.value as "asc" | "desc")} className="rounded-xl border border-slate-200 bg-white px-3 py-2"><option value="asc">أ إلى ي</option><option value="desc">ي إلى أ</option></select></label>
+          </div>
+          {loading ? <p className="rounded-2xl bg-white p-8 text-center text-slate-500">جاري تحميل الأطباء...</p> : sortedDentists.length === 0 ? <p className="rounded-2xl border bg-white p-8 text-center text-slate-500">سيظهر الأطباء المعتمدون هنا قريباً.</p> :
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{sortedDentists.map((dentist) => { const homeClinic = clinics.find((item) => item.id === dentist.clinic_id); return <article key={dentist.id} className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
+              <div className="flex items-center gap-4 p-5">{dentist.image_url ? <img src={dentist.image_url} alt={dentist.full_name} className="h-20 w-20 rounded-2xl object-cover"/> : <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-teal-50 text-4xl">👨‍⚕️</div>}<div className="min-w-0"><h3 className="font-black text-slate-900">{dentist.full_name}</h3><p className="mt-1 text-sm font-bold text-teal-700">{dentist.specialty || "طب وجراحة الأسنان"}</p><p className="mt-1 text-xs text-slate-500">{homeClinic?.name || "عيادة معتمدة"}</p></div></div>
+              <div className="px-5 pb-5"><p className="min-h-12 text-sm leading-6 text-slate-600">{dentist.bio || "طبيب ضمن شبكة Dental World المعتمدة."}</p>{homeClinic ? <Link to={"/clinic/" + homeClinic.id} className="mt-4 block rounded-xl bg-teal-700 py-3 text-center text-sm font-extrabold text-white">احجز أو اطلب استشارة</Link> : <span className="mt-4 block rounded-xl bg-slate-100 py-3 text-center text-sm font-bold text-slate-500">غير متاح للحجز حالياً</span>}</div>
+            </article>;})}</div>}
+        </section>
         <section id="clinic-search" className="bg-white rounded-3xl border shadow-sm p-6 mb-10">
           <h2 className="text-xl font-bold mb-5">
             ابحث عن عيادة أو طبيب
@@ -277,15 +292,6 @@ function Home() {
                       <p className="text-slate-600 leading-7 mt-3">
                         {clinic.description}
                       </p>
-                    )}
-
-                    {clinic.phone && (
-                      <a
-                        href={`tel:${clinic.phone}`}
-                        className="inline-block mt-3 text-teal-700 font-bold"
-                      >
-                        ☎ {clinic.phone}
-                      </a>
                     )}
 
                     <div className="border-t mt-5 pt-5">
