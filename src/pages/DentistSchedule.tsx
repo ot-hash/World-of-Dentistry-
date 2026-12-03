@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import ConfirmationDialog from "../components/ConfirmationDialog";
 
 type Schedule = {
   id: string;
@@ -55,6 +56,7 @@ export default function DentistSchedule() {
   const [newTime, setNewTime] = useState("10:00");
   const [appointmentBusy, setAppointmentBusy] = useState<string | null>(null);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [confirmation, setConfirmation] = useState<{ title: string; message: string; confirmLabel: string; tone: "danger" | "success"; action: () => void } | null>(null);
 
   const [day, setDay] = useState("0");
   const [start, setStart] = useState("09:00");
@@ -186,9 +188,6 @@ export default function DentistSchedule() {
   }, [userId, dentistId, loadNotifications, loadData]);
 
   async function handleLogout() {
-    const confirmed = window.confirm("هل تريد تسجيل الخروج؟");
-    if (!confirmed) return;
-
     setLoggingOut(true);
 
     try {
@@ -333,9 +332,6 @@ export default function DentistSchedule() {
   }
 
   async function deleteSchedule(id: string) {
-    const confirmed = window.confirm("هل تريد حذف فترة العمل هذه؟");
-    if (!confirmed) return;
-
     setError("");
     setMessage("");
 
@@ -435,7 +431,7 @@ export default function DentistSchedule() {
             </div>
 
             <button
-              onClick={handleLogout}
+              onClick={() => setConfirmation({ title: "تسجيل الخروج", message: "هل أنت متأكد من تسجيل الخروج من حساب الطبيب؟", confirmLabel: "نعم، تسجيل الخروج", tone: "danger", action: () => { setConfirmation(null); void handleLogout(); } })}
               disabled={loggingOut}
               className="rounded-xl bg-red-50 border border-red-100 text-red-700 px-3 py-2 text-sm font-bold hover:bg-red-100 disabled:opacity-50"
             >
@@ -539,9 +535,9 @@ export default function DentistSchedule() {
                       </div>
                       {(item.status || "pending") === "pending" && (
                         <div className="mt-4 flex flex-wrap gap-2">
-                          <button onClick={() => void updateAppointmentStatus(item.id, "confirmed")} disabled={appointmentBusy === item.id} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50">✓ قبول وتأكيد</button>
+                          <button onClick={() => setConfirmation({ title: "تأكيد الحجز", message: "هل أنت متأكد من قبول هذا الحجز وتأكيد الموعد للمريض؟", confirmLabel: "نعم، قبول الحجز", tone: "success", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "confirmed"); } })} disabled={appointmentBusy === item.id} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50">✓ قبول وتأكيد</button>
                           <button onClick={() => { setRescheduleTarget(item.id); setNewDate(item.appointment_date); setNewTime(item.appointment_time.slice(0, 5)); }} disabled={appointmentBusy === item.id} className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-bold text-sky-700 hover:bg-sky-100 disabled:opacity-50">تغيير الموعد</button>
-                          <button onClick={() => { if (window.confirm("هل أنت متأكد من رفض هذا الحجز؟")) void updateAppointmentStatus(item.id, "rejected"); }} disabled={appointmentBusy === item.id} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">رفض الحجز</button>
+                          <button onClick={() => setConfirmation({ title: "رفض الحجز", message: "هل أنت متأكد من رفض طلب الحجز؟ سيتم إبلاغ المريض بتحديث الحالة.", confirmLabel: "نعم، رفض الحجز", tone: "danger", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "rejected"); } })} disabled={appointmentBusy === item.id} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">رفض الحجز</button>
                         </div>
                       )}
                       {rescheduleTarget === item.id && (
@@ -676,7 +672,7 @@ export default function DentistSchedule() {
                       </div>
 
                       <button
-                        onClick={() => deleteSchedule(item.id)}
+                        onClick={() => setConfirmation({ title: "حذف فترة العمل", message: "هل أنت متأكد من حذف فترة العمل هذه؟", confirmLabel: "نعم، حذف الفترة", tone: "danger", action: () => { setConfirmation(null); void deleteSchedule(item.id); } })}
                         className="text-red-600 border border-red-200 rounded-xl px-4 py-2 font-bold hover:bg-red-50"
                       >
                         حذف الفترة
@@ -689,6 +685,8 @@ export default function DentistSchedule() {
           </>
         )}
       </div>
+
+      <ConfirmationDialog open={!!confirmation} title={confirmation?.title || ""} message={confirmation?.message || ""} confirmLabel={confirmation?.confirmLabel} tone={confirmation?.tone} busy={loggingOut || !!appointmentBusy} onConfirm={() => confirmation?.action()} onCancel={() => setConfirmation(null)} />
 
       <footer className="text-center text-slate-400 text-sm py-8">
         Dental World © {new Date().getFullYear()} – عالم طب الأسنان
