@@ -20,7 +20,7 @@ type Notification = { id: string; title: string; message: string; type: string; 
 const statusInfo: Record<string, { label: string; className: string; icon: typeof Clock3 }> = {
   pending: { label: "بانتظار التأكيد", className: "bg-amber-50 text-amber-700 ring-amber-200", icon: Clock3 },
   confirmed: { label: "تم تأكيد الموعد", className: "bg-emerald-50 text-emerald-700 ring-emerald-200", icon: CheckCircle2 },
-  rescheduled: { label: "تم تغيير الموعد من الطبيب", className: "bg-sky-50 text-sky-700 ring-sky-200", icon: CalendarDays },
+  rescheduled: { label: "موعد بديل مقترح من الطبيب", className: "bg-sky-50 text-sky-700 ring-sky-200", icon: CalendarDays },
   completed: { label: "مكتمل", className: "bg-sky-50 text-sky-700 ring-sky-200", icon: CheckCircle2 },
   cancelled: { label: "ملغي", className: "bg-rose-50 text-rose-700 ring-rose-200", icon: XCircle },
   rejected: { label: "مرفوض", className: "bg-rose-50 text-rose-700 ring-rose-200", icon: XCircle },
