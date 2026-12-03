@@ -31,6 +31,7 @@ type Notification = {
   type: string;
   is_read: boolean;
   created_at: string;
+  appointment_id: string | null;
 };
 
 const days = [
@@ -79,7 +80,7 @@ export default function DentistSchedule() {
   const loadNotifications = useCallback(async (currentUserId: string) => {
     const { data, error: notificationError } = await supabase
       .from("notifications")
-      .select("id,title,message,type,is_read,created_at")
+      .select("id,title,message,type,appointment_id,is_read,created_at")
       .eq("user_id", currentUserId)
       .order("created_at", { ascending: false })
       .limit(30);
@@ -208,6 +209,13 @@ export default function DentistSchedule() {
     }
   }
 
+  async function openNotification(item: Notification) {
+    if (!item.is_read) await markAsRead(item.id);
+    setShowNotifications(false);
+    if (item.type === "chat_message" && item.appointment_id) { navigate("/chat/" + item.appointment_id); return; }
+    navigate("/dentist/schedule" + (item.appointment_id ? "#appointment-" + item.appointment_id : ""));
+  }
+
   async function markAsRead(id: string) {
     const { error: updateError } = await supabase
       .from("notifications")
@@ -228,26 +236,28 @@ export default function DentistSchedule() {
   }
 
   async function deleteNotification(id: string) {
-    const { error: deleteError } = await supabase.from("notifications").delete().eq("id", id).eq("user_id", userId);
+    const { data: deleted, error: deleteError } = await supabase.from("notifications").delete().eq("id", id).eq("user_id", userId).select("id");
     if (deleteError) setError("تعذر حذف الإشعار: " + deleteError.message);
+    else if (!deleted?.length) setError("لم يُحذف الإشعار: لم تُرجع قاعدة البيانات أي سجل محذوف.");
     else { setNotifications(current => current.filter(item => item.id !== id)); setSelectedNotifications(current => current.filter(itemId => itemId !== id)); }
   }
 
   async function deleteSelectedNotifications() {
     if (!selectedNotifications.length || notificationBusy) return;
     setNotificationBusy(true); setError("");
-    const { error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId).in("id", selectedNotifications);
+    const { data: deleted, error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId).in("id", selectedNotifications).select("id");
     if (deleteError) setError("تعذر حذف الإشعارات المحددة: " + deleteError.message);
-    else { setNotifications(current => current.filter(item => !selectedNotifications.includes(item.id))); setSelectedNotifications([]); }
+    else if (!deleted?.length) setError("لم يتم حذف أي إشعار محدد. تحقق من صلاحيات الحساب.");
+    else { const removed = new Set(deleted.map(row => row.id)); setNotifications(current => current.filter(item => !removed.has(item.id))); setSelectedNotifications([]); }
     setNotificationBusy(false);
   }
 
   async function deleteAllNotifications() {
     if (!notifications.length || notificationBusy) return;
     setNotificationBusy(true); setError("");
-    const { error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId);
+    const { data: deleted, error: deleteError } = await supabase.from("notifications").delete().eq("user_id", userId).select("id");
     if (deleteError) setError("تعذر حذف كل الإشعارات: " + deleteError.message);
-    else { setNotifications([]); setSelectedNotifications([]); }
+    else { const removed = new Set((deleted || []).map(row => row.id)); setNotifications(current => current.filter(item => !removed.has(item.id))); setSelectedNotifications([]); if (!removed.size) setError("لا توجد إشعارات قابلة للحذف."); }
     setNotificationBusy(false);
   }
 
@@ -417,7 +427,7 @@ export default function DentistSchedule() {
                     {notifications.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">لا توجد إشعارات حتى الآن.</p> : notifications.map(item => (
                       <div key={item.id} className={`border-b p-3 ${item.is_read ? "bg-white" : "bg-teal-50"}`}>
                         <div className="flex items-start gap-2"><input type="checkbox" aria-label="تحديد الإشعار" checked={selectedNotifications.includes(item.id)} onChange={e => setSelectedNotifications(current => e.target.checked ? [...current,item.id] : current.filter(id => id !== item.id))} className="mt-1 shrink-0"/>
-                          <button onClick={() => { if (!item.is_read) void markAsRead(item.id); }} className="min-w-0 flex-1 text-right"><div className="flex items-center justify-between gap-2"><span className="text-sm font-bold">{item.title}</span>{!item.is_read && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-red-600"/>}</div><p className="mt-1 text-xs leading-5 text-slate-600">{item.message}</p><p className="mt-2 text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString("ar-LY")}</p></button>
+                          <button onClick={() => void openNotification(item)} className="min-w-0 flex-1 text-right"><div className="flex items-center justify-between gap-2"><span className="text-sm font-bold">{item.title}</span>{!item.is_read && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-red-600"/>}</div><p className="mt-1 text-xs leading-5 text-slate-600">{item.message}</p><p className="mt-2 text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString("ar-LY")}</p></button>
                           <button onClick={() => void deleteNotification(item.id)} className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50">حذف</button>
                         </div>
                       </div>
@@ -516,7 +526,7 @@ export default function DentistSchedule() {
               ) : (
                 <div className="space-y-4">
                   {appointments.map((item) => (
-                    <article key={item.id} className="rounded-2xl border border-slate-200 p-4">
+                    <article id={"appointment-" + item.id} key={item.id} className="rounded-2xl border border-slate-200 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <p className="font-extrabold text-slate-900">طلب حجز موعد</p>
