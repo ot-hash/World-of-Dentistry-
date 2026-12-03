@@ -1,5 +1,8 @@
 import { supabase, setRememberMeStorage } from "./supabase";
 
+const APP_AUTH_URL =
+  "https://world-of-dentistry-git-chatgpt-fc992e-otman-s-projects-5af281e5.vercel.app";
+
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
 }
@@ -14,9 +17,10 @@ export async function signUp(
     email: normalizeEmail(email),
     password,
     options: {
+      emailRedirectTo: `${APP_AUTH_URL}/login`,
       data: {
         full_name: fullName.trim(),
-        phone,
+        phone: phone.trim(),
         role: "patient",
       },
     },
@@ -46,7 +50,7 @@ export async function requestPasswordReset(email: string) {
   const { data, error } = await supabase.auth.resetPasswordForEmail(
     normalizeEmail(email),
     {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${APP_AUTH_URL}/reset-password`,
     }
   );
 
