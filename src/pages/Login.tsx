@@ -123,7 +123,7 @@ export default function Login() {
         <h2 className="text-2xl font-bold text-slate-800 mb-2">{heading}</h2>
         <p className="text-slate-500 text-sm mb-7">{description}</p>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="space-y-5">
           {mode === "register" && (
             <>
               <div>
@@ -159,7 +159,7 @@ export default function Login() {
           <div>
             <label className="block text-sm font-semibold mb-2">البريد الإلكتروني</label>
             <input
-              type="email"
+              type="text"
               value={email}
               onChange={(e) => setEmail(e.target.value.replace(/\s/g, "").toLowerCase())}
               onBlur={() => setEmail((value) => value.trim().toLowerCase())}
