@@ -9,6 +9,7 @@ export default function Login() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<FormMode>("login");
   const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
@@ -52,7 +53,11 @@ export default function Login() {
           throw new Error("يرجى كتابة الاسم الكامل");
         }
 
-        const result = await signUp(normalizedEmail, password, fullName.trim());
+        if (!/^\\+2189\\d{8}$/.test(normalizedPhone)) {
+          throw new Error("يرجى إدخال رقم هاتف ليبي صحيح، مثل 0912345678");
+        }
+
+        const result = await signUp(normalizedEmail, password, fullName.trim(), normalizedPhone);
 
         if (!result.session) {
           setSuccess("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل.");
@@ -119,18 +124,35 @@ export default function Login() {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           {mode === "register" && (
-            <div>
-              <label className="block text-sm font-semibold mb-2">الاسم الكامل</label>
-              <input
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="اكتب اسمك الكامل"
-                autoComplete="name"
-                required
-                className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
-              />
-            </div>
+            <>
+              <div>
+                <label className="block text-sm font-semibold mb-2">الاسم الكامل</label>
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="اكتب اسمك الكامل"
+                  autoComplete="name"
+                  required
+                  className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-2">رقم الهاتف</label>
+                <input
+                  type="tel"
+                  dir="ltr"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="0912345678"
+                  autoComplete="tel"
+                  inputMode="tel"
+                  required
+                  className="w-full rounded-xl border border-slate-200 p-3 text-left outline-none focus:border-teal-600"
+                />
+                <p className="text-xs text-slate-500 mt-1">رقم ليبي للتواصل معك، دون رمز تحقق</p>
+              </div>
+            </>
           )}
 
           <div>
