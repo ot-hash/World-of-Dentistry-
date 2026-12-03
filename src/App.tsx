@@ -10,6 +10,7 @@ import Login from "./pages/Login";
 import ResetPassword from "./pages/ResetPassword";
 import ClinicDetails from "./pages/ClinicDetails";
 import DentistSchedule from "./pages/DentistSchedule";
+import PatientDashboard from "./pages/PatientDashboard";
 import ProtectedRoute from "./components/ProtectedRoute";
 import HomeAccountButton from "./components/HomeAccountButton";
 import SessionManager from "./components/SessionManager";
@@ -363,9 +364,7 @@ function App() {
           path="/appointments"
           element={
             <ProtectedRoute>
-              <div className="p-8 text-center">
-                صفحة حجوزات المريض قيد التطوير
-              </div>
+              <PatientDashboard />
             </ProtectedRoute>
           }
         />
