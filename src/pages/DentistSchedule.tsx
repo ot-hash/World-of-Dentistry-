@@ -550,6 +550,7 @@ export default function DentistSchedule() {
                       {item.status === "confirmed" && (
                         <button onClick={() => setConfirmation({ title: "إنهاء الموعد", message: "هل تم تقديم الخدمة بالفعل؟ سيتم نقل الموعد إلى سجل المواعيد المكتملة.", confirmLabel: "نعم، تم إكمال الموعد", tone: "success", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "completed"); } })} disabled={appointmentBusy === item.id} className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-700">✓ تسجيل الموعد كمكتمل</button>
                       )}
+                      <Link to={"/chat/" + item.id} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 hover:bg-teal-100">💬 محادثة المريض</Link>
                       {rescheduleTarget === item.id && (
                         <div className="mt-4 rounded-xl bg-sky-50 p-4">
                           <p className="mb-3 font-bold text-sky-900">حدد الموعد البديل</p>
