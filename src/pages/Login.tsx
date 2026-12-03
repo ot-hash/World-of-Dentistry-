@@ -136,7 +136,7 @@ export default function Login() {
           <div>
             <label className="block text-sm font-semibold mb-2">البريد الإلكتروني</label>
             <input
-              type="email"
+              type="text"
               value={email}
               onChange={(e) => setEmail(e.target.value.replace(/\s/g, "").toLowerCase())}
               onBlur={() => setEmail((value) => value.trim().toLowerCase())}
