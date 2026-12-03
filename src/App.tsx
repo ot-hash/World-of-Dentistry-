@@ -17,6 +17,7 @@ import SessionManager from "./components/SessionManager";
 import AdminRoute from "./components/AdminRoute";
 import AdminDashboard from "./pages/AdminDashboard";
 import ThemeToggle from "./components/ThemeToggle";
+import ClinicRegistration from "./pages/ClinicRegistration";
 import { supabase } from "./lib/supabase";
 
 type Clinic = {
@@ -136,7 +137,7 @@ function Home() {
             </div>
           </Link>
 
-          <HomeAccountButton />
+          <div className="flex items-center gap-2"><Link to="/register-clinic" className="hidden rounded-xl bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-800 sm:inline-flex">سجّل عيادتك</Link><HomeAccountButton /></div>
         </div>
       </header>
 
@@ -369,6 +370,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/clinic/:id" element={<ClinicDetails />} />
+        <Route path="/register-clinic" element={<ClinicRegistration />} />
         <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
 
         <Route
