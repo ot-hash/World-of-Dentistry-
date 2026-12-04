@@ -19,6 +19,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import ThemeToggle from "./components/ThemeToggle";
 import ClinicRegistration from "./pages/ClinicRegistration";
 import AppointmentChat from "./pages/AppointmentChat";
+import NotificationSound from "./components/NotificationSound";
 import { supabase } from "./lib/supabase";
 
 type Clinic = {
@@ -366,6 +367,7 @@ function App() {
   return (
     <BrowserRouter>
       <SessionManager />
+      <NotificationSound />
       <ThemeToggle />
 
       <Routes>
