@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Building2, Stethoscope, UploadCloud, ImagePlus } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
@@ -42,7 +42,7 @@ export default function AdminCatalogManager({ clinics, profiles, onCreated }: Pr
     return data.publicUrl;
   }
 
-  async function createClinic(event: React.FormEvent<HTMLFormElement>) {
+  async function createClinic(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(""); setMessage("");
     let image_url: string | null = null;
     try {
