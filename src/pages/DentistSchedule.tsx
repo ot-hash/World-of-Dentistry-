@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import ConfirmationDialog from "../components/ConfirmationDialog";
-import { Bell, X } from "lucide-react";
+import { Bell, X, CalendarDays, Clock3 } from "lucide-react";
 
 type Schedule = {
   id: string;
@@ -555,8 +555,20 @@ export default function DentistSchedule() {
                         <div className="mt-4 rounded-xl bg-sky-50 p-4">
                           <p className="mb-3 font-bold text-sky-900">حدد الموعد البديل</p>
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <label className="text-sm font-bold text-slate-700">التاريخ الجديد<input type="date" min={new Date().toISOString().slice(0, 10)} value={newDate} onChange={(e) => setNewDate(e.target.value)} className="mt-1 w-full rounded-xl border bg-white p-3" /></label>
-                            <label className="text-sm font-bold text-slate-700">الوقت الجديد<input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} className="mt-1 w-full rounded-xl border bg-white p-3" /></label>
+                            <label className="block text-sm font-extrabold text-slate-700">
+                              التاريخ الجديد
+                              <span className="dw-picker-field mt-2">
+                                <CalendarDays className="dw-picker-icon text-teal-700" size={20} />
+                                <input aria-label="التاريخ الجديد" type="date" min={new Date().toISOString().slice(0, 10)} value={newDate} onChange={(e) => setNewDate(e.target.value)} className="dw-native-picker" />
+                              </span>
+                            </label>
+                            <label className="block text-sm font-extrabold text-slate-700">
+                              الوقت الجديد
+                              <span className="dw-picker-field mt-2">
+                                <Clock3 className="dw-picker-icon text-teal-700" size={20} />
+                                <input aria-label="الوقت الجديد" type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} className="dw-native-picker" />
+                              </span>
+                            </label>
                           </div>
                           <div className="mt-3 flex gap-2">
                             <button onClick={() => void rescheduleAppointment(item.id)} disabled={appointmentBusy === item.id} className="rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{appointmentBusy === item.id ? "جارٍ الحفظ..." : "حفظ الموعد الجديد"}</button>
