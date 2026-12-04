@@ -41,6 +41,13 @@ export default function AdminSubscriptions() {
   },[]);
 
   useEffect(()=>{void load();},[load]);
+  useEffect(()=>{
+    const channel=supabase.channel("admin-subscription-updates")
+      .on("postgres_changes",{event:"*",schema:"public",table:"subscription_payment_requests"},()=>{void load();})
+      .on("postgres_changes",{event:"*",schema:"public",table:"clinic_subscriptions"},()=>{void load();})
+      .subscribe();
+    return ()=>{void supabase.removeChannel(channel);};
+  },[load]);
 
   async function createPlan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy("plan"); setError(""); setMessage("");
