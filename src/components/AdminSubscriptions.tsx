@@ -1,0 +1,101 @@
+import { useCallback, useEffect, useState } from "react";
+import { CheckCircle2, Clock3, CreditCard, FileText, Plus, RefreshCw, XCircle } from "lucide-react";
+import { supabase } from "../lib/supabase";
+
+type Plan = { id: string; name: string; duration_days: number; price_lyd: number; description: string | null; is_active: boolean };
+type Clinic = { id: string; name: string; city: string };
+type Request = { id: string; clinic_id: string; plan_id: string; amount_lyd: number; payment_method: string; payment_reference: string | null; receipt_path: string; status: string; admin_note: string | null; created_at: string; submitted_by: string };
+type Subscription = { id: string; clinic_id: string; plan_id: string; status: string; starts_at: string | null; ends_at: string | null };
+
+const field = "w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-teal-600";
+export default function AdminSubscriptions() {
+  const [plans,setPlans] = useState<Plan[]>([]);
+  const [clinics,setClinics] = useState<Clinic[]>([]);
+  const [requests,setRequests] = useState<Request[]>([]);
+  const [subscriptions,setSubscriptions] = useState<Subscription[]>([]);
+  const [receiptUrls,setReceiptUrls] = useState<Record<string,string>>({});
+  const [form,setForm] = useState({name:"",duration_days:"30",price_lyd:"",description:""});
+  const [busy,setBusy] = useState("");
+  const [note,setNote] = useState<Record<string,string>>({});
+  const [error,setError] = useState("");
+  const [message,setMessage] = useState("");
+
+  const load = useCallback(async () => {
+    setError("");
+    const [p,c,r,s] = await Promise.all([
+      supabase.from("subscription_plans").select("id,name,duration_days,price_lyd,description,is_active").order("created_at",{ascending:false}),
+      supabase.from("clinics").select("id,name,city").order("name"),
+      supabase.from("subscription_payment_requests").select("id,clinic_id,plan_id,amount_lyd,payment_method,payment_reference,receipt_path,status,admin_note,created_at,submitted_by").order("created_at",{ascending:false}),
+      supabase.from("clinic_subscriptions").select("id,clinic_id,plan_id,status,starts_at,ends_at").order("updated_at",{ascending:false})
+    ]);
+    const failed = p.error || c.error || r.error || s.error;
+    if (failed) setError(failed.message);
+    setPlans((p.data||[]) as Plan[]); setClinics((c.data||[]) as Clinic[]);
+    setRequests((r.data||[]) as Request[]); setSubscriptions((s.data||[]) as Subscription[]);
+    const paths = (r.data||[]).filter((x:Request)=>x.receipt_path).map((x:Request)=>x.receipt_path);
+    const signed = await Promise.all(paths.map(async path => {
+      const {data,error:signError} = await supabase.storage.from("subscription-receipts").createSignedUrl(path, 300);
+      return signError || !data?.signedUrl ? null : [path,data.signedUrl] as const;
+    }));
+    setReceiptUrls(Object.fromEntries(signed.filter((x): x is readonly [string,string] => !!x)));
+  },[]);
+
+  useEffect(()=>{void load();},[load]);
+
+  async function createPlan(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy("plan"); setError(""); setMessage("");
+    const {error:e1} = await supabase.from("subscription_plans").insert({
+      name:form.name.trim(), duration_days:Number(form.duration_days),
+      price_lyd:Number(form.price_lyd), description:form.description.trim()||null, is_active:true
+    });
+    if(e1) setError(e1.message);
+    else {setMessage("تمت إضافة باقة الاشتراك.");setForm({name:"",duration_days:"30",price_lyd:"",description:""});await load();}
+    setBusy("");
+  }
+
+  async function togglePlan(plan:Plan) {
+    setBusy(plan.id); setError(""); setMessage("");
+    const {error:e1} = await supabase.from("subscription_plans").update({is_active:!plan.is_active}).eq("id",plan.id);
+    if(e1) setError(e1.message); else {setMessage(plan.is_active?"تم إيقاف الباقة عن الطلبات الجديدة.":"تم تفعيل الباقة.");await load();}
+    setBusy("");
+  }
+
+  async function review(item:Request, approve:boolean) {
+    if(approve && !window.confirm("هل تحققت من وصول المبلغ وصحة الإيصال؟ سيتم تفعيل الاشتراك بعد التأكيد.")) return;
+    if(!approve && !window.confirm("تأكيد رفض طلب الاشتراك؟")) return;
+    setBusy(item.id);setError("");setMessage("");
+    const {data,error:e1}=await supabase.rpc("admin_review_subscription_payment",{
+      p_request_id:item.id,p_approve:approve,p_admin_note:note[item.id]||null
+    });
+    if(e1) setError(e1.message);
+    else if(!(data as {success?:boolean})?.success) setError("لم يتم اعتماد الطلب. تحقق من حالته.");
+    else {setMessage(approve?"تم تأكيد الدفع وتفعيل الاشتراك يدوياً.":"تم رفض طلب الاشتراك.");await load();}
+    setBusy("");
+  }
+
+  const clinicName=(id:string)=>{const c=clinics.find(x=>x.id===id);return c?c.name+" — "+c.city:"عيادة غير معروفة";};
+  const planName=(id:string)=>plans.find(x=>x.id===id)?.name||"باقة غير معروفة";
+  return <div className="space-y-6">
+    <form onSubmit={e=>void createPlan(e)} className="rounded-2xl border bg-white p-5 shadow-sm">
+      <div className="mb-4 flex items-center gap-3"><span className="rounded-xl bg-teal-50 p-3 text-teal-700"><CreditCard/></span><div><h3 className="font-black">إعداد باقات الاشتراك</h3><p className="text-xs text-slate-500">حدد السعر والمدة التي ستظهر للعيادات</p></div></div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="text-xs font-bold text-slate-600">اسم الباقة<input required maxLength={80} className={field+" mt-1"} value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))} placeholder="الباقة الشهرية"/></label>
+        <label className="text-xs font-bold text-slate-600">المدة بالأيام<input required type="number" min="1" max="3660" className={field+" mt-1"} value={form.duration_days} onChange={e=>setForm(v=>({...v,duration_days:e.target.value}))}/></label>
+        <label className="text-xs font-bold text-slate-600">السعر بالدينار الليبي<input required type="number" min="0.01" step="0.01" className={field+" mt-1"} value={form.price_lyd} onChange={e=>setForm(v=>({...v,price_lyd:e.target.value}))}/></label>
+        <label className="text-xs font-bold text-slate-600">وصف الباقة<input className={field+" mt-1"} value={form.description} onChange={e=>setForm(v=>({...v,description:e.target.value}))}/></label>
+      </div>
+      <button disabled={busy==="plan"} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-black text-white disabled:opacity-50"><Plus size={16}/>إضافة الباقة</button>
+    </form>
+    {plans.length>0&&<section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{plans.map(p=><article key={p.id} className="rounded-2xl border bg-white p-4"><div className="flex items-center justify-between gap-2"><b>{p.name}</b><span className={"rounded-full px-2 py-1 text-[10px] font-bold "+(p.is_active?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500")}>{p.is_active?"متاحة":"متوقفة"}</span></div><p className="mt-2 text-2xl font-black text-teal-800">{Number(p.price_lyd).toLocaleString("ar-LY")} د.ل</p><p className="text-xs text-slate-500">{p.duration_days} يوم · {p.description||"اشتراك عيادة"}</p><button disabled={busy===p.id} onClick={()=>void togglePlan(p)} className="mt-3 rounded-lg border px-3 py-2 text-xs font-bold">{p.is_active?"إيقاف الباقة":"تفعيل الباقة"}</button></article>)}</section>}
+    <section className="rounded-2xl border bg-white p-5 shadow-sm">
+      <div className="mb-4 flex items-center justify-between gap-2"><div><h3 className="font-black">طلبات الدفع والمراجعة اليدوية</h3><p className="text-xs text-slate-500">لا يتفعّل أي اشتراك بمجرد رفع الإيصال</p></div><button onClick={()=>void load()} className="rounded-lg border p-2 text-slate-500"><RefreshCw size={16}/></button></div>
+      {requests.length===0?<p className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">لا توجد طلبات دفع حتى الآن.</p>:<div className="space-y-3">{requests.map(r=><article key={r.id} className="rounded-xl border p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{clinicName(r.clinic_id)}</b><p className="mt-1 text-xs text-slate-500">{planName(r.plan_id)} · {Number(r.amount_lyd).toLocaleString("ar-LY")} د.ل</p><p className="mt-1 text-xs text-slate-500">طريقة الدفع: {r.payment_method} {r.payment_reference?"· مرجع: "+r.payment_reference:""}</p><p className="mt-1 text-[11px] text-slate-400">{new Date(r.created_at).toLocaleString("ar-LY")}</p></div><span className={"rounded-full px-3 py-1 text-xs font-bold "+(r.status==="pending"?"bg-amber-50 text-amber-700":r.status==="approved"?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700")}>{r.status==="pending"?"بانتظار المراجعة":r.status==="approved"?"مقبول":"مرفوض"}</span></div>
+        {receiptUrls[r.receipt_path]?<a href={receiptUrls[r.receipt_path]} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold text-teal-700"><FileText size={15}/>عرض إثبات الدفع</a>:<p className="mt-3 text-xs text-rose-600">تعذر إنشاء رابط مؤقت للإيصال.</p>}
+        {r.status==="pending"&&<><textarea rows={2} value={note[r.id]||""} onChange={e=>setNote(v=>({...v,[r.id]:e.target.value}))} placeholder="ملاحظة للعيادة (اختياري أو سبب الرفض)" className={field+" mt-3"}/><div className="mt-3 flex flex-wrap gap-2"><button disabled={!!busy} onClick={()=>void review(r,true)} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-black text-white disabled:opacity-40"><CheckCircle2 size={15}/>تأكيد الدفع وتفعيل الاشتراك</button><button disabled={!!busy} onClick={()=>void review(r,false)} className="inline-flex items-center gap-2 rounded-lg bg-rose-50 px-4 py-2 text-xs font-black text-rose-700 disabled:opacity-40"><XCircle size={15}/>رفض الطلب</button></div></>}
+      </article>)}</div>}
+    </section>
+    <section className="rounded-2xl border bg-white p-5 shadow-sm"><h3 className="mb-3 font-black">الاشتراكات المسجلة</h3>{subscriptions.length===0?<p className="text-sm text-slate-500">لا توجد اشتراكات مفعلة حتى الآن.</p>:<div className="space-y-2">{subscriptions.map(s=><div key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-sm"><span className="font-bold">{clinicName(s.clinic_id)} · {planName(s.plan_id)}</span><span className="text-xs text-slate-500">{s.status==="active"?"نشط":s.status==="expired"?"منتهي":"موقوف"} · {s.ends_at?new Date(s.ends_at).toLocaleDateString("ar-LY"):"لم يحدد تاريخ الانتهاء"}</span></div>)}</div>}</section>
+    {(error||message)&&<div role={error?"alert":"status"} className={"rounded-xl p-3 text-sm font-bold "+(error?"bg-rose-50 text-rose-700":"bg-emerald-50 text-emerald-700")}>{error||message}</div>}
+  </div>;
+}
