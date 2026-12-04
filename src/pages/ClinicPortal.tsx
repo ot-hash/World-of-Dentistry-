@@ -43,12 +43,22 @@ export default function ClinicPortal(){
 
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{
+  if(!clinicId)return;
+  let active=true;
+  const refresh=async()=>{
+   const [s,r]=await Promise.all([
+    supabase.from("clinic_subscriptions").select("id,plan_id,status,starts_at,ends_at").eq("clinic_id",clinicId).maybeSingle(),
+    supabase.from("subscription_payment_requests").select("id,plan_id,status,amount_lyd,admin_note,created_at").eq("clinic_id",clinicId).order("created_at",{ascending:false})
+   ]);
+   if(!active)return;
+   if(!s.error&&!r.error){setSubscription(s.data as Subscription|null);setRequests((r.data||[]) as Request[]);}
+  };
   const channel=supabase.channel("clinic-portal-"+clinicId)
-   .on("postgres_changes",{event:"*",schema:"public",table:"subscription_payment_requests"},()=>{void load();})
-   .on("postgres_changes",{event:"*",schema:"public",table:"clinic_subscriptions"},()=>{void load();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"subscription_payment_requests"},()=>{void refresh();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"clinic_subscriptions"},()=>{void refresh();})
    .subscribe();
-  return ()=>{void supabase.removeChannel(channel);};
- },[clinicId,load]);
+  return ()=>{active=false;void supabase.removeChannel(channel);};
+ },[clinicId]);
 
  useEffect(()=>{
   let cancelled=false;
