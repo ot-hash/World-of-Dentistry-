@@ -143,6 +143,7 @@ export default function PatientDashboard() {
   async function openNotification(item: Notification) {
     if (!item.is_read) await markRead(item);
     setShowNotifications(false);
+    if (item.type.startsWith("subscription_")) { navigate("/clinic-portal"); return; }
     if (item.type === "chat_message" && item.appointment_id) { navigate("/chat/" + item.appointment_id); return; }
     if (item.appointment_id) { navigate("/appointments#appointment-" + item.appointment_id); return; }
     navigate("/appointments");
