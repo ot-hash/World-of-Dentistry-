@@ -52,7 +52,8 @@ export default function AdminDashboard() {
       supabase.from("clinics").select("id,name,city,address,phone,image_url,owner_user_id,is_active,created_at").order("created_at",{ascending:false}),
       supabase.from("dentists").select("id,user_id,clinic_id,full_name,specialty,image_url,is_approved,is_active").order("full_name"),
       supabase.from("appointments").select("id,patient_id,dentist_id,clinic_id,appointment_date,appointment_time,status,notes").order("appointment_date",{ascending:false}).limit(300),
-      supabase.from("clinic_applications").select("id,user_id,clinic_name,city,address,contact_phone,description,status,created_at").order("created_at",{ascending:false})
+      supabase.from("clinic_applications").select("id,user_id,clinic_name,city,address,contact_phone,description,status,created_at").order("created_at",{ascending:false}),
+      supabase.from("dentist_applications").select("id,user_id,full_name,specialty,clinic_id,bio,license_number,status,created_at").order("created_at",{ascending:false})
     ]);
     const failed = p.error || c.error || d.error || a.error || appRows.error || dentistAppRows.error;
     if (failed) setError("تعذر تحميل بعض بيانات الإدارة: " + failed.message);
@@ -60,7 +61,8 @@ export default function AdminDashboard() {
     setClinics((c.data || []) as Clinic[]);
     setDentists((d.data || []) as Dentist[]);
     setAppointments((a.data || []) as Appointment[]);
-    setApplications((appRows.data || []) as Application[]);\n    setDentistApplications((dentistAppRows.data || []) as DentistApplication[]);
+    setApplications((appRows.data || []) as Application[]);
+    setDentistApplications((dentistAppRows.data || []) as DentistApplication[]);
     const me = (p.data || []).find((x: Profile) => x.id === auth.user!.id);
     if (me?.role !== "admin") { navigate("/", { replace: true }); return; }
     setAdminName(me.full_name || "مدير المنصة");
@@ -81,6 +83,7 @@ export default function AdminDashboard() {
       channel = supabase.channel("admin-notifications-" + id)
         .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: "user_id=eq." + id }, () => { void load(); })
         .on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, () => { void load(); })
+        .on("postgres_changes", { event: "*", schema: "public", table: "dentist_applications" }, () => { void load(); })
         .subscribe();
     });
     return () => { active = false; if (channel) void supabase.removeChannel(channel); };
