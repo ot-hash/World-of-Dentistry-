@@ -27,6 +27,20 @@ export default function HomeAccountButton() {
         return;
       }
 
+      const { data: ownedClinic } = await supabase
+        .from("clinics")
+        .select("id")
+        .eq("owner_user_id", userId)
+        .limit(1)
+        .maybeSingle();
+
+      if (!active) return;
+      if (ownedClinic) {
+        setDestination("/clinic-portal");
+        setLabel("بوابة العيادة");
+        return;
+      }
+
       const { data: dentist, error } = await supabase
         .from("dentists")
         .select("id")
