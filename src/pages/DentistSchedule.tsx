@@ -388,7 +388,7 @@ export default function DentistSchedule() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-slate-50 text-slate-800">
+    <main dir="rtl" className="min-h-screen bg-slate-50 text-slate-800 dentist-dashboard">
       <header className="bg-white border-b shadow-sm sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
           <Link to="/" className="flex items-center gap-2">
