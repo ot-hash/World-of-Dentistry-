@@ -70,6 +70,20 @@ export default function AdminDashboard() {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    let active = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    void supabase.auth.getUser().then(({ data }) => {
+      const id = data.user?.id;
+      if (!id || !active) return;
+      channel = supabase.channel("admin-notifications-" + id)
+        .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: "user_id=eq." + id }, () => { void load(); })
+        .on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, () => { void load(); })
+        .subscribe();
+    });
+    return () => { active = false; if (channel) void supabase.removeChannel(channel); };
+  }, [load]);
+
   const filteredClinics = useMemo(() => clinics.filter(x => (x.name+" "+x.city).toLowerCase().includes(search.toLowerCase())), [clinics,search]);
   const filteredDentists = useMemo(() => dentists.filter(x => (x.full_name+" "+(x.specialty||"")).toLowerCase().includes(search.toLowerCase())), [dentists,search]);
   const filteredAppointments = useMemo(() => appointments.filter(x => (x.status||"pending").toLowerCase().includes(search.toLowerCase()) || x.appointment_date.includes(search) || x.id.toLowerCase().includes(search.toLowerCase())), [appointments,search]);
@@ -145,7 +159,7 @@ export default function AdminDashboard() {
     {id:"users",label:"المستخدمون",icon:Users}
   ];
 
-  return <main dir="rtl" className="min-h-screen bg-[#f3f7f8] text-slate-800">
+  return <main dir="rtl" className="min-h-screen bg-[#f3f7f8] text-slate-800 admin-dashboard">
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link to="/" className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500 to-cyan-700 text-white"><ShieldCheck size={24}/></span><span><b className="block text-lg font-black text-slate-900">Dental World</b><small className="text-xs text-slate-500">مركز إدارة المنصة</small></span></Link>
