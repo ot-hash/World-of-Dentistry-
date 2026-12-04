@@ -160,18 +160,15 @@ export default function AdminDashboard() {
   }
   async function reviewDentistApplication(item: DentistApplication, approve: boolean) {
     setBusyId(item.id); setError(""); setSuccess("");
-    if (approve) {
-      const { error: doctorError } = await supabase.from("dentists").insert({
-        user_id: item.user_id, clinic_id: item.clinic_id, full_name: item.full_name,
-        specialty: item.specialty, bio: item.bio, is_approved: true, is_active: true
-      });
-      if (doctorError) { setError("تعذر اعتماد الطبيب: " + doctorError.message); setBusyId(""); return; }
-      const { error: profileError } = await supabase.from("profiles").update({ role: "dentist" }).eq("id", item.user_id);
-      if (profileError) { setError("تم إنشاء ملف الطبيب لكن تعذر تحديث صلاحية حسابه: " + profileError.message); setBusyId(""); await load(); return; }
+    const { error: reviewError } = await supabase.rpc("review_dentist_application", {
+      p_application_id: item.id,
+      p_approve: approve
+    });
+    if (reviewError) {
+      setError("تعذر مراجعة طلب الطبيب: " + reviewError.message);
+    } else {
+      setSuccess(approve ? "تم اعتماد الطبيب وربط حسابه بلوحة الطبيب." : "تم رفض طلب انضمام الطبيب.");
     }
-    const { error: updateError } = await supabase.from("dentist_applications").update({ status: approve ? "approved" : "rejected" }).eq("id", item.id);
-    if (updateError) setError("تعذر تحديث حالة طلب الطبيب: " + updateError.message);
-    else setSuccess(approve ? "تم اعتماد الطبيب وربط حسابه بلوحة الطبيب." : "تم رفض طلب انضمام الطبيب.");
     await load(); setBusyId("");
   }
   async function logout() {
