@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, Clock3, CreditCard, FileText, Plus, RefreshCw, XCircle } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
@@ -42,7 +42,7 @@ export default function AdminSubscriptions() {
 
   useEffect(()=>{void load();},[load]);
 
-  async function createPlan(e: React.FormEvent<HTMLFormElement>) {
+  async function createPlan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy("plan"); setError(""); setMessage("");
     const {error:e1} = await supabase.from("subscription_plans").insert({
       name:form.name.trim(), duration_days:Number(form.duration_days),
