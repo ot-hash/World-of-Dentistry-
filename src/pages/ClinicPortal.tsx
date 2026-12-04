@@ -43,6 +43,14 @@ export default function ClinicPortal(){
 
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{
+  const channel=supabase.channel("clinic-portal-"+clinicId)
+   .on("postgres_changes",{event:"*",schema:"public",table:"subscription_payment_requests"},()=>{void load();})
+   .on("postgres_changes",{event:"*",schema:"public",table:"clinic_subscriptions"},()=>{void load();})
+   .subscribe();
+  return ()=>{void supabase.removeChannel(channel);};
+ },[clinicId,load]);
+
+ useEffect(()=>{
   let cancelled=false;
   async function loadClinicData(){
    if(!clinicId)return;
