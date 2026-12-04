@@ -105,6 +105,7 @@ export default function AdminDashboard() {
   async function openNotification(item: Notification) {
     await markNotificationRead(item); setShowNotifications(false);
     if (item.type.startsWith("subscription_")) { setTab("subscriptions"); setSearch(""); return; }
+    if (item.type === "dentist_application_new") { setTab("applications"); setSearch(""); return; }
     setTab("appointments"); setSearch(item.appointment_id ? item.appointment_id.slice(0, 8) : "");
   }
   async function deleteAdminNotifications(ids: string[] | null) {
