@@ -37,17 +37,29 @@ export default function NotificationSound() {
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let active = true;
-    void supabase.auth.getUser().then(({data}) => {
-      const userId = data.user?.id;
-      if (!active || !userId) return;
-      channel = supabase.channel("dw-sound-"+userId)
-        .on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:"user_id=eq."+userId},() => {
+    let subscribedUser = "";
+    const connect = (userId: string | null) => {
+      if (!active || subscribedUser === (userId || "")) return;
+      subscribedUser = userId || "";
+      if (channel) { void supabase.removeChannel(channel); channel = null; }
+      if (!userId) return;
+      channel = supabase.channel("dw-sound-" + userId)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: "user_id=eq." + userId }, () => {
           try { if (localStorage.getItem("dw-notification-sound") === "on") playTone(); } catch { /* no-op */ }
         })
         .subscribe();
+    };
+    void supabase.auth.getSession().then(({ data }) => connect(data.session?.user.id || null));
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      connect(session?.user.id || null);
     });
-    return () => { active=false; if(channel) void supabase.removeChannel(channel); };
-  },[]);
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+      if (channel) void supabase.removeChannel(channel);
+      if (audioRef.current) { void audioRef.current.close(); audioRef.current = null; }
+    };
+  }, []);
 
   function toggle() {
     const next = !enabled;
