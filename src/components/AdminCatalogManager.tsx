@@ -10,7 +10,7 @@ const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-3
 const labelClass = "mb-1.5 block text-xs font-extrabold text-slate-600";
 
 export default function AdminCatalogManager({ clinics, profiles, onCreated }: Props) {
-  const [clinicForm, setClinicForm] = useState({ name: "", city: "", address: "", description: "", phone: "" });
+  const [clinicForm, setClinicForm] = useState({ name: "", city: "", address: "", description: "", phone: "", owner_user_id: "" });
   const [doctorForm, setDoctorForm] = useState({ full_name: "", specialty: "", bio: "", clinic_id: "", user_id: "" });
   const [clinicFile, setClinicFile] = useState<File | null>(null);
   const [doctorFile, setDoctorFile] = useState<File | null>(null);
@@ -50,10 +50,10 @@ export default function AdminCatalogManager({ clinics, profiles, onCreated }: Pr
       const { error: insertError } = await supabase.from("clinics").insert({
         name: clinicForm.name.trim(), city: clinicForm.city.trim(),
         address: clinicForm.address.trim() || null, description: clinicForm.description.trim() || null,
-        phone: clinicForm.phone.trim() || null, image_url, is_active: true
+        phone: clinicForm.phone.trim() || null, owner_user_id: clinicForm.owner_user_id || null, image_url, is_active: true
       });
       if (insertError) throw insertError;
-      setClinicForm({ name: "", city: "", address: "", description: "", phone: "" });
+      setClinicForm({ name: "", city: "", address: "", description: "", phone: "", owner_user_id: "" });
       setClinicFile(null); setClinicPreview("");
       setMessage("تمت إضافة العيادة ونشرها.");
       await onCreated();
@@ -87,6 +87,7 @@ export default function AdminCatalogManager({ clinics, profiles, onCreated }: Pr
         <label><span className={labelClass}>المدينة *</span><input required maxLength={80} className={inputClass} value={clinicForm.city} onChange={e=>setClinicForm(v=>({...v,city:e.target.value}))}/></label>
         <label className="sm:col-span-2"><span className={labelClass}>العنوان</span><input className={inputClass} value={clinicForm.address} onChange={e=>setClinicForm(v=>({...v,address:e.target.value}))}/></label>
         <label><span className={labelClass}>هاتف التواصل (للاستخدام الإداري)</span><input className={inputClass} value={clinicForm.phone} onChange={e=>setClinicForm(v=>({...v,phone:e.target.value}))}/></label>
+        <label><span className={labelClass}>حساب مالك العيادة (اختياري)</span><select className={inputClass} value={clinicForm.owner_user_id} onChange={e=>setClinicForm(v=>({...v,owner_user_id:e.target.value}))}><option value="">لم يتم ربط مالك</option>{profiles.map(p=><option key={p.id} value={p.id}>{p.full_name||p.id} · {p.role}</option>)}</select></label>
         <label><span className={labelClass}>وصف مختصر</span><input className={inputClass} value={clinicForm.description} onChange={e=>setClinicForm(v=>({...v,description:e.target.value}))}/></label>
       </div>
       <label className="mt-3 block"><span className={labelClass}>صورة العيادة</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>chooseImage(e.target.files?.[0]||null,"clinic")} className="block w-full text-xs text-slate-500"/></label>
