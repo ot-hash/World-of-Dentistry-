@@ -91,6 +91,9 @@ export default function Login() {
 
         if (dentistError) throw dentistError;
         if (dentist) { navigate("/dentist/schedule"); return; }
+        const { data: pendingApplication, error: applicationError } = await supabase.from("dentist_applications").select("id").eq("user_id", user.id).eq("status", "pending").limit(1).maybeSingle();
+        if (applicationError) throw applicationError;
+        if (pendingApplication) { navigate("/", { replace: true }); return; }
         if (returnToDentistRegistration) { navigate("/register-dentist"); return; }
         navigate("/appointments");
       }
