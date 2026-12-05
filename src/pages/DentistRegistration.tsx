@@ -25,6 +25,7 @@ export default function DentistRegistration() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [applicationSubmitted, setApplicationSubmitted] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -37,7 +38,7 @@ export default function DentistRegistration() {
         setClinicCity(draft.clinicCity || ""); setBio(draft.bio || "");
         setEmail(draft.email || ""); setPhone(draft.phone || "");
         setConfirmationPending(true);
-        setSuccess("استعدنا بيانات طلبك المحفوظة على هذا الجهاز. إذا أكدت بريدك بالفعل، سجّل الدخول بنفس الحساب ثم أرسل الطلب. كلمة المرور لا تُحفظ ضمن المسودة.");
+        setSuccess("استعدنا بيانات طلبك المحفوظة. بعد تأكيد البريد وتسجيل الدخول، اضغط إكمال الطلب لإرساله إلى الإدارة. كلمة المرور لا تُحفظ ضمن المسودة.");
       } catch { localStorage.removeItem(DRAFT_KEY); }
     }
     supabase.auth.getUser().then(({ data }) => {
@@ -78,7 +79,7 @@ export default function DentistRegistration() {
             setBusy(false); return;
           }
           setConfirmationPending(true);
-          setSuccess("تم إنشاء الحساب وقُبل طلب إرسال رسالة التأكيد من خدمة التسجيل. لا نستطيع ضمان وصولها إلى صندوق الوارد؛ افحص البريد غير المرغوب فيه، ويمكنك طلب إعادة إرسال الرابط من هنا. بعد تأكيد البريد، سجّل الدخول بهذا الحساب ثم ارجع إلى النموذج واضغط «إرسال طلب الطبيب» لإكمال الطلب.");
+          setSuccess("تم إنشاء الحساب. أكّد بريدك الإلكتروني من الرابط المرسل، وبعد العودة إلى هذه الصفحة وتفعيل جلستك اضغط «إكمال طلب الطبيب». لن يظهر حسابك كطبيب ولن تتمكن من استخدام لوحة الطبيب قبل اعتماد الإدارة.");
           setBusy(false); return;
         }
         activeUserId = result.user.id; setUserId(activeUserId);
@@ -164,10 +165,10 @@ export default function DentistRegistration() {
               </label>
             </div>
             {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-            {success && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm leading-7 text-emerald-900">{success}</p>}
+            {success && <p role="status" className={`rounded-xl border p-3 text-sm leading-7 ${applicationSubmitted ? "border-orange-300 bg-orange-50 text-orange-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}><span className="mb-1 block font-black">{applicationSubmitted ? "🟠 طلبك قيد المراجعة" : "تنبيه بخصوص التسجيل"}</span>{success}</p>}
             {existingAccount && <Link to="/login" state={{ from: "/register-dentist" }} className="block w-full rounded-xl bg-teal-700 py-3 text-center font-extrabold text-white shadow-sm transition hover:bg-teal-800">تسجيل الدخول بالحساب الموجود</Link>}
             {confirmationPending && <button type="button" disabled={resending} onClick={() => void resendConfirmation()} className="w-full rounded-xl border border-teal-300 bg-white py-3 font-extrabold text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:opacity-50">{resending ? "جارٍ طلب إعادة الإرسال..." : "إعادة إرسال رابط تأكيد البريد"}</button>}
-            <button disabled={busy} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ البيانات..." : userId ? "إرسال طلب الطبيب للمراجعة" : "إنشاء الحساب والمتابعة"}</button>
+            <button disabled={busy || applicationSubmitted} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ البيانات..." : applicationSubmitted ? "تم إرسال الطلب" : userId ? "إكمال طلب الطبيب وإرساله للمراجعة" : "إنشاء الحساب والمتابعة"}</button>
             {!userId && <p className="text-center text-xs text-slate-500">لديك حساب بالفعل؟ <Link to="/login" state={{ from: "/register-dentist" }} className="font-bold text-teal-700">سجّل الدخول لإكمال الطلب</Link></p>}
           </form>
         </section>
