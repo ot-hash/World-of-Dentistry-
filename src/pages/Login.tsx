@@ -118,7 +118,7 @@ export default function Login() {
   return (
     <main
       dir="rtl"
-      className="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-10"
+      className="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-10 auth-page"
     >
       <section className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-100 p-7 sm:p-9">
         <Link to="/" className="block text-center mb-8">
