@@ -9,7 +9,6 @@ export default function DentistRegistration() {
   const [specialty, setSpecialty] = useState("");
   const [clinicName, setClinicName] = useState("");
   const [clinicCity, setClinicCity] = useState("");
-  const [license, setLicense] = useState("");
   const [bio, setBio] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -44,7 +43,6 @@ export default function DentistRegistration() {
       clinic_id: null,
       clinic_name: clinicName.trim(),
       clinic_city: clinicCity.trim(),
-      license_number: license.trim(),
       bio: bio.trim() || null,
       status: "pending"
     });
@@ -57,14 +55,13 @@ export default function DentistRegistration() {
       setSpecialty("");
       setClinicName("");
       setClinicCity("");
-      setLicense("");
       setBio("");
     }
     setBusy(false);
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-slate-50 px-4 py-8 text-slate-800">
+    <main dir="rtl" className="min-h-screen bg-slate-50 px-4 py-8 text-slate-800 dentist-registration-page">
       <div className="mx-auto max-w-2xl">
         <Link to="/" className="mb-6 inline-flex rounded-xl border bg-white px-4 py-2 font-bold text-teal-800">← الرجوع للرئيسية</Link>
         <section className="overflow-hidden rounded-3xl border bg-white shadow-xl">
@@ -74,12 +71,23 @@ export default function DentistRegistration() {
             <p className="mt-3 text-sm leading-7 text-teal-50">اكتب بياناتك المهنية واسم العيادة التي تعمل بها. لا تحتاج إلى البحث عنها في قائمة؛ الإدارة ستراجع بيانات العيادة وتربطك بها.</p>
           </div>
           <form onSubmit={(event) => void submit(event)} className="space-y-5 p-6 sm:p-8">
-            {!userId && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">يلزم تسجيل الدخول أولاً لإرسال طلب الانضمام.</p>}
             <label className="block text-sm font-bold">الاسم الكامل
               <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="د. الاسم الكامل"/>
             </label>
             <label className="block text-sm font-bold">التخصص
-              <input required maxLength={120} value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="مثال: علاج العصب، جراحة الفم"/>
+              <select required value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="mt-2 w-full rounded-xl border bg-white p-3">
+                <option value="">اختر التخصص</option>
+                <option>طبيب أسنان عام</option>
+                <option>علاج العصب</option>
+                <option>جراحة الفم والأسنان</option>
+                <option>أمراض اللثة</option>
+                <option>تقويم الأسنان</option>
+                <option>تركيبات وتجميل الأسنان</option>
+                <option>زراعة الأسنان</option>
+                <option>طب أسنان الأطفال</option>
+                <option>طب الفم</option>
+                <option>تخصص آخر</option>
+              </select>
             </label>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-bold">اسم العيادة
@@ -90,16 +98,13 @@ export default function DentistRegistration() {
               </label>
             </div>
             <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-6 text-teal-900">إذا كانت العيادة مسجلة بالفعل فستربط الإدارة طلبك بها. وإذا لم تكن موجودة، ستنشئها الإدارة وتراجعها قبل إظهارها للمرضى.</p>
-            <label className="block text-sm font-bold">رقم مزاولة المهنة / الترخيص
-              <input required maxLength={100} value={license} onChange={(e) => setLicense(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="رقم الترخيص المهني"/>
-            </label>
             <label className="block text-sm font-bold">نبذة مهنية
               <textarea rows={4} maxLength={1000} value={bio} onChange={(e) => setBio(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="الخبرة والخدمات التي تقدمها (اختياري)"/>
             </label>
             {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
             {success && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{success}</p>}
-            <button disabled={busy || !userId} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ إرسال الطلب..." : "إرسال طلب الانضمام كطبيب"}</button>
-            <p className="text-xs leading-6 text-slate-500">بيانات الترخيص مخصصة لمراجعة الإدارة ولا تُعرض في دليل الأطباء العام.</p>
+            <button disabled={busy} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ إرسال الطلب..." : "إرسال طلب الانضمام كطبيب"}</button>
+            {!userId && <p className="text-center text-xs text-slate-400">عند إرسال الطلب، سيتم توجيهك لتسجيل الدخول أو إنشاء حساب ثم العودة لإكمال الانضمام.</p>}
           </form>
         </section>
       </div>
