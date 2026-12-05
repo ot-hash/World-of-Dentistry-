@@ -104,7 +104,6 @@ export default function DentistRegistration() {
             {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
             {success && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{success}</p>}
             <button disabled={busy} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ إرسال الطلب..." : "إرسال طلب الانضمام كطبيب"}</button>
-            {!userId && <p className="text-center text-xs text-slate-400">عند إرسال الطلب، سيتم توجيهك لتسجيل الدخول أو إنشاء حساب ثم العودة لإكمال الانضمام.</p>}
           </form>
         </section>
       </div>
