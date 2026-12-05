@@ -20,6 +20,7 @@ export default function DentistRegistration() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [confirmationPending, setConfirmationPending] = useState(false);
+  const [existingAccount, setExistingAccount] = useState(false);
   const [resending, setResending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -40,7 +41,7 @@ export default function DentistRegistration() {
       } catch { localStorage.removeItem(DRAFT_KEY); }
     }
     supabase.auth.getUser().then(({ data }) => {
-      if (active && data.user) { setUserId(data.user.id); setConfirmationPending(false); if (data.user.email) setEmail(v => v || data.user!.email!); }
+      if (active && data.user) { setUserId(data.user.id); setConfirmationPending(false); setExistingAccount(false); if (data.user.email) setEmail(v => v || data.user!.email!); }
     });
     return () => { active = false; };
   }, []);
@@ -69,6 +70,13 @@ export default function DentistRegistration() {
         const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone);
         if (!result.session || !result.user) {
           saveDraft();
+          const alreadyRegistered = !!result.user && Array.isArray(result.user.identities) && result.user.identities.length === 0;
+          if (alreadyRegistered) {
+            setExistingAccount(true);
+            setConfirmationPending(false);
+            setSuccess("هذا البريد الإلكتروني مرتبط بحساب موجود بالفعل؛ لذلك لم يتم إنشاء حساب جديد ولم نرسل رسالة تأكيد جديدة. سجّل الدخول بالحساب السابق أو استخدم «نسيت كلمة المرور»، ثم ارجع إلى هذه الصفحة لإرسال طلب الطبيب. احتفظنا ببيانات الطلب على هذا الجهاز.");
+            setBusy(false); return;
+          }
           setConfirmationPending(true);
           setSuccess("تم إنشاء الحساب وقُبل طلب إرسال رسالة التأكيد من خدمة التسجيل. لا نستطيع ضمان وصولها إلى صندوق الوارد؛ افحص البريد غير المرغوب فيه، ويمكنك طلب إعادة إرسال الرابط من هنا. بعد تأكيد البريد، سجّل الدخول بهذا الحساب ثم ارجع إلى النموذج واضغط «إرسال طلب الطبيب» لإكمال الطلب.");
           setBusy(false); return;
@@ -151,6 +159,7 @@ export default function DentistRegistration() {
             </div>
             {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
             {success && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm leading-7 text-emerald-900">{success}</p>}
+            {existingAccount && <Link to="/login" state={{ from: "/register-dentist" }} className="block w-full rounded-xl bg-teal-700 py-3 text-center font-extrabold text-white shadow-sm transition hover:bg-teal-800">تسجيل الدخول بالحساب الموجود</Link>}
             {confirmationPending && <button type="button" disabled={resending} onClick={() => void resendConfirmation()} className="w-full rounded-xl border border-teal-300 bg-white py-3 font-extrabold text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:opacity-50">{resending ? "جارٍ طلب إعادة الإرسال..." : "إعادة إرسال رابط تأكيد البريد"}</button>}
             <button disabled={busy} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ البيانات..." : userId ? "إرسال طلب الطبيب للمراجعة" : "إنشاء الحساب والمتابعة"}</button>
             {!userId && <p className="text-center text-xs text-slate-500">لديك حساب بالفعل؟ <Link to="/login" state={{ from: "/register-dentist" }} className="font-bold text-teal-700">سجّل الدخول لإكمال الطلب</Link></p>}
