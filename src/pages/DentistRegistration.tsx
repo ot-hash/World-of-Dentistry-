@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { signUp, resendSignupConfirmation } from "../lib/auth";
+import { APP_AUTH_URL, signUp, resendSignupConfirmation } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 
 type DentistDraft = { name: string; specialty: string; customSpecialty: string; clinicName: string; clinicCity: string; bio: string; email: string; phone: string };
@@ -79,7 +79,7 @@ export default function DentistRegistration() {
       let activeUserId = userId;
       if (!activeUserId) {
         const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone, {
-          redirectTo: `${window.location.origin}/register-dentist`,
+          redirectTo: `${APP_AUTH_URL}/register-dentist`,
           metadata: { dentist_registration_draft: { name: name.trim(), specialty, customSpecialty, clinicName: clinicName.trim(), clinicCity: clinicCity.trim(), bio: bio.trim(), email: normalizedEmail, phone: normalizedPhone } },
         });
         if (!result.session || !result.user) {
@@ -115,7 +115,7 @@ export default function DentistRegistration() {
     if (!email.trim()) { setError("أدخل بريدك الإلكتروني أولاً."); return; }
     setResending(true); setError("");
     try {
-      await resendSignupConfirmation(email, `${window.location.origin}/register-dentist`);
+      await resendSignupConfirmation(email, `${APP_AUTH_URL}/register-dentist`);
       setSuccess("قبلت خدمة التسجيل طلب إعادة إرسال رابط التأكيد. افحص الوارد والبريد غير المرغوب فيه، وانتظر قليلاً قبل طلب رابط آخر.");
     } catch (err) {
       setError("تعذرت إعادة إرسال رابط التأكيد: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
