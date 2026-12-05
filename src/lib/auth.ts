@@ -11,17 +11,19 @@ export async function signUp(
   email: string,
   password: string,
   fullName: string,
-  phone: string
+  phone: string,
+  options?: { redirectTo?: string; metadata?: Record<string, unknown> }
 ) {
   const { data, error } = await supabase.auth.signUp({
     email: normalizeEmail(email),
     password,
     options: {
-      emailRedirectTo: `${APP_AUTH_URL}/register-dentist`,
+      emailRedirectTo: options?.redirectTo || `${APP_AUTH_URL}/register-dentist`,
       data: {
         full_name: fullName.trim(),
         phone: phone.trim(),
         role: "patient",
+        ...(options?.metadata || {}),
       },
     },
   });
@@ -30,11 +32,11 @@ export async function signUp(
   return data;
 }
 
-export async function resendSignupConfirmation(email: string) {
+export async function resendSignupConfirmation(email: string, redirectTo?: string) {
   const { data, error } = await supabase.auth.resend({
     type: "signup",
     email: normalizeEmail(email),
-    options: { emailRedirectTo: `${APP_AUTH_URL}/register-dentist` },
+    options: { emailRedirectTo: redirectTo || `${APP_AUTH_URL}/register-dentist` },
   });
   if (error) throw error;
   return data;
