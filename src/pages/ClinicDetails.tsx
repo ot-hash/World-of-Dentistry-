@@ -112,7 +112,7 @@ export default function ClinicDetails() {
   if (error || !clinic) return <main dir="rtl" className="min-h-screen bg-slate-50 p-6"><div className="max-w-3xl mx-auto bg-white rounded-2xl p-8 text-center"><p className="text-red-600 mb-5">{error || "تعذر العثور على العيادة"}</p><Link to="/" className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 font-bold text-white"><span aria-hidden="true">←</span> الرجوع للرئيسية</Link></div></main>;
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#f4f8f8] text-slate-800">
+    <main dir="rtl" className="min-h-screen bg-[#f4f8f8] text-slate-800 clinic-details-page">
       <header className="bg-white/90 backdrop-blur border-b sticky top-0 z-20"><div className="max-w-6xl mx-auto px-5 py-4 flex justify-between items-center"><Link to="/" className="font-black text-teal-800 text-xl">🦷 Dental World</Link><Link to="/appointments" className="text-sm text-teal-700 font-bold">لوحة المريض</Link></div></header>
       <div className="max-w-6xl mx-auto px-4 py-8 sm:px-6">
         <section className="overflow-hidden rounded-[2rem] border bg-white shadow-sm">
