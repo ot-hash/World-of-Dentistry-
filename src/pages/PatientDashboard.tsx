@@ -54,6 +54,8 @@ export default function PatientDashboard() {
   const [saving, setSaving] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [showLogoutConfirmation, setShowLogoutConfirmation] = useState(false);
+  const [cancelAppointmentTarget, setCancelAppointmentTarget] = useState<string | null>(null);
+  const [appointmentActionBusy, setAppointmentActionBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -122,6 +124,29 @@ export default function PatientDashboard() {
   const history = appointments.filter((item) => !upcoming.some((next) => next.id === item.id));
   const visibleAppointments = activeTab === "upcoming" ? upcoming : history;
   const unreadCount = notifications.filter((item) => !item.is_read).length;
+
+  async function updatePatientAppointment(id: string, status: "confirmed" | "cancelled") {
+    setError("");
+    setSuccess("");
+    setAppointmentActionBusy(id);
+    const { data, error: updateError } = await supabase
+      .from("appointments")
+      .update({ status })
+      .eq("id", id)
+      .eq("patient_id", userId)
+      .select("id")
+      .maybeSingle();
+    if (updateError) {
+      setError("تعذر تحديث الحجز: " + updateError.message);
+    } else if (!data) {
+      setError("لم يتم تحديث الحجز. ربما تغيرت حالته أو لم تعد تملك صلاحية تعديله.");
+    } else {
+      setSuccess(status === "confirmed" ? "تم قبول الموعد البديل وتأكيده بنجاح." : "تم إلغاء الحجز وإبلاغ الطبيب.");
+      setCancelAppointmentTarget(null);
+      await loadDashboard();
+    }
+    setAppointmentActionBusy(null);
+  }
 
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
@@ -260,7 +285,7 @@ export default function PatientDashboard() {
               const dentist = dentistById.get(item.dentist_id);
               const state = statusInfo[item.status || "pending"] || statusInfo.pending;
               const StatusIcon = state.icon;
-              return <article id={"appointment-" + item.id} key={item.id} className="rounded-2xl border border-slate-200 p-4 transition hover:border-teal-200 hover:shadow-md sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Stethoscope size={21} /></span><div><h3 className="font-extrabold text-slate-900">{clinic?.name || "عيادة أسنان"}</h3><p className="mt-1 text-sm text-slate-500">{dentist?.full_name || "الطبيب المعالج"}{dentist?.specialty ? " · " + dentist.specialty : ""}</p></div></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold ring-1 ${state.className}`}><StatusIcon size={14} />{state.label}</span></div><div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 sm:grid-cols-2"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-teal-700" />{formatDate(item.appointment_date)}</span><span className="flex items-center gap-2"><Clock3 size={16} className="text-teal-700" />{formatTime(item.appointment_time)}</span></div>{clinic?.address && <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><MapPin size={14} />{clinic.address} · {clinic.city}</p>}{item.notes && <p className="mt-3 border-t pt-3 text-sm leading-6 text-slate-500">ملاحظاتك: {item.notes}</p>}<Link to={"/chat/" + item.id} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 hover:bg-teal-100">💬 مراسلة الطبيب</Link></article>;
+              return <article id={"appointment-" + item.id} key={item.id} className="rounded-2xl border border-slate-200 p-4 transition hover:border-teal-200 hover:shadow-md sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Stethoscope size={21} /></span><div><h3 className="font-extrabold text-slate-900">{clinic?.name || "عيادة أسنان"}</h3><p className="mt-1 text-sm text-slate-500">{dentist?.full_name || "الطبيب المعالج"}{dentist?.specialty ? " · " + dentist.specialty : ""}</p></div></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold ring-1 ${state.className}`}><StatusIcon size={14} />{state.label}</span></div><div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 sm:grid-cols-2"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-teal-700" />{formatDate(item.appointment_date)}</span><span className="flex items-center gap-2"><Clock3 size={16} className="text-teal-700" />{formatTime(item.appointment_time)}</span></div>{clinic?.address && <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><MapPin size={14} />{clinic.address} · {clinic.city}</p>}{item.notes && <p className="mt-3 border-t pt-3 text-sm leading-6 text-slate-500">ملاحظاتك: {item.notes}</p>}<div className="mt-4 flex flex-wrap gap-2"><Link to={"/chat/" + item.id} className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 hover:bg-teal-100">💬 مراسلة الطبيب</Link>{item.status === "rescheduled" ? <><button type="button" onClick={() => void updatePatientAppointment(item.id, "confirmed")} disabled={appointmentActionBusy === item.id} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-50">{appointmentActionBusy === item.id ? "جارٍ التحديث..." : "✓ قبول الموعد البديل"}</button><button type="button" onClick={() => setCancelAppointmentTarget(item.id)} disabled={appointmentActionBusy === item.id} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 disabled:opacity-50">رفض الموعد البديل</button></> : ["pending", "confirmed"].includes(item.status || "") ? <button type="button" onClick={() => setCancelAppointmentTarget(item.id)} disabled={appointmentActionBusy === item.id} className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">إلغاء الحجز</button> : null}</div></article>;
             })}</div>}
           </section>
 
@@ -274,6 +299,7 @@ export default function PatientDashboard() {
           </aside>
         </div>
       </div>
+      <ConfirmationDialog open={!!cancelAppointmentTarget} title="تأكيد إلغاء الحجز" message="هل تريد إلغاء هذا الموعد؟ سيتم إشعار الطبيب بتغيير الحالة." confirmLabel="نعم، إلغاء الموعد" tone="danger" busy={!!appointmentActionBusy} onConfirm={() => { if (cancelAppointmentTarget) void updatePatientAppointment(cancelAppointmentTarget, "cancelled"); }} onCancel={() => setCancelAppointmentTarget(null)} />
       <ConfirmationDialog open={showLogoutConfirmation} title="تسجيل الخروج" message="هل أنت متأكد من تسجيل الخروج من حسابك؟" confirmLabel="نعم، تسجيل الخروج" tone="danger" busy={loggingOut} onConfirm={() => { setShowLogoutConfirmation(false); void logout(); }} onCancel={() => setShowLogoutConfirmation(false)} />
       <footer className="mt-12 border-t border-slate-200 bg-white py-7 text-center text-xs text-slate-400">Dental World © {new Date().getFullYear()} · عالم طب الأسنان · صحتك وابتسامتك تهمنا</footer>
     </main>
