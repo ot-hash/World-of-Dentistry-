@@ -330,6 +330,7 @@ export default function PatientDashboard() {
           </aside>
         </div>
       </div>
+      <ConfirmationDialog open={!!notificationConfirmation} title={notificationConfirmation?.title || ""} message={notificationConfirmation?.message || ""} confirmLabel={notificationConfirmation?.confirmLabel} tone="danger" busy={notificationBusy} onConfirm={() => notificationConfirmation?.action()} onCancel={() => setNotificationConfirmation(null)} />
       <ConfirmationDialog open={!!cancelAppointmentTarget} title="تأكيد إلغاء الحجز" message="هل تريد إلغاء هذا الموعد؟ سيتم إشعار الطبيب بتغيير الحالة." confirmLabel="نعم، إلغاء الموعد" tone="danger" busy={!!appointmentActionBusy} onConfirm={() => { if (cancelAppointmentTarget) void updatePatientAppointment(cancelAppointmentTarget, "cancelled"); }} onCancel={() => setCancelAppointmentTarget(null)} />
       <ConfirmationDialog open={showLogoutConfirmation} title="تسجيل الخروج" message="هل أنت متأكد من تسجيل الخروج من حسابك؟" confirmLabel="نعم، تسجيل الخروج" tone="danger" busy={loggingOut} onConfirm={() => { setShowLogoutConfirmation(false); void logout(); }} onCancel={() => setShowLogoutConfirmation(false)} />
       <footer className="mt-12 border-t border-slate-200 bg-white py-7 text-center text-xs text-slate-400">Dental World © {new Date().getFullYear()} · عالم طب الأسنان · صحتك وابتسامتك تهمنا</footer>
