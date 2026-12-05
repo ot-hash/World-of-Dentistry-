@@ -109,7 +109,7 @@ export default function ClinicPortal(){
  const planName=(id:string)=>plans.find(p=>p.id===id)?.name||"باقة سابقة";
  const currentPlan=subscription?planName(subscription.plan_id):"لا يوجد اشتراك";
  const pending=requests.some(r=>r.status==="pending");
- return <main dir="rtl" className="min-h-screen bg-[#f3f7f8] text-slate-800">
+ return <main dir="rtl" className="min-h-screen bg-[#f3f7f8] text-slate-800 clinic-portal-page">
   <header className="border-b bg-white"><div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4"><Link to="/" className="font-black text-teal-800">🦷 Dental World</Link><Link to="/" className="text-sm font-bold text-slate-500">الرئيسية</Link></div></header>
   <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
    <section className="rounded-3xl bg-gradient-to-l from-[#073b3b] to-[#0e9189] p-6 text-white"><div className="flex items-center gap-3"><ShieldCheck size={30}/><div><h1 className="text-2xl font-black">بوابة اشتراكات العيادات</h1><p className="mt-1 text-sm text-teal-50">إدارة باقتك وإرسال إثبات الدفع بأمان</p></div></div></section>
