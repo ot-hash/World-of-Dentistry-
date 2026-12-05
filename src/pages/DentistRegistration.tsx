@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { signUp } from "../lib/auth";
+import { signUp, resendSignupConfirmation } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 
 type DentistDraft = { name: string; specialty: string; customSpecialty: string; clinicName: string; clinicCity: string; bio: string; email: string; phone: string };
@@ -18,13 +18,16 @@ export default function DentistRegistration() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [confirmationPending, setConfirmationPending] = useState(false);
+  const [resending, setResending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   useEffect(() => {
     let active = true;
-    const saved = sessionStorage.getItem(DRAFT_KEY);
+    const saved = localStorage.getItem(DRAFT_KEY);
     if (saved) {
       try {
         const draft = JSON.parse(saved) as DentistDraft;
@@ -33,7 +36,7 @@ export default function DentistRegistration() {
         setClinicCity(draft.clinicCity || ""); setBio(draft.bio || "");
         setEmail(draft.email || ""); setPhone(draft.phone || "");
         setSuccess("استعدنا بيانات طلبك. بعد تأكيد البريد وتسجيل الدخول اضغط إرسال الطلب لإكماله.");
-      } catch { sessionStorage.removeItem(DRAFT_KEY); }
+      } catch { localStorage.removeItem(DRAFT_KEY); }
     }
     supabase.auth.getUser().then(({ data }) => {
       if (active && data.user) { setUserId(data.user.id); if (data.user.email) setEmail(v => v || data.user!.email!); }
@@ -43,7 +46,7 @@ export default function DentistRegistration() {
 
   function saveDraft() {
     const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone };
-    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -53,6 +56,7 @@ export default function DentistRegistration() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) { setError("يرجى إدخال بريد إلكتروني صحيح."); return; }
     if (!/^\+2189\d{8}$/.test(normalizedPhone)) { setError("يرجى إدخال رقم هاتف ليبي صحيح، مثل 0912345678."); return; }
     if (!userId && password.length < 8) { setError("كلمة المرور يجب ألا تقل عن 8 أحرف."); return; }
+    if (!userId && password !== confirmPassword) { setError("كلمتا المرور غير متطابقتين. يرجى التأكد منهما."); return; }
     if (!name.trim() || !specialty) { setError("يرجى إدخال الاسم الكامل واختيار التخصص."); return; }
     if (specialty === "تخصص آخر" && !customSpecialty.trim()) { setError("يرجى كتابة اسم التخصص."); return; }
     if (!clinicName.trim() || !clinicCity.trim()) { setError("يرجى كتابة اسم العيادة والمدينة."); return; }
@@ -64,7 +68,8 @@ export default function DentistRegistration() {
         const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone);
         if (!result.session || !result.user) {
           saveDraft();
-          setSuccess("تم إنشاء حسابك. أرسلنا رابط تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم سجّل الدخول، وافتح نموذج تسجيل الطبيب مرة أخرى لإكمال إرسال الطلب. احتفظ بهذه الصفحة أو ارجع إليها من زر «انضم كطبيب».");
+          setConfirmationPending(true);
+          setSuccess("تم إنشاء الحساب وقُبل طلب إرسال رسالة التأكيد من خدمة التسجيل. لا نستطيع ضمان وصولها إلى صندوق الوارد؛ افحص البريد غير المرغوب فيه، ويمكنك طلب إعادة إرسال الرابط من هنا. بعد تأكيد البريد، سجّل الدخول بهذا الحساب ثم ارجع إلى النموذج واضغط «إرسال طلب الطبيب» لإكمال الطلب.");
           setBusy(false); return;
         }
         activeUserId = result.user.id; setUserId(activeUserId);
@@ -81,6 +86,17 @@ export default function DentistRegistration() {
     } catch (err) {
       setError("تعذر إكمال التسجيل: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
     } finally { setBusy(false); }
+  }
+
+  async function resendConfirmation() {
+    if (!email.trim()) { setError("أدخل بريدك الإلكتروني أولاً."); return; }
+    setResending(true); setError("");
+    try {
+      await resendSignupConfirmation(email);
+      setSuccess("قبلت خدمة التسجيل طلب إعادة إرسال رابط التأكيد. افحص الوارد والبريد غير المرغوب فيه، وانتظر قليلاً قبل طلب رابط آخر.");
+    } catch (err) {
+      setError("تعذرت إعادة إرسال رابط التأكيد: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
+    } finally { setResending(false); }
   }
 
   return (
@@ -133,7 +149,8 @@ export default function DentistRegistration() {
               </label>
             </div>
             {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-            {success && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm leading-7 text-emerald-800">{success}</p>}
+            {success && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm leading-7 text-emerald-900">{success}</p>}
+            {confirmationPending && <button type="button" disabled={resending} onClick={() => void resendConfirmation()} className="w-full rounded-xl border border-teal-300 bg-white py-3 font-extrabold text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:opacity-50">{resending ? "جارٍ طلب إعادة الإرسال..." : "إعادة إرسال رابط تأكيد البريد"}</button>}
             <button disabled={busy} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ إنشاء الحساب وإرسال الطلب..." : "إنشاء الحساب وإرسال طلب الطبيب"}</button>
             {!userId && <p className="text-center text-xs text-slate-500">لديك حساب بالفعل؟ <Link to="/login" state={{ from: "/register-dentist" }} className="font-bold text-teal-700">سجّل الدخول لإكمال الطلب</Link></p>}
           </form>
