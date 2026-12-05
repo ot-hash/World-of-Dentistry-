@@ -7,6 +7,7 @@ export default function DentistRegistration() {
   const [userId, setUserId] = useState("");
   const [name, setName] = useState("");
   const [specialty, setSpecialty] = useState("");
+  const [customSpecialty, setCustomSpecialty] = useState("");
   const [clinicName, setClinicName] = useState("");
   const [clinicCity, setClinicCity] = useState("");
   const [bio, setBio] = useState("");
@@ -30,6 +31,10 @@ export default function DentistRegistration() {
       navigate("/login", { state: { from: "/register-dentist" } });
       return;
     }
+    if (specialty === "تخصص آخر" && !customSpecialty.trim()) {
+      setError("يرجى كتابة اسم التخصص.");
+      return;
+    }
     if (!clinicName.trim() || !clinicCity.trim()) {
       setError("يرجى كتابة اسم العيادة والمدينة.");
       return;
@@ -39,7 +44,7 @@ export default function DentistRegistration() {
     const { error: insertError } = await supabase.from("dentist_applications").insert({
       user_id: userId,
       full_name: name.trim(),
-      specialty: specialty.trim(),
+      specialty: (specialty === "تخصص آخر" ? customSpecialty : specialty).trim(),
       clinic_id: null,
       clinic_name: clinicName.trim(),
       clinic_city: clinicCity.trim(),
@@ -53,6 +58,7 @@ export default function DentistRegistration() {
       setSuccess("تم استلام طلبك بنجاح. ستراجع الإدارة بياناتك والعيادة، وإذا كانت العيادة جديدة ستُضاف أولاً بشكل غير ظاهر للمرضى إلى أن تعتمدها الإدارة.");
       setName("");
       setSpecialty("");
+      setCustomSpecialty("");
       setClinicName("");
       setClinicCity("");
       setBio("");
@@ -89,6 +95,9 @@ export default function DentistRegistration() {
                 <option>تخصص آخر</option>
               </select>
             </label>
+            {specialty === "تخصص آخر" && <label className="block text-sm font-bold">اكتب التخصص
+              <input required maxLength={120} value={customSpecialty} onChange={(e) => setCustomSpecialty(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="اكتب التخصص الطبي"/>
+            </label>}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-bold">اسم العيادة
                 <input required maxLength={120} value={clinicName} onChange={(e) => setClinicName(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="اكتب اسم العيادة"/>
