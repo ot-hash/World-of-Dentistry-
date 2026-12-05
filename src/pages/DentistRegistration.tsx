@@ -1,6 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { signUp } from "../lib/auth";
 import { supabase } from "../lib/supabase";
+
+type DentistDraft = { name: string; specialty: string; customSpecialty: string; clinicName: string; clinicCity: string; bio: string; email: string; phone: string };
+const DRAFT_KEY = "dental-world-dentist-registration-draft";
 
 export default function DentistRegistration() {
   const navigate = useNavigate();
@@ -11,59 +15,72 @@ export default function DentistRegistration() {
   const [clinicName, setClinicName] = useState("");
   const [clinicCity, setClinicCity] = useState("");
   const [bio, setBio] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   useEffect(() => {
     let active = true;
+    const saved = sessionStorage.getItem(DRAFT_KEY);
+    if (saved) {
+      try {
+        const draft = JSON.parse(saved) as DentistDraft;
+        setName(draft.name || ""); setSpecialty(draft.specialty || "");
+        setCustomSpecialty(draft.customSpecialty || ""); setClinicName(draft.clinicName || "");
+        setClinicCity(draft.clinicCity || ""); setBio(draft.bio || "");
+        setEmail(draft.email || ""); setPhone(draft.phone || "");
+        setSuccess("استعدنا بيانات طلبك. بعد تأكيد البريد وتسجيل الدخول اضغط إرسال الطلب لإكماله.");
+      } catch { sessionStorage.removeItem(DRAFT_KEY); }
+    }
     supabase.auth.getUser().then(({ data }) => {
-      if (active && data.user) setUserId(data.user.id);
+      if (active && data.user) { setUserId(data.user.id); if (data.user.email) setEmail(v => v || data.user!.email!); }
     });
     return () => { active = false; };
   }, []);
 
+  function saveDraft() {
+    const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone };
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setSuccess("");
-    if (!userId) {
-      navigate("/login", { state: { from: "/register-dentist" } });
-      return;
-    }
-    if (specialty === "تخصص آخر" && !customSpecialty.trim()) {
-      setError("يرجى كتابة اسم التخصص.");
-      return;
-    }
-    if (!clinicName.trim() || !clinicCity.trim()) {
-      setError("يرجى كتابة اسم العيادة والمدينة.");
-      return;
-    }
+    event.preventDefault(); setError(""); setSuccess("");
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPhone = phone.replace(/[\s()-]/g, "").replace(/^00218/, "+218").replace(/^218/, "+218").replace(/^0(?=9\d{8}$)/, "+218");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) { setError("يرجى إدخال بريد إلكتروني صحيح."); return; }
+    if (!/^\+2189\d{8}$/.test(normalizedPhone)) { setError("يرجى إدخال رقم هاتف ليبي صحيح، مثل 0912345678."); return; }
+    if (!userId && password.length < 8) { setError("كلمة المرور يجب ألا تقل عن 8 أحرف."); return; }
+    if (!name.trim() || !specialty) { setError("يرجى إدخال الاسم الكامل واختيار التخصص."); return; }
+    if (specialty === "تخصص آخر" && !customSpecialty.trim()) { setError("يرجى كتابة اسم التخصص."); return; }
+    if (!clinicName.trim() || !clinicCity.trim()) { setError("يرجى كتابة اسم العيادة والمدينة."); return; }
 
     setBusy(true);
-    const { error: insertError } = await supabase.from("dentist_applications").insert({
-      user_id: userId,
-      full_name: name.trim(),
-      specialty: (specialty === "تخصص آخر" ? customSpecialty : specialty).trim(),
-      clinic_id: null,
-      clinic_name: clinicName.trim(),
-      clinic_city: clinicCity.trim(),
-      bio: bio.trim() || null,
-      status: "pending"
-    });
-
-    if (insertError) {
-      setError("تعذر إرسال الطلب: " + insertError.message);
-    } else {
-      setSuccess("تم استلام طلبك بنجاح. ستراجع الإدارة بياناتك والعيادة، وإذا كانت العيادة جديدة ستُضاف أولاً بشكل غير ظاهر للمرضى إلى أن تعتمدها الإدارة.");
-      setName("");
-      setSpecialty("");
-      setCustomSpecialty("");
-      setClinicName("");
-      setClinicCity("");
-      setBio("");
-    }
-    setBusy(false);
+    try {
+      let activeUserId = userId;
+      if (!activeUserId) {
+        const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone);
+        if (!result.session || !result.user) {
+          saveDraft();
+          setSuccess("تم إنشاء حسابك. أرسلنا رابط تأكيد إلى بريدك الإلكتروني. أكّد البريد ثم سجّل الدخول، وافتح نموذج تسجيل الطبيب مرة أخرى لإكمال إرسال الطلب. احتفظ بهذه الصفحة أو ارجع إليها من زر «انضم كطبيب».");
+          setBusy(false); return;
+        }
+        activeUserId = result.user.id; setUserId(activeUserId);
+      }
+      const { error: insertError } = await supabase.from("dentist_applications").insert({
+        user_id: activeUserId, full_name: name.trim(),
+        specialty: (specialty === "تخصص آخر" ? customSpecialty : specialty).trim(),
+        clinic_id: null, clinic_name: clinicName.trim(), clinic_city: clinicCity.trim(),
+        bio: bio.trim() || null, contact_email: normalizedEmail, contact_phone: normalizedPhone, status: "pending"
+      });
+      if (insertError) throw insertError;
+      sessionStorage.removeItem(DRAFT_KEY);
+      navigate("/", { replace: true, state: { registrationNotice: "تم استلام طلب انضمام الطبيب بنجاح. ستراجع الإدارة بياناتك وتتواصل معك عبر البريد أو الهاتف المسجل." } });
+    } catch (err) {
+      setError("تعذر إكمال التسجيل: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
+    } finally { setBusy(false); }
   }
 
   return (
@@ -74,45 +91,51 @@ export default function DentistRegistration() {
           <div className="bg-gradient-to-l from-[#073b3b] to-[#0e9189] p-8 text-white">
             <p className="text-sm font-bold text-teal-100">انضم إلى شبكة Dental World</p>
             <h1 className="mt-2 text-3xl font-black">سجّل كطبيب أسنان</h1>
-            <p className="mt-3 text-sm leading-7 text-teal-50">اكتب بياناتك المهنية واسم العيادة التي تعمل بها. لا تحتاج إلى البحث عنها في قائمة؛ الإدارة ستراجع بيانات العيادة وتربطك بها.</p>
+            <p className="mt-3 text-sm leading-7 text-teal-50">أدخل بيانات حسابك وبياناتك المهنية. بعد إرسال الطلب ستتمكن الإدارة من مراجعة معلوماتك واعتماد حساب الطبيب.</p>
           </div>
           <form onSubmit={(event) => void submit(event)} className="space-y-5 p-6 sm:p-8">
-            <label className="block text-sm font-bold">الاسم الكامل
-              <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="د. الاسم الكامل"/>
+            <h2 className="text-lg font-black text-teal-900">بيانات الحساب</h2>
+            <label className="block text-sm font-bold">البريد الإلكتروني
+              <input required type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} className="mt-2 w-full rounded-xl border p-3 text-left" dir="ltr" autoComplete="email" placeholder="doctor@gmail.com"/>
             </label>
-            <label className="block text-sm font-bold">التخصص
-              <select required value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="mt-2 w-full rounded-xl border bg-white p-3">
-                <option value="">اختر التخصص</option>
-                <option>طبيب أسنان عام</option>
-                <option>علاج العصب</option>
-                <option>جراحة الفم والأسنان</option>
-                <option>أمراض اللثة</option>
-                <option>تقويم الأسنان</option>
-                <option>تركيبات وتجميل الأسنان</option>
-                <option>زراعة الأسنان</option>
-                <option>طب أسنان الأطفال</option>
-                <option>طب الفم</option>
-                <option>تخصص آخر</option>
-              </select>
+            <label className="block text-sm font-bold">رقم الهاتف
+              <input required type="tel" dir="ltr" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-2 w-full rounded-xl border p-3 text-left" placeholder="0912345678"/>
+              <span className="mt-1 block text-xs font-normal text-slate-500">رقم ليبي للتواصل معك، دون رمز تحقق حالياً.</span>
             </label>
-            {specialty === "تخصص آخر" && <label className="block text-sm font-bold">اكتب التخصص
-              <input required maxLength={120} value={customSpecialty} onChange={(e) => setCustomSpecialty(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="اكتب التخصص الطبي"/>
+            {!userId && <label className="block text-sm font-bold">كلمة المرور
+              <input required type="password" minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-2 w-full rounded-xl border p-3 text-left" dir="ltr" placeholder="8 أحرف على الأقل"/>
             </label>}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm font-bold">اسم العيادة
-                <input required maxLength={120} value={clinicName} onChange={(e) => setClinicName(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="اكتب اسم العيادة"/>
+            {userId && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-6 text-teal-900">تم العثور على جلسة حسابك. سيُربط طلب الطبيب بهذا الحساب، ولن نطلب كلمة المرور مرة أخرى.</p>}
+            <div className="border-t pt-5">
+              <h2 className="mb-4 text-lg font-black text-teal-900">البيانات المهنية</h2>
+              <label className="block text-sm font-bold">الاسم الكامل
+                <input required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="د. الاسم الكامل"/>
               </label>
-              <label className="block text-sm font-bold">مدينة العيادة
-                <input required maxLength={80} value={clinicCity} onChange={(e) => setClinicCity(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="مثال: مصراتة"/>
+              <label className="mt-4 block text-sm font-bold">التخصص
+                <select required value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="mt-2 w-full rounded-xl border bg-white p-3">
+                  <option value="">اختر التخصص</option><option>طبيب أسنان عام</option><option>علاج العصب</option><option>جراحة الفم والأسنان</option><option>أمراض اللثة</option><option>تقويم الأسنان</option><option>تركيبات وتجميل الأسنان</option><option>زراعة الأسنان</option><option>طب أسنان الأطفال</option><option>طب الفم</option><option>تخصص آخر</option>
+                </select>
+              </label>
+              {specialty === "تخصص آخر" && <label className="mt-4 block text-sm font-bold">اكتب التخصص
+                <input required maxLength={120} value={customSpecialty} onChange={(e) => setCustomSpecialty(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="اكتب التخصص الطبي"/>
+              </label>}
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm font-bold">اسم العيادة
+                  <input required maxLength={120} value={clinicName} onChange={(e) => setClinicName(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="اكتب اسم العيادة"/>
+                </label>
+                <label className="block text-sm font-bold">مدينة العيادة
+                  <input required maxLength={80} value={clinicCity} onChange={(e) => setClinicCity(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="مثال: مصراتة"/>
+                </label>
+              </div>
+              <p className="mt-4 rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-6 text-teal-900">إذا كانت العيادة مسجلة بالفعل فستربط الإدارة طلبك بها. وإذا لم تكن موجودة، ستنشئها الإدارة وتراجعها قبل إظهارها للمرضى.</p>
+              <label className="mt-4 block text-sm font-bold">نبذة مهنية
+                <textarea rows={4} maxLength={1000} value={bio} onChange={(e) => setBio(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="الخبرة والخدمات التي تقدمها (اختياري)"/>
               </label>
             </div>
-            <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-6 text-teal-900">إذا كانت العيادة مسجلة بالفعل فستربط الإدارة طلبك بها. وإذا لم تكن موجودة، ستنشئها الإدارة وتراجعها قبل إظهارها للمرضى.</p>
-            <label className="block text-sm font-bold">نبذة مهنية
-              <textarea rows={4} maxLength={1000} value={bio} onChange={(e) => setBio(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="الخبرة والخدمات التي تقدمها (اختياري)"/>
-            </label>
             {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
-            {success && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{success}</p>}
-            <button disabled={busy} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ إرسال الطلب..." : "إرسال طلب الانضمام كطبيب"}</button>
+            {success && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm leading-7 text-emerald-800">{success}</p>}
+            <button disabled={busy} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ إنشاء الحساب وإرسال الطلب..." : "إنشاء الحساب وإرسال طلب الطبيب"}</button>
+            {!userId && <p className="text-center text-xs text-slate-500">لديك حساب بالفعل؟ <Link to="/login" state={{ from: "/register-dentist" }} className="font-bold text-teal-700">سجّل الدخول لإكمال الطلب</Link></p>}
           </form>
         </section>
       </div>
