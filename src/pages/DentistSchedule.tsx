@@ -548,7 +548,10 @@ export default function DentistSchedule() {
                         </div>
                       )}
                       {item.status === "confirmed" && (
-                        <button onClick={() => setConfirmation({ title: "إنهاء الموعد", message: "هل تم تقديم الخدمة بالفعل؟ سيتم نقل الموعد إلى سجل المواعيد المكتملة.", confirmLabel: "نعم، تم إكمال الموعد", tone: "success", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "completed"); } })} disabled={appointmentBusy === item.id} className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-700">✓ تسجيل الموعد كمكتمل</button>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <button onClick={() => setConfirmation({ title: "إنهاء الموعد", message: "هل تم تقديم الخدمة بالفعل؟ سيتم نقل الموعد إلى سجل المواعيد المكتملة.", confirmLabel: "نعم، تم إكمال الموعد", tone: "success", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "completed"); } })} disabled={appointmentBusy === item.id} className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-700">✓ تسجيل الموعد كمكتمل</button>
+                          <button onClick={() => { setRescheduleTarget(item.id); setNewDate(item.appointment_date); setNewTime(item.appointment_time.slice(0, 5)); }} disabled={appointmentBusy === item.id} className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-bold text-sky-700 hover:bg-sky-100 disabled:opacity-50">اقتراح موعد بديل</button>
+                        </div>
                       )}
                       <Link to={"/chat/" + item.id} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 hover:bg-teal-100">💬 محادثة المريض</Link>
                       {rescheduleTarget === item.id && (
@@ -574,7 +577,7 @@ export default function DentistSchedule() {
                             <button onClick={() => void rescheduleAppointment(item.id)} disabled={appointmentBusy === item.id} className="rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{appointmentBusy === item.id ? "جارٍ الحفظ..." : "حفظ الموعد الجديد"}</button>
                             <button onClick={() => setRescheduleTarget(null)} className="rounded-xl border bg-white px-4 py-2.5 text-sm font-bold text-slate-600">إلغاء</button>
                           </div>
-                          <p className="mt-2 text-xs leading-5 text-sky-800">سيتم تحديث الموعد مباشرة في صفحة المريض.</p>
+                          <p className="mt-2 text-xs leading-5 text-sky-800">سيصل للمريض اقتراح الموعد الجديد، ولن يصبح مؤكداً إلا بعد موافقته.</p>
                         </div>
                       )}
                     </article>
