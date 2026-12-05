@@ -29,20 +29,30 @@ export default function DentistRegistration() {
 
   useEffect(() => {
     let active = true;
+    let restoredDraft: DentistDraft | null = null;
     const saved = localStorage.getItem(DRAFT_KEY);
     if (saved) {
-      try {
-        const draft = JSON.parse(saved) as DentistDraft;
+      try { restoredDraft = JSON.parse(saved) as DentistDraft; }
+      catch { localStorage.removeItem(DRAFT_KEY); }
+    }
+    supabase.auth.getUser().then(({ data }) => {
+      if (!active) return;
+      const user = data.user;
+      const metadataDraft = user?.user_metadata?.dentist_registration_draft as DentistDraft | undefined;
+      const draft = restoredDraft || metadataDraft || null;
+      if (draft) {
         setName(draft.name || ""); setSpecialty(draft.specialty || "");
         setCustomSpecialty(draft.customSpecialty || ""); setClinicName(draft.clinicName || "");
         setClinicCity(draft.clinicCity || ""); setBio(draft.bio || "");
-        setEmail(draft.email || ""); setPhone(draft.phone || "");
-        setConfirmationPending(true);
-        setSuccess("استعدنا بيانات طلبك المحفوظة. بعد تأكيد البريد وتسجيل الدخول، اضغط إكمال الطلب لإرساله إلى الإدارة. كلمة المرور لا تُحفظ ضمن المسودة.");
-      } catch { localStorage.removeItem(DRAFT_KEY); }
-    }
-    supabase.auth.getUser().then(({ data }) => {
-      if (active && data.user) { setUserId(data.user.id); setConfirmationPending(false); setExistingAccount(false); if (data.user.email) setEmail(v => v || data.user!.email!); }
+        setEmail(draft.email || user?.email || ""); setPhone(draft.phone || "");
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        setConfirmationPending(!user);
+        setSuccess("استعدنا بيانات طلبك. بعد تأكيد البريد وتسجيل الدخول، اضغط «إكمال طلب الطبيب» لإرسال الطلب إلى الإدارة. لن نطلب منك إعادة إدخال البيانات، وكلمة المرور لا تُحفظ ضمن المسودة.");
+      }
+      if (user) {
+        setUserId(user.id); setConfirmationPending(false); setExistingAccount(false);
+        if (user.email) setEmail(v => v || user.email!);
+      }
     });
     return () => { active = false; };
   }, []);
@@ -68,7 +78,10 @@ export default function DentistRegistration() {
     try {
       let activeUserId = userId;
       if (!activeUserId) {
-        const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone);
+        const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone, {
+          redirectTo: `${window.location.origin}/register-dentist`,
+          metadata: { dentist_registration_draft: { name: name.trim(), specialty, customSpecialty, clinicName: clinicName.trim(), clinicCity: clinicCity.trim(), bio: bio.trim(), email: normalizedEmail, phone: normalizedPhone } },
+        });
         if (!result.session || !result.user) {
           saveDraft();
           const alreadyRegistered = !!result.user && Array.isArray(result.user.identities) && result.user.identities.length === 0;
@@ -102,7 +115,7 @@ export default function DentistRegistration() {
     if (!email.trim()) { setError("أدخل بريدك الإلكتروني أولاً."); return; }
     setResending(true); setError("");
     try {
-      await resendSignupConfirmation(email);
+      await resendSignupConfirmation(email, `${window.location.origin}/register-dentist`);
       setSuccess("قبلت خدمة التسجيل طلب إعادة إرسال رابط التأكيد. افحص الوارد والبريد غير المرغوب فيه، وانتظر قليلاً قبل طلب رابط آخر.");
     } catch (err) {
       setError("تعذرت إعادة إرسال رابط التأكيد: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
