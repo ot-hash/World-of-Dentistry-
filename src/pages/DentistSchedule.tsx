@@ -302,6 +302,16 @@ export default function DentistSchedule() {
   }
 
   async function updateAppointmentStatus(id: string, status: "confirmed" | "rejected" | "completed") {
+    const currentAppointment = appointments.find((item) => item.id === id);
+    if (!currentAppointment) return;
+    if (currentAppointment.status === "pending" && !["confirmed", "rejected"].includes(status)) {
+      setError("يجب قبول طلب الحجز أو رفضه أولاً قبل أي إجراء آخر.");
+      return;
+    }
+    if (status === "completed" && currentAppointment.status !== "confirmed") {
+      setError("لا يمكن تسجيل الموعد كمكتمل إلا بعد قبول الحجز.");
+      return;
+    }
     setError("");
     setMessage("");
     setAppointmentBusy(id);
@@ -315,7 +325,11 @@ export default function DentistSchedule() {
       setError("تعذر تحديث حالة الحجز: " + updateError.message);
     } else {
       setAppointments((current) => current.map((item) => item.id === id ? { ...item, status } : item));
-      setMessage(status === "confirmed" ? "تم تأكيد الحجز بنجاح، وسيظهر التأكيد للمريض في حسابه." : "تم رفض الحجز، وتم تحديث حالته في حساب المريض.");
+      setMessage(status === "confirmed"
+        ? "تم قبول الحجز وتأكيد الموعد بنجاح."
+        : status === "rejected"
+          ? "تم رفض طلب الحجز وإبلاغ المريض."
+          : "تم تسجيل الموعد كمكتمل بعد تأكيده.");
     }
     setAppointmentBusy(null);
   }
@@ -557,14 +571,14 @@ export default function DentistSchedule() {
                           </p>
                           {item.notes && <p className="mt-2 text-sm text-slate-500">ملاحظات المريض: {item.notes}</p>}
                         </div>
-                        <span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${item.status === "confirmed" ? "bg-emerald-50 text-emerald-700" : item.status === "rejected" ? "bg-rose-50 text-rose-700" : item.status === "rescheduled" ? "bg-sky-50 text-sky-700" : "bg-amber-50 text-amber-700"}`}>
+                        <span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${item.status === "confirmed" ? "bg-emerald-50 text-emerald-700" : item.status === "completed" ? "bg-violet-50 text-violet-700" : item.status === "rejected" ? "bg-rose-50 text-rose-700" : item.status === "cancelled" ? "bg-slate-100 text-slate-700" : item.status === "rescheduled" ? "bg-sky-50 text-sky-700" : "bg-amber-50 text-amber-700"}`}>
                           {item.status === "confirmed" ? "مؤكد" : item.status === "rejected" ? "مرفوض" : item.status === "rescheduled" ? "تم تغيير الموعد" : item.status === "completed" ? "مكتمل" : item.status === "cancelled" ? "ملغي" : "بانتظار القرار"}
                         </span>
                       </div>
                       {(item.status || "pending") === "pending" && (
                         <div className="mt-4 flex flex-wrap gap-2">
                           <button onClick={() => setConfirmation({ title: "تأكيد الحجز", message: "هل أنت متأكد من قبول هذا الحجز وتأكيد الموعد للمريض؟", confirmLabel: "نعم، قبول الحجز", tone: "success", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "confirmed"); } })} disabled={appointmentBusy === item.id} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50">✓ قبول وتأكيد</button>
-                          <button onClick={() => { setRescheduleTarget(item.id); setNewDate(item.appointment_date); setNewTime(item.appointment_time.slice(0, 5)); }} disabled={appointmentBusy === item.id} className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-bold text-sky-700 hover:bg-sky-100 disabled:opacity-50">تغيير الموعد</button>
+                          
                           <button onClick={() => setConfirmation({ title: "رفض الحجز", message: "هل أنت متأكد من رفض طلب الحجز؟ سيتم إبلاغ المريض بتحديث الحالة.", confirmLabel: "نعم، رفض الحجز", tone: "danger", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "rejected"); } })} disabled={appointmentBusy === item.id} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">رفض الحجز</button>
                         </div>
                       )}
