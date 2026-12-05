@@ -90,7 +90,7 @@ export default function DentistRegistration() {
         bio: bio.trim() || null, contact_email: normalizedEmail, contact_phone: normalizedPhone, status: "pending"
       });
       if (insertError) throw insertError;
-      sessionStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(DRAFT_KEY);
       navigate("/", { replace: true, state: { registrationNotice: "تم استلام طلب انضمام الطبيب بنجاح. ستراجع الإدارة بياناتك وتتواصل معك عبر البريد أو الهاتف المسجل." } });
     } catch (err) {
       setError("تعذر إكمال التسجيل: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
@@ -127,9 +127,15 @@ export default function DentistRegistration() {
               <input required type="tel" dir="ltr" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-2 w-full rounded-xl border p-3 text-left" placeholder="0912345678"/>
               <span className="mt-1 block text-xs font-normal text-slate-500">رقم ليبي للتواصل معك، دون رمز تحقق حالياً.</span>
             </label>
-            {!userId && <label className="block text-sm font-bold">كلمة المرور
-              <input required type="password" minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-2 w-full rounded-xl border p-3 text-left" dir="ltr" placeholder="8 أحرف على الأقل"/>
-            </label>}
+            {!userId && <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm font-bold">كلمة المرور
+                <input required type="password" minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-left outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100" dir="ltr" placeholder="8 أحرف على الأقل"/>
+              </label>
+              <label className="block text-sm font-bold">تأكيد كلمة المرور
+                <input required type="password" minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-left outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100" dir="ltr" placeholder="أعد كتابة كلمة المرور"/>
+                {confirmPassword && <span className={`mt-1 block text-xs font-semibold ${password === confirmPassword ? "text-emerald-700" : "text-rose-600"}`}>{password === confirmPassword ? "كلمتا المرور متطابقتان" : "كلمتا المرور غير متطابقتين"}</span>}
+              </label>
+            </div>}
             {userId && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-6 text-teal-900">تم العثور على جلسة حسابك. سيُربط طلب الطبيب بهذا الحساب، ولن نطلب كلمة المرور مرة أخرى.</p>}
             <div className="border-t pt-5">
               <h2 className="mb-4 text-lg font-black text-teal-900">البيانات المهنية</h2>
