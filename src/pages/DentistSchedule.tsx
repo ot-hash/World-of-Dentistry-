@@ -315,7 +315,7 @@ export default function DentistSchedule() {
       setError("تعذر تعديل الموعد: " + updateError.message);
     } else {
       setAppointments((current) => current.map((item) => item.id === id ? { ...item, appointment_date: newDate, appointment_time: newTime, status: "rescheduled" } : item));
-      setMessage("تم تغيير الموعد. سيظهر التاريخ والوقت الجديدان للمريض في حسابه.");
+      setMessage("تم إرسال اقتراح موعد بديل للمريض، وينتظر موافقته.");
       setRescheduleTarget(null);
     }
     setAppointmentBusy(null);
