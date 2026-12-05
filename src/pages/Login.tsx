@@ -78,17 +78,21 @@ export default function Login() {
         const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
         if (profileError) throw profileError;
         if (profile?.role === "admin") { navigate("/admin"); return; }
-        if (returnToDentistRegistration) { navigate("/register-dentist"); return; }
 
+        // Resolve approved dentist accounts from their own dentist record first.
+        // This protects doctors whose profile role has not refreshed yet.
         const { data: dentist, error: dentistError } = await supabase
           .from("dentists")
           .select("id")
           .eq("user_id", user.id)
           .eq("is_approved", true)
+          .eq("is_active", true)
           .maybeSingle();
 
         if (dentistError) throw dentistError;
-        navigate(dentist ? "/dentist/schedule" : "/appointments");
+        if (dentist) { navigate("/dentist/schedule"); return; }
+        if (returnToDentistRegistration) { navigate("/register-dentist"); return; }
+        navigate("/appointments");
       }
     } catch (err) {
       setError(
