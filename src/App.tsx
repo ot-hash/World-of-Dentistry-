@@ -92,7 +92,7 @@ function Home() {
       setLoading(true);
       setError("");
       const [clinicResult, dentistResult] = await Promise.all([
-        supabase.from("clinics").select("id,name,city,address,description,image_url,is_active").eq("is_active", true),
+        supabase.from("clinics").select("id,name,city,address,description,image_url,is_active"),
         supabase.from("dentists").select("id,clinic_id,full_name,specialty,bio,image_url,is_approved,is_active").eq("is_approved", true).eq("is_active", true),
       ]);
       if (!active) return;
@@ -108,9 +108,8 @@ function Home() {
     return () => { active = false; };
   }, []);
 
-  const activeClinics = useMemo(() => clinics, [clinics]);
-  const visibleClinicIds = useMemo(() => new Set(activeClinics.map(c => c.id)), [activeClinics]);
-  const availableDentists = useMemo(() => dentists.filter(d => !!d.clinic_id && visibleClinicIds.has(d.clinic_id)), [dentists, visibleClinicIds]);
+  const activeClinics = useMemo(() => clinics.filter(c => c.is_active), [clinics]);
+  const availableDentists = useMemo(() => dentists.filter(d => !!d.clinic_id), [dentists]);
   const cities = useMemo(() => [...new Set(activeClinics.map(c => c.city).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar")), [activeClinics]);
   const filteredDentists = useMemo(() => {
     const q = search.trim().toLocaleLowerCase("ar");
@@ -215,7 +214,7 @@ function Home() {
           </div>
           <div className="mb-4 flex items-center justify-between"><p className="text-sm font-bold text-slate-500">النتائج: <span className="text-teal-800">{filteredDentists.length} طبيب</span></p><button onClick={()=>{setSearch("");setCity("");setSpecialty("");setDoctorOrder("asc");}} className="text-xs font-extrabold text-teal-700 hover:text-teal-900">إعادة ضبط الفلاتر</button></div>
           {loading ? <div className="rounded-3xl border bg-white p-12 text-center text-slate-500">جارٍ تحميل دليل الأطباء...</div> : error ? <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-rose-700">{error}</div> : filteredDentists.length === 0 ? <div className="rounded-3xl border border-dashed border-teal-200 bg-white/80 p-12 text-center"><div className="mb-3 text-5xl">🦷</div><h3 className="font-black text-slate-800">لا توجد نتائج مطابقة حالياً</h3><p className="mt-2 text-sm text-slate-500">جرّب تغيير المدينة أو التخصص، أو امسح خيارات البحث.</p></div> :
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{filteredDentists.map(d=>{const clinic=activeClinics.find(c=>c.id===d.clinic_id);return <article key={d.id} className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl"><div className="flex items-center gap-4 p-5">{d.image_url?<img src={d.image_url} alt={d.full_name} className="h-20 w-20 rounded-2xl object-cover ring-2 ring-teal-50"/>:<div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-50 to-cyan-100 text-4xl">👨‍⚕️</div>}<div className="min-w-0"><h3 className="truncate font-black text-slate-900">{d.full_name}</h3><p className="mt-1 text-sm font-extrabold text-teal-700">{d.specialty||"طبيب أسنان عام"}</p><p className="mt-1 truncate text-xs text-slate-500">{clinic?.name} · {clinic?.city}</p></div></div><div className="px-5 pb-5"><p className="min-h-12 text-sm leading-6 text-slate-600">{d.bio||"طبيب ضمن شبكة Dental World المعتمدة."}</p><Link to={"/clinic/"+clinic!.id} className="mt-4 block rounded-xl bg-teal-700 py-3 text-center text-sm font-extrabold text-white transition hover:bg-teal-800">عرض العيادة وطلب موعد</Link></div></article>;})}</div>}
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{filteredDentists.map(d=>{const clinic=activeClinics.find(c=>c.id===d.clinic_id);return <article key={d.id} className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl"><div className="flex items-center gap-4 p-5">{d.image_url?<img src={d.image_url} alt={d.full_name} className="h-20 w-20 rounded-2xl object-cover ring-2 ring-teal-50"/>:<div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-50 to-cyan-100 text-4xl">👨‍⚕️</div>}<div className="min-w-0"><h3 className="truncate font-black text-slate-900">{d.full_name}</h3><p className="mt-1 text-sm font-extrabold text-teal-700">{d.specialty||"طبيب أسنان عام"}</p><p className="mt-1 truncate text-xs text-slate-500">{clinic?.name} · {clinic?.city}</p></div></div><div className="px-5 pb-5"><p className="min-h-12 text-sm leading-6 text-slate-600">{d.bio||"طبيب ضمن شبكة Dental World المعتمدة."}</p>{clinic?.is_active ? <Link to={"/clinic/"+clinic.id} className="mt-4 block rounded-xl bg-teal-700 py-3 text-center text-sm font-extrabold text-white transition hover:bg-teal-800">عرض العيادة وطلب موعد</Link> : <p className="mt-4 rounded-xl bg-amber-50 px-3 py-3 text-center text-xs font-bold text-amber-800">العيادة مخفية حالياً، والطبيب معتمد لكنه غير متاح للحجز مؤقتاً</p>}</div></article>;})}</div>}
         </section>
 
         <section id="features" className="mb-14 scroll-mt-28">
