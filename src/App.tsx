@@ -17,7 +17,6 @@ import SessionManager from "./components/SessionManager";
 import AdminRoute from "./components/AdminRoute";
 import AdminDashboard from "./pages/AdminDashboard";
 import ThemeToggle from "./components/ThemeToggle";
-import ClinicRegistration from "./pages/ClinicRegistration";
 import AppointmentChat from "./pages/AppointmentChat";
 import NotificationSound from "./components/NotificationSound";
 import ClinicPortal from "./pages/ClinicPortal";
@@ -143,7 +142,7 @@ function Home() {
             </div>
           </Link>
 
-          <div className="flex items-center gap-2"><Link to="/register-clinic" className="hidden rounded-xl bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-800 sm:inline-flex">سجّل عيادتك</Link><Link to="/register-dentist" className="hidden rounded-xl border border-teal-200 px-3 py-2 text-xs font-extrabold text-teal-800 sm:inline-flex">سجّل كطبيب</Link><HomeAccountButton /></div>
+          <div className="flex items-center gap-2"><Link to="/register-dentist" className="hidden rounded-xl border border-teal-200 px-3 py-2 text-xs font-extrabold text-teal-800 sm:inline-flex">سجّل كطبيب</Link><HomeAccountButton /></div>
         </div>
       </header>
 
@@ -155,7 +154,7 @@ function Home() {
             <span className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-extrabold tracking-wide text-teal-50">✦ DENTAL WORLD · LIBYA</span>
             <h2 className="max-w-2xl text-3xl font-black leading-tight sm:text-4xl md:text-5xl">ابتسامتك تبدأ من <span className="text-cyan-200">الرعاية الصحيحة</span></h2>
             <p className="mt-5 max-w-xl text-sm leading-8 text-teal-50 sm:text-base">اكتشف أفضل عيادات الأسنان والأطباء في ليبيا، واختر التخصص والموعد المناسب لك بخطوات سهلة وآمنة.</p>
-            <div className="mt-7 flex flex-wrap gap-3"><a href="#doctor-directory" className="rounded-xl bg-white px-6 py-3 text-sm font-black text-teal-900 shadow-lg transition hover:-translate-y-0.5 hover:bg-cyan-50">اكتشف الأطباء</a><a href="#clinic-search" className="rounded-xl border border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur hover:bg-white/20">ابحث عن عيادة</a><Link to="/register-clinic" className="rounded-xl bg-cyan-300 px-6 py-3 text-sm font-black text-teal-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-cyan-200">+ سجّل عيادتك</Link><Link to="/register-dentist" className="rounded-xl border border-white/50 bg-white/10 px-6 py-3 text-sm font-extrabold text-white backdrop-blur transition hover:bg-white/20">+ سجّل كطبيب</Link></div>
+            <div className="mt-7 flex flex-wrap gap-3"><a href="#doctor-directory" className="rounded-xl bg-white px-6 py-3 text-sm font-black text-teal-900 shadow-lg transition hover:-translate-y-0.5 hover:bg-cyan-50">اكتشف الأطباء</a><a href="#clinic-search" className="rounded-xl border border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur hover:bg-white/20">ابحث عن عيادة</a><Link to="/register-dentist" className="rounded-xl border border-white/50 bg-white/10 px-6 py-3 text-sm font-extrabold text-white backdrop-blur transition hover:bg-white/20">+ سجّل كطبيب</Link></div>
           </div>
         </section>
 
@@ -378,7 +377,7 @@ function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/clinic/:id" element={<ClinicDetails />} />
         <Route path="/chat/:appointmentId" element={<ProtectedRoute><AppointmentChat /></ProtectedRoute>} />
-        <Route path="/register-clinic" element={<ClinicRegistration />} />
+        <Route path="/register-clinic" element={<Navigate to="/" replace />} />
         <Route path="/register-dentist" element={<DentistRegistration />} />
         <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
         <Route path="/clinic-portal" element={<ProtectedRoute><ClinicPortal /></ProtectedRoute>} />
