@@ -5,6 +5,7 @@ import {
   Route,
   Navigate,
   Link,
+  useLocation,
 } from "react-router-dom";
 import Login from "./pages/Login";
 import ResetPassword from "./pages/ResetPassword";
@@ -73,6 +74,8 @@ function specialtyGroup(value: string | null | undefined) {
 }
 
 function Home() {
+  const location = useLocation();
+  const registrationNotice = (location.state as { registrationNotice?: string } | null)?.registrationNotice;
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [dentists, setDentists] = useState<Dentist[]>([]);
   const [search, setSearch] = useState("");
@@ -133,6 +136,7 @@ function Home() {
 
   return (
     <div dir="rtl" className="min-h-screen text-slate-800 home-shell">
+      {registrationNotice && <div role="status" className="mx-auto mt-4 max-w-7xl rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-bold leading-7 text-emerald-800">{registrationNotice}</div>}
       <header className="sticky top-0 z-30 border-b border-white/60 bg-white/90 shadow-sm backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link to="/" className="flex shrink-0 items-center gap-3">
