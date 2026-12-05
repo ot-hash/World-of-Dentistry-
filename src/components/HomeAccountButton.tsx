@@ -53,10 +53,13 @@ export default function HomeAccountButton() {
       if (!error && dentist) {
         setDestination("/dentist/schedule");
         setLabel("لوحة الطبيب");
-      } else {
-        setDestination("/appointments");
-        setLabel("حجوزاتي");
+        return;
       }
+
+      const { data: pendingApplication } = await supabase.from("dentist_applications").select("id").eq("user_id", userId).eq("status", "pending").limit(1).maybeSingle();
+      if (!active) return;
+      if (pendingApplication) { setDestination("/"); setLabel("طلب الطبيب قيد المراجعة"); }
+      else { setDestination("/appointments"); setLabel("حجوزاتي"); }
     }
 
     supabase.auth.getSession().then(({ data }) => {
