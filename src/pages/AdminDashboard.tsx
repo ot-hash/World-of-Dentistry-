@@ -14,7 +14,8 @@ type Profile = { id: string; full_name: string | null; phone: string | null; rol
 type Clinic = { id: string; name: string; city: string; address: string | null; phone: string | null; image_url: string | null; owner_user_id: string | null; is_active: boolean | null; created_at: string | null };
 type Dentist = { id: string; user_id: string | null; clinic_id: string | null; full_name: string; specialty: string | null; image_url: string | null; is_approved: boolean | null; is_active: boolean | null };
 type Appointment = { id: string; patient_id: string; dentist_id: string; clinic_id: string; appointment_date: string; appointment_time: string; status: string | null; notes: string | null };
-type Application = { id: string; user_id: string; clinic_name: string; city: string; address: string; contact_phone: string; description: string | null; status: string; created_at: string };\ntype DentistApplication = { id: string; user_id: string; full_name: string; specialty: string | null; clinic_id: string; bio: string | null; license_number: string; status: string; created_at: string };
+type Application = { id: string; user_id: string; clinic_name: string; city: string; address: string; contact_phone: string; description: string | null; status: string; created_at: string };
+type DentistApplication = { id: string; user_id: string; full_name: string; specialty: string | null; clinic_id: string; bio: string | null; license_number: string; status: string; created_at: string };
 type Tab = "overview" | "applications" | "clinics" | "dentists" | "appointments" | "users" | "subscriptions";
 type Notification = { id: string; title: string; message: string; type: string; appointment_id: string | null; is_read: boolean; created_at: string };
 
@@ -31,7 +32,8 @@ export default function AdminDashboard() {
   const [clinics, setClinics] = useState<Clinic[]>([]);
   const [dentists, setDentists] = useState<Dentist[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [applications, setApplications] = useState<Application[]>([]);\n  const [dentistApplications, setDentistApplications] = useState<DentistApplication[]>([]);
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [dentistApplications, setDentistApplications] = useState<DentistApplication[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [selectedNotifications, setSelectedNotifications] = useState<string[]>([]);
