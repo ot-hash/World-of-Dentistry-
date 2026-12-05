@@ -36,7 +36,7 @@ export default function ClinicDetails() {
       if (!id) { setError("رابط العيادة غير صحيح"); setLoading(false); return; }
       const [clinicResult, dentistResult] = await Promise.all([
         supabase.from("clinics").select("id,name,city,address,description,image_url").eq("id", id).eq("is_active", true).maybeSingle(),
-        supabase.from("dentists").select("id,full_name,specialty,bio,image_url").eq("clinic_id", id).eq("is_approved", true),
+        supabase.from("dentists").select("id,full_name,specialty,bio,image_url").eq("clinic_id", id).eq("is_approved", true).eq("is_active", true),
       ]);
       if (clinicResult.error || dentistResult.error) setError("تعذر تحميل معلومات العيادة. حاول مرة أخرى.");
       else if (!clinicResult.data) setError("العيادة غير موجودة أو غير متاحة حالياً.");
