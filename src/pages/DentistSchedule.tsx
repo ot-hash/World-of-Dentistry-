@@ -60,6 +60,8 @@ export default function DentistSchedule() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [selectedNotifications, setSelectedNotifications] = useState<string[]>([]);
   const [notificationBusy, setNotificationBusy] = useState(false);
+  const [archivedAppointmentIds, setArchivedAppointmentIds] = useState<string[]>([]);
+  const [showArchivedAppointments, setShowArchivedAppointments] = useState(false);
   const [confirmation, setConfirmation] = useState<{ title: string; message: string; confirmLabel: string; tone: "danger" | "success"; action: () => void } | null>(null);
 
   const [day, setDay] = useState("0");
@@ -76,6 +78,10 @@ export default function DentistSchedule() {
   const unreadCount = notifications.filter(
     (item) => !item.is_read
   ).length;
+  const archiveCutoff = new Date(); archiveCutoff.setDate(archiveCutoff.getDate() - 30);
+  const archiveCutoffDate = archiveCutoff.toISOString().slice(0, 10);
+  const oldAppointmentIds = appointments.filter(item => item.appointment_date < archiveCutoffDate && ["cancelled", "rejected", "completed"].includes(item.status || "") && !archivedAppointmentIds.includes(item.id)).map(item => item.id);
+  const visibleAppointments = appointments.filter(item => showArchivedAppointments ? archivedAppointmentIds.includes(item.id) : !archivedAppointmentIds.includes(item.id));
 
   const loadNotifications = useCallback(async (currentUserId: string) => {
     const { data, error: notificationError } = await supabase
@@ -133,6 +139,9 @@ export default function DentistSchedule() {
       setError("تعذر تحميل الحجوزات: " + appointmentError.message);
     } else {
       setAppointments((appointmentRows || []) as Appointment[]);
+      const { data: archiveRows, error: archiveError } = await supabase.from("appointment_archives").select("appointment_id").eq("user_id", authData.user.id);
+      if (archiveError) setError("تعذر تحميل أرشيف الحجوزات: " + archiveError.message);
+      else setArchivedAppointmentIds((archiveRows || []).map((row: { appointment_id: string }) => row.appointment_id));
     }
 
     const { data, error: scheduleError } = await supabase
@@ -259,6 +268,20 @@ export default function DentistSchedule() {
     if (deleteError) setError("تعذر حذف كل الإشعارات: " + deleteError.message);
     else { const removed = new Set((deleted || []).map(row => row.id)); setNotifications(current => current.filter(item => !removed.has(item.id))); setSelectedNotifications([]); if (!removed.size) setError("لا توجد إشعارات قابلة للحذف."); }
     setNotificationBusy(false);
+  }
+
+  async function archiveOldAppointments() {
+    if (!oldAppointmentIds.length) return;
+    const rows = oldAppointmentIds.map(appointment_id => ({ user_id: userId, appointment_id }));
+    const { error: archiveError } = await supabase.from("appointment_archives").insert(rows);
+    if (archiveError) setError("تعذر أرشفة الحجوزات القديمة: " + archiveError.message);
+    else { setArchivedAppointmentIds(current => [...new Set([...current, ...oldAppointmentIds])]); setMessage("تم إخفاء الحجوزات القديمة من القائمة مع الاحتفاظ بها في الأرشيف."); }
+  }
+
+  async function restoreAppointmentFromArchive(id: string) {
+    const { error: restoreError } = await supabase.from("appointment_archives").delete().eq("user_id", userId).eq("appointment_id", id);
+    if (restoreError) setError("تعذر استعادة الحجز: " + restoreError.message);
+    else { setArchivedAppointmentIds(current => current.filter(itemId => itemId !== id)); setMessage("تمت استعادة الحجز إلى القائمة."); }
   }
 
   async function markAllAsRead() {
@@ -421,14 +444,14 @@ export default function DentistSchedule() {
                   <div className="flex items-center justify-between gap-2 border-b p-3"><h3 className="text-sm font-extrabold">الإشعارات</h3><button onClick={() => setShowNotifications(false)} aria-label="إغلاق" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><X size={18}/></button></div>
                   {notifications.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50 px-3 py-2 text-[11px]">
                     <label className="flex items-center gap-2 font-bold text-slate-600"><input type="checkbox" checked={notifications.length > 0 && selectedNotifications.length === notifications.length} onChange={(e) => setSelectedNotifications(e.target.checked ? notifications.map(n => n.id) : [])}/> تحديد الكل</label>
-                    <div className="flex flex-wrap items-center gap-3"><button onClick={() => void markAllAsRead()} className="font-bold text-teal-700">قراءة الكل</button><button disabled={notificationBusy || !selectedNotifications.length} onClick={() => void deleteSelectedNotifications()} className="font-bold text-rose-600 disabled:opacity-40">حذف المحدد ({selectedNotifications.length})</button><button disabled={notificationBusy} onClick={() => void deleteAllNotifications()} className="font-bold text-rose-700 disabled:opacity-40">حذف الكل</button></div>
+                    <div className="flex flex-wrap items-center gap-3"><button onClick={() => void markAllAsRead()} className="font-bold text-teal-700">قراءة الكل</button><button disabled={notificationBusy || !selectedNotifications.length} onClick={() => setConfirmation({ title: "حذف الإشعارات المحددة", message: "سيتم حذف الإشعارات المحددة من حساب الطبيب فقط، ولا تتأثر إشعارات المرضى أو المدير.", confirmLabel: "نعم، حذف المحدد", tone: "danger", action: () => { setConfirmation(null); void deleteSelectedNotifications(); } })} className="font-bold text-rose-600 disabled:opacity-40">حذف المحدد ({selectedNotifications.length})</button><button disabled={notificationBusy} onClick={() => setConfirmation({ title: "حذف جميع الإشعارات", message: "سيتم حذف جميع إشعارات حساب الطبيب فقط. لا يمكن التراجع عن الحذف.", confirmLabel: "نعم، حذف الكل", tone: "danger", action: () => { setConfirmation(null); void deleteAllNotifications(); } })} className="font-bold text-rose-700 disabled:opacity-40">حذف الكل</button></div>
                   </div>}
                   <div className="max-h-[min(65vh,24rem)] overflow-y-auto">
                     {notifications.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">لا توجد إشعارات حتى الآن.</p> : notifications.map(item => (
                       <div key={item.id} className={`border-b p-3 ${item.is_read ? "bg-white" : "bg-teal-50"}`}>
                         <div className="flex items-start gap-2"><input type="checkbox" aria-label="تحديد الإشعار" checked={selectedNotifications.includes(item.id)} onChange={e => setSelectedNotifications(current => e.target.checked ? [...current,item.id] : current.filter(id => id !== item.id))} className="mt-1 shrink-0"/>
                           <button onClick={() => void openNotification(item)} className="min-w-0 flex-1 text-right"><div className="flex items-center justify-between gap-2"><span className="text-sm font-bold">{item.title}</span>{!item.is_read && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-red-600"/>}</div><p className="mt-1 text-xs leading-5 text-slate-600">{item.message}</p><p className="mt-2 text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString("ar-LY")}</p></button>
-                          <button onClick={() => void deleteNotification(item.id)} className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50">حذف</button>
+                          <button onClick={() => setConfirmation({ title: "حذف الإشعار", message: "هل تريد حذف هذا الإشعار من حساب الطبيب؟", confirmLabel: "نعم، حذف", tone: "danger", action: () => { setConfirmation(null); void deleteNotification(item.id); } })} className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50">حذف</button>
                         </div>
                       </div>
                     ))}
@@ -517,15 +540,13 @@ export default function DentistSchedule() {
                   <h2 className="text-2xl font-extrabold mt-1">طلبات الحجز</h2>
                   <p className="text-slate-500 text-sm mt-2">راجع الطلب واتخذ قرارك، وسيظهر التحديث مباشرة في حساب المريض.</p>
                 </div>
-                <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-800">
-                  {appointments.filter((item) => (item.status || "pending") === "pending").length} بانتظار القرار
-                </span>
+                <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-800">{appointments.filter((item) => (item.status || "pending") === "pending").length} بانتظار القرار</span><button onClick={() => setShowArchivedAppointments(value => !value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700">{showArchivedAppointments ? "عرض الحجوزات النشطة" : `الأرشيف (${archivedAppointmentIds.length})`}</button>{!showArchivedAppointments && oldAppointmentIds.length > 0 && <button onClick={() => void archiveOldAppointments()} className="rounded-xl bg-amber-700 px-3 py-2 text-xs font-bold text-white">أرشفة القديمة ({oldAppointmentIds.length})</button>}</div>
               </div>
-              {appointments.length === 0 ? (
+              {visibleAppointments.length === 0 ? (
                 <p className="rounded-2xl bg-slate-50 py-8 text-center text-slate-500">لا توجد حجوزات حتى الآن.</p>
               ) : (
                 <div className="space-y-4">
-                  {appointments.map((item) => (
+                  {visibleAppointments.map((item) => (
                     <article id={"appointment-" + item.id} key={item.id} className="rounded-2xl border border-slate-200 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
@@ -553,7 +574,7 @@ export default function DentistSchedule() {
                           <button onClick={() => { setRescheduleTarget(item.id); setNewDate(item.appointment_date); setNewTime(item.appointment_time.slice(0, 5)); }} disabled={appointmentBusy === item.id} className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-bold text-sky-700 hover:bg-sky-100 disabled:opacity-50">اقتراح موعد بديل</button>
                         </div>
                       )}
-                      <Link to={"/chat/" + item.id} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 hover:bg-teal-100">💬 محادثة المريض</Link>
+                      <div className="mt-4 flex flex-wrap gap-2">{archivedAppointmentIds.includes(item.id) ? <button onClick={() => void restoreAppointmentFromArchive(item.id)} className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-bold text-teal-800">استعادة إلى القائمة</button> : item.appointment_date < archiveCutoffDate && ["cancelled", "rejected", "completed"].includes(item.status || "") ? <button onClick={() => void supabase.from("appointment_archives").insert({ user_id: userId, appointment_id: item.id }).then(({ error: archiveError }) => { if (archiveError) setError("تعذر أرشفة الحجز: " + archiveError.message); else { setArchivedAppointmentIds(current => [...current, item.id]); setMessage("تمت أرشفة الحجز مع الاحتفاظ بسجله."); } })} className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-800">أرشفة الحجز</button> : null}<Link to={"/chat/" + item.id} className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 hover:bg-teal-100">💬 محادثة المريض</Link></div>
                       {rescheduleTarget === item.id && (
                         <div className="mt-4 rounded-xl bg-sky-50 p-4">
                           <p className="mb-3 font-bold text-sky-900">حدد الموعد البديل</p>
