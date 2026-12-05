@@ -47,6 +47,9 @@ export default function PatientDashboard() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [selectedNotifications, setSelectedNotifications] = useState<string[]>([]);
   const [notificationBusy, setNotificationBusy] = useState(false);
+  const [notificationConfirmation, setNotificationConfirmation] = useState<{ title: string; message: string; confirmLabel: string; action: () => void } | null>(null);
+  const [archivedAppointmentIds, setArchivedAppointmentIds] = useState<string[]>([]);
+  const [showArchivedAppointments, setShowArchivedAppointments] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [phoneDraft, setPhoneDraft] = useState("");
@@ -77,11 +80,12 @@ export default function PatientDashboard() {
     }
     const id = auth.user.id;
     setUserId(id);
-    const [profileResult, appointmentResult] = await Promise.all([
+    const [profileResult, appointmentResult, archiveResult] = await Promise.all([
       supabase.from("profiles").select("id,full_name,phone,role").eq("id", id).maybeSingle(),
       supabase.from("appointments")
         .select("id,patient_id,dentist_id,clinic_id,appointment_date,appointment_time,status,notes,created_at")
         .eq("patient_id", id).order("appointment_date", { ascending: false }).order("appointment_time", { ascending: false }).limit(100),
+      supabase.from("appointment_archives").select("appointment_id").eq("user_id", id),
     ]);
     if (profileResult.error) setError("تعذر تحميل الملف الشخصي: " + profileResult.error.message);
     else if (profileResult.data) {
@@ -93,6 +97,8 @@ export default function PatientDashboard() {
     else {
       const rows = (appointmentResult.data || []) as Appointment[];
       setAppointments(rows);
+      if (archiveResult.error) setError("تعذر تحميل الأرشيف: " + archiveResult.error.message);
+      else setArchivedAppointmentIds((archiveResult.data || []).map((row: { appointment_id: string }) => row.appointment_id));
       const clinicIds = [...new Set(rows.map((row) => row.clinic_id).filter(Boolean))];
       const dentistIds = [...new Set(rows.map((row) => row.dentist_id).filter(Boolean))];
       const [clinicResult, dentistResult] = await Promise.all([
@@ -121,8 +127,14 @@ export default function PatientDashboard() {
   const dentistById = useMemo(() => new Map(dentists.map((item) => [item.id, item])), [dentists]);
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = appointments.filter((item) => item.appointment_date >= today && !["cancelled", "rejected", "completed"].includes(item.status || ""));
-  const history = appointments.filter((item) => !upcoming.some((next) => next.id === item.id));
+  const allHistory = appointments.filter((item) => !upcoming.some((next) => next.id === item.id));
+  const history = showArchivedAppointments
+    ? allHistory.filter(item => archivedAppointmentIds.includes(item.id))
+    : allHistory.filter(item => !archivedAppointmentIds.includes(item.id));
   const visibleAppointments = activeTab === "upcoming" ? upcoming : history;
+  const archiveCutoff = new Date(); archiveCutoff.setDate(archiveCutoff.getDate() - 30);
+  const archiveCutoffDate = archiveCutoff.toISOString().slice(0, 10);
+  const oldHistoryIds = allHistory.filter(item => item.appointment_date < archiveCutoffDate && ["cancelled", "rejected", "completed"].includes(item.status || "") && !archivedAppointmentIds.includes(item.id)).map(item => item.id);
   const unreadCount = notifications.filter((item) => !item.is_read).length;
 
   async function updatePatientAppointment(id: string, status: "confirmed" | "cancelled") {
@@ -146,6 +158,22 @@ export default function PatientDashboard() {
       await loadDashboard();
     }
     setAppointmentActionBusy(null);
+  }
+
+  async function archiveOldAppointments() {
+    if (!oldHistoryIds.length) return;
+    const rows = oldHistoryIds.map(appointment_id => ({ user_id: userId, appointment_id }));
+    const { error: archiveError } = await supabase.from("appointment_archives").insert(rows);
+    if (archiveError) { setError("تعذر أرشفة الحجوزات القديمة: " + archiveError.message); return; }
+    setArchivedAppointmentIds(current => [...new Set([...current, ...oldHistoryIds])]);
+    setSuccess("تم إخفاء الحجوزات القديمة من السجل النشط مع الاحتفاظ بها في الأرشيف.");
+  }
+
+  async function restoreAppointmentFromArchive(id: string) {
+    const { error: restoreError } = await supabase.from("appointment_archives").delete().eq("user_id", userId).eq("appointment_id", id);
+    if (restoreError) { setError("تعذر استعادة الحجز: " + restoreError.message); return; }
+    setArchivedAppointmentIds(current => current.filter(itemId => itemId !== id));
+    setSuccess("تمت استعادة الحجز إلى السجل.");
   }
 
   async function saveProfile(event: FormEvent) {
@@ -238,12 +266,12 @@ export default function PatientDashboard() {
                 <div className="flex items-center justify-between gap-2 border-b p-3"><strong className="text-sm">الإشعارات</strong><button onClick={() => setShowNotifications(false)} aria-label="إغلاق" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><XCircle size={18}/></button></div>
                 {notifications.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50 px-3 py-2 text-[11px]">
                   <label className="flex items-center gap-2 font-bold text-slate-600"><input type="checkbox" checked={notifications.length > 0 && selectedNotifications.length === notifications.length} onChange={(e) => setSelectedNotifications(e.target.checked ? notifications.map(n => n.id) : [])}/> تحديد الكل</label>
-                  <div className="flex flex-wrap items-center gap-3"><button onClick={() => void markAllRead()} className="font-bold text-teal-700">قراءة الكل</button><button disabled={notificationBusy || !selectedNotifications.length} onClick={() => void deleteSelectedNotifications()} className="font-bold text-rose-600 disabled:opacity-40">حذف المحدد ({selectedNotifications.length})</button><button disabled={notificationBusy} onClick={() => void deleteAllNotifications()} className="font-bold text-rose-700 disabled:opacity-40">حذف الكل</button></div>
+                  <div className="flex flex-wrap items-center gap-3"><button onClick={() => void markAllRead()} className="font-bold text-teal-700">قراءة الكل</button><button disabled={notificationBusy || !selectedNotifications.length} onClick={() => setNotificationConfirmation({ title: "حذف الإشعارات المحددة", message: "سيتم حذف الإشعارات التي اخترتها من حسابك فقط. لا يمكن التراجع عن ذلك.", confirmLabel: "نعم، حذف المحدد", action: () => { setNotificationConfirmation(null); void deleteSelectedNotifications(); } })} className="font-bold text-rose-600 disabled:opacity-40">حذف المحدد ({selectedNotifications.length})</button><button disabled={notificationBusy} onClick={() => setNotificationConfirmation({ title: "حذف جميع الإشعارات", message: "سيتم حذف جميع إشعارات حسابك فقط، ولن تتأثر إشعارات الطبيب أو المدير. لا يمكن التراجع عن الحذف.", confirmLabel: "نعم، حذف الكل", action: () => { setNotificationConfirmation(null); void deleteAllNotifications(); } })} className="font-bold text-rose-700 disabled:opacity-40">حذف الكل</button></div>
                 </div>}
                 <div className="max-h-[min(65vh,24rem)] overflow-y-auto">{notifications.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">لا توجد إشعارات حتى الآن.</p> : notifications.map((item) => <div key={item.id} className={`border-b p-3 ${item.is_read ? "bg-white" : "bg-teal-50/70"}`}>
                   <div className="flex items-start gap-2"><input aria-label="تحديد الإشعار" type="checkbox" checked={selectedNotifications.includes(item.id)} onChange={(e) => setSelectedNotifications(current => e.target.checked ? [...current,item.id] : current.filter(id => id !== item.id))} className="mt-1 shrink-0"/>
                     <button onClick={() => void openNotification(item)} className="min-w-0 flex-1 text-right"><span className="flex items-center justify-between gap-2 text-sm font-extrabold">{item.title}{!item.is_read && <i className="h-2 w-2 shrink-0 rounded-full bg-teal-600"/>}</span><span className="mt-1 block text-xs leading-5 text-slate-600">{item.message}</span><span className="mt-2 block text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString("ar-LY")}</span></button>
-                    <button onClick={() => void deleteNotification(item)} aria-label="حذف الإشعار" className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50">حذف</button>
+                    <button onClick={() => setNotificationConfirmation({ title: "حذف الإشعار", message: "هل تريد حذف هذا الإشعار من حسابك؟", confirmLabel: "نعم، حذف", action: () => { setNotificationConfirmation(null); void deleteNotification(item); } })} aria-label="حذف الإشعار" className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50">حذف</button>
                   </div></div>)}</div>
               </div>}
             </div>
@@ -278,14 +306,17 @@ export default function PatientDashboard() {
           <section className="min-w-0 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div><p className="text-xs font-extrabold tracking-wide text-teal-700">مواعيدك الطبية</p><h2 className="mt-1 text-2xl font-black text-slate-900">حجوزاتي</h2></div>
-              <div className="flex rounded-xl bg-slate-100 p-1"><button onClick={() => setActiveTab("upcoming")} className={`rounded-lg px-3 py-2 text-xs font-extrabold sm:text-sm ${activeTab === "upcoming" ? "bg-white text-teal-800 shadow-sm" : "text-slate-500"}`}>القادمة ({upcoming.length})</button><button onClick={() => setActiveTab("history")} className={`rounded-lg px-3 py-2 text-xs font-extrabold sm:text-sm ${activeTab === "history" ? "bg-white text-teal-800 shadow-sm" : "text-slate-500"}`}>السجل ({history.length})</button></div>
+              <div className="flex flex-wrap items-center gap-2"><button onClick={() => { setActiveTab("upcoming"); setShowArchivedAppointments(false); }} className={`rounded-lg px-3 py-2 text-xs font-extrabold sm:text-sm ${activeTab === "upcoming" ? "bg-white text-teal-800 shadow-sm" : "text-slate-500"}`}>القادمة ({upcoming.length})</button><button onClick={() => { setActiveTab("history"); setShowArchivedAppointments(false); }} className={`rounded-lg px-3 py-2 text-xs font-extrabold sm:text-sm ${activeTab === "history" && !showArchivedAppointments ? "bg-white text-teal-800 shadow-sm" : "text-slate-500"}`}>السجل ({allHistory.length - archivedAppointmentIds.filter(id => allHistory.some(item => item.id === id)).length})</button><button onClick={() => { setActiveTab("history"); setShowArchivedAppointments(true); }} className={`rounded-lg px-3 py-2 text-xs font-extrabold sm:text-sm ${showArchivedAppointments ? "bg-white text-teal-800 shadow-sm" : "text-slate-500"}`}>الأرشيف ({archivedAppointmentIds.length})</button></div>
             </div>
-            {loading ? <div className="py-16 text-center text-sm text-slate-500"><Activity className="mx-auto mb-3 animate-pulse text-teal-600" />جاري تحميل حجوزاتك...</div> : visibleAppointments.length === 0 ? <div className="my-7 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-12 text-center"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-100 text-teal-700"><CalendarDays size={26} /></span><h3 className="mt-4 text-lg font-extrabold text-slate-800">{activeTab === "upcoming" ? "لا توجد مواعيد قادمة" : "لا يوجد سجل حجوزات بعد"}</h3><p className="mt-2 text-sm leading-6 text-slate-500">ابدأ باكتشاف العيادات والأطباء واختر الموعد المناسب لك.</p><Link to="/" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white hover:bg-teal-800">استكشف العيادات <ChevronLeft size={16} /></Link></div> : <div className="mt-6 space-y-4">{visibleAppointments.map((item) => {
+            {loading ? <div className="py-16 text-center text-sm text-slate-500"><Activity className="mx-auto mb-3 animate-pulse text-teal-600" />جاري تحميل حجوزاتك...</div> : visibleAppointments.length === 0 ? <div className="my-7 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-12 text-center"><span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-100 text-teal-700"><CalendarDays size={26} /></span><h3 className="mt-4 text-lg font-extrabold text-slate-800">{activeTab === "upcoming" ? "لا توجد مواعيد قادمة" : "لا يوجد سجل حجوزات بعد"}</h3><p className="mt-2 text-sm leading-6 text-slate-500">ابدأ باكتشاف العيادات والأطباء واختر الموعد المناسب لك.</p><Link to="/" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-bold text-white hover:bg-teal-800">استكشف العيادات <ChevronLeft size={16} /></Link></div> : {activeTab === "history" && !showArchivedAppointments && oldHistoryIds.length > 0 && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900"><span>لديك {oldHistoryIds.length} حجوزات قديمة منتهية أو ملغاة يمكن إخفاؤها من السجل.</span><button onClick={() => void archiveOldAppointments()} className="rounded-lg bg-amber-700 px-3 py-2 font-bold text-white">أرشفة الحجوزات القديمة</button></div>}
+             <div className="mt-6 space-y-4">{visibleAppointments.map((item) => {
               const clinic = clinicById.get(item.clinic_id);
               const dentist = dentistById.get(item.dentist_id);
               const state = statusInfo[item.status || "pending"] || statusInfo.pending;
               const StatusIcon = state.icon;
-              return <article id={"appointment-" + item.id} key={item.id} className="rounded-2xl border border-slate-200 p-4 transition hover:border-teal-200 hover:shadow-md sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Stethoscope size={21} /></span><div><h3 className="font-extrabold text-slate-900">{clinic?.name || "عيادة أسنان"}</h3><p className="mt-1 text-sm text-slate-500">{dentist?.full_name || "الطبيب المعالج"}{dentist?.specialty ? " · " + dentist.specialty : ""}</p></div></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold ring-1 ${state.className}`}><StatusIcon size={14} />{state.label}</span></div><div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 sm:grid-cols-2"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-teal-700" />{formatDate(item.appointment_date)}</span><span className="flex items-center gap-2"><Clock3 size={16} className="text-teal-700" />{formatTime(item.appointment_time)}</span></div>{clinic?.address && <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><MapPin size={14} />{clinic.address} · {clinic.city}</p>}{item.notes && <p className="mt-3 border-t pt-3 text-sm leading-6 text-slate-500">ملاحظاتك: {item.notes}</p>}<div className="mt-4 flex flex-wrap gap-2"><Link to={"/chat/" + item.id} className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 hover:bg-teal-100">💬 مراسلة الطبيب</Link>{item.status === "rescheduled" ? <><button type="button" onClick={() => void updatePatientAppointment(item.id, "confirmed")} disabled={appointmentActionBusy === item.id} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-50">{appointmentActionBusy === item.id ? "جارٍ التحديث..." : "✓ قبول الموعد البديل"}</button><button type="button" onClick={() => setCancelAppointmentTarget(item.id)} disabled={appointmentActionBusy === item.id} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 disabled:opacity-50">رفض الموعد البديل</button></> : ["pending", "confirmed"].includes(item.status || "") ? <button type="button" onClick={() => setCancelAppointmentTarget(item.id)} disabled={appointmentActionBusy === item.id} className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">إلغاء الحجز</button> : null}</div></article>;
+              const isArchived = archivedAppointmentIds.includes(item.id);
+              const canArchive = item.appointment_date < archiveCutoffDate && ["cancelled", "rejected", "completed"].includes(item.status || "");
+              return <article id={"appointment-" + item.id} key={item.id} className="rounded-2xl border border-slate-200 p-4 transition hover:border-teal-200 hover:shadow-md sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Stethoscope size={21} /></span><div><h3 className="font-extrabold text-slate-900">{clinic?.name || "عيادة أسنان"}</h3><p className="mt-1 text-sm text-slate-500">{dentist?.full_name || "الطبيب المعالج"}{dentist?.specialty ? " · " + dentist.specialty : ""}</p></div></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold ring-1 ${state.className}`}><StatusIcon size={14} />{state.label}</span></div><div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 sm:grid-cols-2"><span className="flex items-center gap-2"><CalendarDays size={16} className="text-teal-700" />{formatDate(item.appointment_date)}</span><span className="flex items-center gap-2"><Clock3 size={16} className="text-teal-700" />{formatTime(item.appointment_time)}</span></div>{clinic?.address && <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><MapPin size={14} />{clinic.address} · {clinic.city}</p>}{item.notes && <p className="mt-3 border-t pt-3 text-sm leading-6 text-slate-500">ملاحظاتك: {item.notes}</p>}<div className="mt-4 flex flex-wrap gap-2">{isArchived ? <button type="button" onClick={() => void restoreAppointmentFromArchive(item.id)} className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-bold text-teal-800">استعادة إلى السجل</button> : canArchive && <button type="button" onClick={() => { const oldIds = [item.id]; void supabase.from("appointment_archives").insert({ user_id: userId, appointment_id: item.id }).then(({ error: archiveError }) => { if (archiveError) setError("تعذر أرشفة الحجز: " + archiveError.message); else { setArchivedAppointmentIds(current => [...new Set([...current, ...oldIds])]); setSuccess("تمت أرشفة الحجز مع الاحتفاظ بسجله."); } }); }} className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-800">أرشفة الحجز</button>}<Link to={"/chat/" + item.id} className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 hover:bg-teal-100">{item.status === "cancelled" ? "💬 مراسلة الطبيب لطلب موعد بديل" : "💬 مراسلة الطبيب"}</Link>{item.status === "rescheduled" ? <><button type="button" onClick={() => void updatePatientAppointment(item.id, "confirmed")} disabled={appointmentActionBusy === item.id} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-extrabold text-white disabled:opacity-50">{appointmentActionBusy === item.id ? "جارٍ التحديث..." : "✓ قبول الموعد البديل"}</button><button type="button" onClick={() => setCancelAppointmentTarget(item.id)} disabled={appointmentActionBusy === item.id} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 disabled:opacity-50">رفض الموعد البديل</button></> : ["pending", "confirmed"].includes(item.status || "") ? <button type="button" onClick={() => setCancelAppointmentTarget(item.id)} disabled={appointmentActionBusy === item.id} className="rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">إلغاء الحجز</button> : null}</div></article>;
             })}</div>}
           </section>
 
