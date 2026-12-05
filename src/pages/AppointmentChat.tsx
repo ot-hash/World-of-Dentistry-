@@ -37,7 +37,7 @@ export default function AppointmentChat() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
-  const canSend = !!appointment && !["rejected", "cancelled"].includes(appointment.status || "");
+  const canSend = !!appointment && appointment.status !== "rejected";
 
   const loadMessages = useCallback(async () => {
     if (!appointmentId) return;
@@ -179,7 +179,7 @@ export default function AppointmentChat() {
             })}
             <div ref={bottomRef}/>
           </div>
-          {!canSend && appointment && <p className="border-t bg-amber-50 p-3 text-center text-sm text-amber-800">تم إغلاق المراسلة لأن حالة الموعد ملغاة أو مرفوضة.</p>}
+          {appointment?.status === "cancelled" && <p className="border-t bg-amber-50 p-3 text-center text-sm text-amber-800">هذا الحجز ملغى. يمكنك استخدام المحادثة للتنسيق مع الطرف الآخر بشأن موعد جديد، لكن لن يُعاد تفعيل الحجز الملغى.</p>}{!canSend && appointment && <p className="border-t bg-amber-50 p-3 text-center text-sm text-amber-800">المراسلة مغلقة لأن طلب الحجز مرفوض.</p>}
           <form onSubmit={(event) => void sendMessage(event)} className="border-t p-3">
             {selectedImage && <div className="mb-2 flex items-center justify-between rounded-xl bg-teal-50 px-3 py-2 text-xs text-teal-800"><span className="truncate">{selectedImage.name}</span><button type="button" onClick={() => { setSelectedImage(null); if (fileInput.current) fileInput.current.value = ""; }} className="font-bold">إزالة</button></div>}
             <div className="flex items-end gap-2">
