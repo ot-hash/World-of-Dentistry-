@@ -54,7 +54,7 @@ export default function ClinicDetails() {
       const weekday = new Date(date + "T12:00:00").getDay();
       const [scheduleResult, appointmentResult] = await Promise.all([
         supabase.from("dentist_working_hours").select("id,dentist_id,day_of_week,start_time,end_time,slot_duration_minutes,is_active").eq("dentist_id", bookingDentist).eq("day_of_week", weekday).eq("is_active", true).order("start_time"),
-        supabase.from("appointments").select("appointment_time,status").eq("dentist_id", bookingDentist).eq("appointment_date", date).not("status", "in", '("cancelled","rejected")'),
+        supabase.rpc("get_dentist_booked_slots", { p_dentist_id: bookingDentist, p_date: date }),
       ]);
       if (cancelled) return;
       if (scheduleResult.error) setBookingError("تعذر تحميل أوقات الطبيب: " + scheduleResult.error.message);
@@ -102,7 +102,7 @@ export default function ClinicDetails() {
     else {
       setBookingMessage("تم إرسال طلب الحجز بنجاح! سيصلك إشعار عند تحديث حالة الموعد.");
       setSelectedTime(""); setNotes("");
-      const { data } = await supabase.from("appointments").select("appointment_time,status").eq("dentist_id", bookingDentist).eq("appointment_date", date).not("status", "in", '("cancelled","rejected")');
+      const { data } = await supabase.rpc("get_dentist_booked_slots", { p_dentist_id: bookingDentist, p_date: date });
       setBookedTimes((data || []).map((item: { appointment_time: string }) => item.appointment_time.slice(0, 5)));
     }
     setBooking(false);
