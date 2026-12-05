@@ -151,7 +151,7 @@ export default function AppointmentChat() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#f3f8f8] text-slate-800">
+    <main dir="rtl" className="min-h-screen bg-[#f3f8f8] text-slate-800 chat-page">
       <header className="sticky top-0 z-20 border-b bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4">
           <Link to="/" className="flex items-center gap-2 text-teal-800"><span className="text-2xl">🦷</span><span><b className="block">Dental World</b><small className="text-xs text-slate-500">محادثة الموعد</small></span></Link>
