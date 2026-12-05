@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { requestPasswordReset, signIn, signUp } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 
@@ -7,6 +7,8 @@ type FormMode = "login" | "register" | "forgot";
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnToDentistRegistration = (location.state as { from?: string } | null)?.from === "/register-dentist";
   const [mode, setMode] = useState<FormMode>("login");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
@@ -63,7 +65,7 @@ export default function Login() {
         if (!result.session) {
           setSuccess("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل.");
         } else {
-          navigate("/appointments");
+          navigate(returnToDentistRegistration ? "/register-dentist" : "/appointments");
         }
       } else {
         const result = await signIn(normalizedEmail, password, rememberMe);
@@ -76,6 +78,7 @@ export default function Login() {
         const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
         if (profileError) throw profileError;
         if (profile?.role === "admin") { navigate("/admin"); return; }
+        if (returnToDentistRegistration) { navigate("/register-dentist"); return; }
 
         const { data: dentist, error: dentistError } = await supabase
           .from("dentists")
