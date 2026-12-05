@@ -98,7 +98,14 @@ export default function ClinicDetails() {
       patient_id: authData.user.id, dentist_id: bookingDentist, clinic_id: clinic.id,
       appointment_date: date, appointment_time: selectedTime, status: "pending", notes: notes.trim() || null,
     });
-    if (insertError) setBookingError(insertError.message.includes("duplicate") ? "هذا الموعد تم حجزه للتو. اختر موعداً آخر." : "تعذر إرسال طلب الحجز: " + insertError.message);
+    if (insertError) {
+      const reason = insertError.message.toLowerCase();
+      if (reason.includes("duplicate")) setBookingError("هذا الموعد تم حجزه للتو. اختر موعداً آخر.");
+      else if (reason.includes("outside the dentist working schedule")) setBookingError("الوقت المختار خارج ساعات عمل الطبيب. يرجى اختيار وقت متاح من الجدول.");
+      else if (reason.includes("must be in the future")) setBookingError("لا يمكن حجز موعد في وقت مضى. اختر تاريخاً ووقتاً قادمين.");
+      else if (reason.includes("not available for booking")) setBookingError("الطبيب أو العيادة غير متاحين للحجز حالياً.");
+      else setBookingError("تعذر إرسال طلب الحجز: " + insertError.message);
+    }
     else {
       setBookingMessage("تم إرسال طلب الحجز بنجاح! سيصلك إشعار عند تحديث حالة الموعد.");
       setSelectedTime(""); setNotes("");
