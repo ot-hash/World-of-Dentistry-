@@ -17,7 +17,7 @@ export async function signUp(
     email: normalizeEmail(email),
     password,
     options: {
-      emailRedirectTo: `${APP_AUTH_URL}/login`,
+      emailRedirectTo: `${APP_AUTH_URL}/register-dentist`,
       data: {
         full_name: fullName.trim(),
         phone: phone.trim(),
@@ -34,7 +34,7 @@ export async function resendSignupConfirmation(email: string) {
   const { data, error } = await supabase.auth.resend({
     type: "signup",
     email: normalizeEmail(email),
-    options: { emailRedirectTo: `${APP_AUTH_URL}/login` },
+    options: { emailRedirectTo: `${APP_AUTH_URL}/register-dentist` },
   });
   if (error) throw error;
   return data;
