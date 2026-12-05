@@ -35,11 +35,12 @@ export default function DentistRegistration() {
         setCustomSpecialty(draft.customSpecialty || ""); setClinicName(draft.clinicName || "");
         setClinicCity(draft.clinicCity || ""); setBio(draft.bio || "");
         setEmail(draft.email || ""); setPhone(draft.phone || "");
-        setSuccess("استعدنا بيانات طلبك. بعد تأكيد البريد وتسجيل الدخول اضغط إرسال الطلب لإكماله.");
+        setConfirmationPending(true);
+        setSuccess("استعدنا بيانات طلبك المحفوظة على هذا الجهاز. إذا أكدت بريدك بالفعل، سجّل الدخول بنفس الحساب ثم أرسل الطلب. كلمة المرور لا تُحفظ ضمن المسودة.");
       } catch { localStorage.removeItem(DRAFT_KEY); }
     }
     supabase.auth.getUser().then(({ data }) => {
-      if (active && data.user) { setUserId(data.user.id); if (data.user.email) setEmail(v => v || data.user!.email!); }
+      if (active && data.user) { setUserId(data.user.id); setConfirmationPending(false); if (data.user.email) setEmail(v => v || data.user!.email!); }
     });
     return () => { active = false; };
   }, []);
@@ -151,7 +152,7 @@ export default function DentistRegistration() {
             {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
             {success && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm leading-7 text-emerald-900">{success}</p>}
             {confirmationPending && <button type="button" disabled={resending} onClick={() => void resendConfirmation()} className="w-full rounded-xl border border-teal-300 bg-white py-3 font-extrabold text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:opacity-50">{resending ? "جارٍ طلب إعادة الإرسال..." : "إعادة إرسال رابط تأكيد البريد"}</button>}
-            <button disabled={busy} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ إنشاء الحساب وإرسال الطلب..." : "إنشاء الحساب وإرسال طلب الطبيب"}</button>
+            <button disabled={busy} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ البيانات..." : userId ? "إرسال طلب الطبيب للمراجعة" : "إنشاء الحساب والمتابعة"}</button>
             {!userId && <p className="text-center text-xs text-slate-500">لديك حساب بالفعل؟ <Link to="/login" state={{ from: "/register-dentist" }} className="font-bold text-teal-700">سجّل الدخول لإكمال الطلب</Link></p>}
           </form>
         </section>
