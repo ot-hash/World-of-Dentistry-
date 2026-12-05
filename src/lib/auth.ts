@@ -1,6 +1,6 @@
 import { supabase, setRememberMeStorage } from "./supabase";
 
-const APP_AUTH_URL =
+export const APP_AUTH_URL =
   "https://world-of-dentistry-git-chatgpt-fc992e-otman-s-projects-5af281e5.vercel.app";
 
 function normalizeEmail(email: string) {
@@ -26,6 +26,16 @@ export async function signUp(
     },
   });
 
+  if (error) throw error;
+  return data;
+}
+
+export async function resendSignupConfirmation(email: string) {
+  const { data, error } = await supabase.auth.resend({
+    type: "signup",
+    email: normalizeEmail(email),
+    options: { emailRedirectTo: `${APP_AUTH_URL}/login` },
+  });
   if (error) throw error;
   return data;
 }
