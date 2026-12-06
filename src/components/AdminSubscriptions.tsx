@@ -20,6 +20,21 @@ export default function AdminSubscriptions() {
   const [error,setError] = useState("");
   const [message,setMessage] = useState("");
 
+  const refreshReceiptUrls = useCallback(async (paths: string[]) => {
+    const uniquePaths = [...new Set(paths.filter(Boolean))];
+    if (!uniquePaths.length) {
+      setReceiptUrls({});
+      return;
+    }
+    const signed = await Promise.all(uniquePaths.map(async path => {
+      const {data,error:signError} = await supabase.storage
+        .from("subscription-receipts")
+        .createSignedUrl(path, 300);
+      return signError || !data?.signedUrl ? null : [path,data.signedUrl] as const;
+    }));
+    setReceiptUrls(Object.fromEntries(signed.filter((x): x is readonly [string,string] => !!x)));
+  },[]);
+
   const load = useCallback(async () => {
     setError("");
     const [p,c,r,s] = await Promise.all([
@@ -33,14 +48,19 @@ export default function AdminSubscriptions() {
     setPlans((p.data||[]) as Plan[]); setClinics((c.data||[]) as Clinic[]);
     setRequests((r.data||[]) as Request[]); setSubscriptions((s.data||[]) as Subscription[]);
     const paths = (r.data||[]).filter((x:Request)=>x.receipt_path).map((x:Request)=>x.receipt_path);
-    const signed = await Promise.all(paths.map(async path => {
-      const {data,error:signError} = await supabase.storage.from("subscription-receipts").createSignedUrl(path, 300);
-      return signError || !data?.signedUrl ? null : [path,data.signedUrl] as const;
-    }));
-    setReceiptUrls(Object.fromEntries(signed.filter((x): x is readonly [string,string] => !!x)));
-  },[]);
+    await refreshReceiptUrls(paths);
+  },[refreshReceiptUrls]);
 
   useEffect(()=>{void load();},[load]);
+
+  // Signed receipt URLs expire after five minutes; refresh them every four minutes
+  // while the admin page remains open so old requests remain reviewable.
+  useEffect(()=>{
+    const paths = requests.map(r=>r.receipt_path).filter(Boolean);
+    if (!paths.length) return;
+    const timer = window.setInterval(()=>{void refreshReceiptUrls(paths);},4*60*1000);
+    return ()=>window.clearInterval(timer);
+  },[requests,refreshReceiptUrls]);
   useEffect(()=>{
     const channel=supabase.channel("admin-subscription-updates")
       .on("postgres_changes",{event:"*",schema:"public",table:"subscription_payment_requests"},()=>{void load();})
