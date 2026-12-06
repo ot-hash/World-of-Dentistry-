@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Building2, CheckCircle2, Clock3, FileUp, ShieldCheck } from "lucide-react";
+import { Building2, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Clinic={id:string;name:string;city:string};
@@ -60,24 +60,14 @@ export default function ClinicPortal(){
   return ()=>{active=false;void supabase.removeChannel(channel);};
  },[clinicId]);
 
- useEffect(()=>{
-  let cancelled=false;
-  async function loadClinicData(){
-   if(!clinicId)return;
-   const [s,r]=await Promise.all([
-    supabase.from("clinic_subscriptions").select("id,plan_id,status,starts_at,ends_at").eq("clinic_id",clinicId).maybeSingle(),
-    supabase.from("subscription_payment_requests").select("id,plan_id,status,amount_lyd,admin_note,created_at").eq("clinic_id",clinicId).order("created_at",{ascending:false})
-   ]);
-   if(cancelled)return;
-   if(s.error||r.error){setError(s.error?.message||r.error?.message||"تعذر تحميل حالة الاشتراك.");return;}
-   setSubscription(s.data as Subscription|null);setRequests((r.data||[]) as Request[]);
-  }
-  void loadClinicData();return()=>{cancelled=true;};
- },[clinicId]);
+ useEffect(()=>()=>{if(preview.startsWith("blob:"))URL.revokeObjectURL(preview);},[preview]);
 
  function chooseReceipt(file:File|null){
   if(!file)return;
-  if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)||file.size>10*1024*1024){setError("الإيصال يجب أن يكون PDF أو صورة JPG/PNG/WebP وبحجم لا يتجاوز 10 ميغابايت.");return;}
+  if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)||file.size>10*1024*1024){
+   setError("الإيصال يجب أن يكون PDF أو صورة JPG/PNG/WebP وبحجم لا يتجاوز 10 ميغابايت.");
+   setReceipt(null);setPreview("");return;
+  }
   setError("");setReceipt(file);setPreview(file.type==="application/pdf"?"":URL.createObjectURL(file));
  }
 
