@@ -142,6 +142,7 @@ export default function DentistRegistration() {
       return;
     }
     setBusy(true);
+    let failedStep = "إنشاء حساب المستخدم";
     try {
       let activeUserId = userId;
       if (!activeUserId) {
