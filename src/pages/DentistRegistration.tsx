@@ -3,7 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { APP_AUTH_URL, signUp, resendSignupConfirmation } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 
-type DentistDraft = { name: string; specialty: string; customSpecialty: string; clinicName: string; clinicCity: string; bio: string; email: string; phone: string };
+type DentistDraft = { name: string; specialty: string; customSpecialty: string; clinicName: string; clinicCity: string; bio: string; email: string; phone: string; planId?: string; paymentMethod?: string; paymentReference?: string };
+type Plan = { id: string; name: string; duration_days: number; price_lyd: number; description: string | null };
+type PaymentSettings = { bank_name: string | null; account_name: string | null; account_number: string | null; wallet_name: string | null; wallet_number: string | null; transfer_instructions: string | null };
 const DRAFT_KEY = "dental-world-dentist-registration-draft";
 
 export default function DentistRegistration() {
@@ -26,6 +28,13 @@ export default function DentistRegistration() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [applicationSubmitted, setApplicationSubmitted] = useState(false);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [paymentSettings, setPaymentSettings] = useState<PaymentSettings | null>(null);
+  const [plansLoading, setPlansLoading] = useState(true);
+  const [planId, setPlanId] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("تحويل مصرفي");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -35,6 +44,15 @@ export default function DentistRegistration() {
       try { restoredDraft = JSON.parse(saved) as DentistDraft; }
       catch { localStorage.removeItem(DRAFT_KEY); }
     }
+    Promise.all([
+      supabase.from("subscription_plans").select("id,name,duration_days,price_lyd,description").eq("is_active",true).order("duration_days"),
+      supabase.from("dentist_payment_settings").select("bank_name,account_name,account_number,wallet_name,wallet_number,transfer_instructions").eq("id",true).maybeSingle()
+    ]).then(([planResult,settingsResult]) => {
+      if (!active) return;
+      setPlans((planResult.data || []) as Plan[]);
+      setPaymentSettings(settingsResult.data as PaymentSettings | null);
+      setPlansLoading(false);
+    });
     supabase.auth.getUser().then(({ data }) => {
       if (!active) return;
       const user = data.user;
@@ -44,6 +62,8 @@ export default function DentistRegistration() {
         setName(draft.name || ""); setSpecialty(draft.specialty || "");
         setCustomSpecialty(draft.customSpecialty || ""); setClinicName(draft.clinicName || "");
         setClinicCity(draft.clinicCity || ""); setBio(draft.bio || "");
+        setPlanId(draft.planId || ""); setPaymentMethod(draft.paymentMethod || "تحويل مصرفي");
+        setPaymentReference(draft.paymentReference || "");
         setEmail(draft.email || user?.email || ""); setPhone(draft.phone || "");
         localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
         setConfirmationPending(!user);
@@ -58,7 +78,7 @@ export default function DentistRegistration() {
   }, []);
 
   function saveDraft() {
-    const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone };
+    const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone, planId, paymentMethod, paymentReference };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
   }
 
@@ -73,6 +93,10 @@ export default function DentistRegistration() {
     if (!name.trim() || !specialty) { setError("يرجى إدخال الاسم الكامل واختيار التخصص."); return; }
     if (specialty === "تخصص آخر" && !customSpecialty.trim()) { setError("يرجى كتابة اسم التخصص."); return; }
     if (!clinicName.trim() || !clinicCity.trim()) { setError("يرجى كتابة اسم العيادة والمدينة."); return; }
+    if (!planId || !plans.some(p => p.id === planId)) { setError("اختر باقة اشتراك متاحة قبل إرسال الطلب."); return; }
+    if (!receiptFile) { setError("يرجى إرفاق صورة أو PDF لإثبات التحويل."); return; }
+    if (receiptFile.size > 5 * 1024 * 1024) { setError("حجم الإيصال يجب ألا يتجاوز 5 ميغابايت."); return; }
+    if (!["image/jpeg","image/png","image/webp","application/pdf"].includes(receiptFile.type)) { setError("صيغة الإيصال المسموحة: JPG أو PNG أو WEBP أو PDF."); return; }
 
     setBusy(true);
     try {
@@ -97,15 +121,31 @@ export default function DentistRegistration() {
         }
         activeUserId = result.user.id; setUserId(activeUserId);
       }
-      const { error: insertError } = await supabase.from("dentist_applications").insert({
-        user_id: activeUserId, full_name: name.trim(),
-        specialty: (specialty === "تخصص آخر" ? customSpecialty : specialty).trim(),
-        clinic_id: null, clinic_name: clinicName.trim(), clinic_city: clinicCity.trim(),
-        bio: bio.trim() || null, contact_email: normalizedEmail, contact_phone: normalizedPhone, status: "pending"
+      const { data: clinicId, error: clinicError } = await supabase.rpc("create_dentist_registration_clinic", {
+        p_clinic_name: clinicName.trim(), p_city: clinicCity.trim(), p_phone: normalizedPhone
       });
-      if (insertError) throw insertError;
+      if (clinicError || !clinicId) throw clinicError || new Error("تعذر تجهيز ملف العيادة.");
+      const extension = receiptFile.name.split(".").pop()?.toLowerCase() || "jpg";
+      const receiptPath = `${clinicId}/${activeUserId}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("subscription-receipts").upload(receiptPath, receiptFile, {
+        contentType: receiptFile.type, upsert: false
+      });
+      if (uploadError) throw uploadError;
+      const { error: submitError } = await supabase.rpc("submit_dentist_registration", {
+        p_clinic_id: clinicId, p_plan_id: planId, p_full_name: name.trim(),
+        p_specialty: (specialty === "تخصص آخر" ? customSpecialty : specialty).trim(),
+        p_clinic_name: clinicName.trim(), p_clinic_city: clinicCity.trim(), p_bio: bio.trim() || null,
+        p_contact_email: normalizedEmail, p_contact_phone: normalizedPhone,
+        p_payment_method: paymentMethod, p_payment_reference: paymentReference.trim() || null,
+        p_receipt_path: receiptPath
+      });
+      if (submitError) {
+        await supabase.storage.from("subscription-receipts").remove([receiptPath]);
+        throw submitError;
+      }
       localStorage.removeItem(DRAFT_KEY);
-      navigate("/", { replace: true, state: { registrationNotice: "تم استلام طلب انضمام الطبيب بنجاح. ستراجع الإدارة بياناتك وتتواصل معك عبر البريد أو الهاتف المسجل." } });
+      setApplicationSubmitted(true);
+      navigate("/", { replace: true, state: { registrationNotice: "تم استلام طلب الطبيب وإثبات الدفع. ستراجع الإدارة الإيصال أولاً، ثم تراجع طلب اعتماد الطبيب. لن يتم تفعيل الحساب قبل اكتمال الموافقتين." } });
     } catch (err) {
       setError("تعذر إكمال التسجيل: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
     } finally { setBusy(false); }
@@ -177,11 +217,42 @@ export default function DentistRegistration() {
                 <textarea rows={4} maxLength={1000} value={bio} onChange={(e) => setBio(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="الخبرة والخدمات التي تقدمها (اختياري)"/>
               </label>
             </div>
+            <div className="border-t pt-5">
+              <h2 className="mb-2 text-lg font-black text-teal-900">باقة الاشتراك وإثبات الدفع</h2>
+              <p className="mb-4 text-xs leading-6 text-slate-500">اختر مدة الاشتراك، ثم حوّل المبلغ حسب بيانات الإدارة وأرفق الإيصال. لن يُعرض طلب الطبيب للمراجعة إلا بعد إرسال إثبات الدفع.</p>
+              {plansLoading ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">جارٍ تحميل الباقات...</p> : plans.length===0 ? <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">لا توجد باقات مفعّلة حالياً. ستظهر الباقات هنا بعد أن يضيف المدير باقتي 15 و30 يوماً ويحدد أسعارهما.</p> :
+                <div className="grid gap-3 sm:grid-cols-2">{plans.map(plan=><label key={plan.id} className={`cursor-pointer rounded-2xl border p-4 transition ${planId===plan.id?"border-teal-500 bg-teal-50 ring-2 ring-teal-100":"border-slate-200 bg-white"}`}>
+                  <span className="flex items-center justify-between gap-2"><b>{plan.name}</b><input type="radio" name="subscriptionPlan" checked={planId===plan.id} onChange={()=>setPlanId(plan.id)}/></span>
+                  <span className="mt-2 block text-2xl font-black text-teal-800">{Number(plan.price_lyd).toLocaleString("ar-LY")} د.ل</span>
+                  <span className="text-xs text-slate-500">{plan.duration_days} يوم · {plan.description||"اشتراك عيادة"}</span>
+                </label>)}</div>}
+              {paymentSettings && <div className="mt-4 rounded-2xl border border-teal-100 bg-teal-50/60 p-4">
+                <b className="text-sm text-teal-900">بيانات التحويل المعتمدة</b>
+                <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                  {paymentSettings.bank_name&&<p><span className="text-slate-500">المصرف:</span> <b>{paymentSettings.bank_name}</b></p>}
+                  {paymentSettings.account_name&&<p><span className="text-slate-500">اسم صاحب الحساب:</span> <b>{paymentSettings.account_name}</b></p>}
+                  {paymentSettings.account_number&&<p><span className="text-slate-500">رقم الحساب:</span> <b dir="ltr">{paymentSettings.account_number}</b></p>}
+                  {paymentSettings.wallet_name&&<p><span className="text-slate-500">المحفظة:</span> <b>{paymentSettings.wallet_name}</b></p>}
+                  {paymentSettings.wallet_number&&<p><span className="text-slate-500">رقم المحفظة:</span> <b dir="ltr">{paymentSettings.wallet_number}</b></p>}
+                </div>
+                {paymentSettings.transfer_instructions&&<p className="mt-3 whitespace-pre-wrap text-xs leading-6 text-slate-600">{paymentSettings.transfer_instructions}</p>}
+              </div>}
+              <label className="mt-4 block text-sm font-bold">طريقة الدفع
+                <select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)} className="mt-2 w-full rounded-xl border bg-white p-3"><option>تحويل مصرفي</option><option>إيداع نقدي</option><option>محفظة إلكترونية</option><option>طريقة أخرى</option></select>
+              </label>
+              <label className="mt-4 block text-sm font-bold">رقم الحوالة أو مرجع العملية (اختياري)
+                <input maxLength={120} value={paymentReference} onChange={e=>setPaymentReference(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="رقم الإيصال أو مرجع التحويل"/>
+              </label>
+              <label className="mt-4 block text-sm font-bold">إرفاق إثبات الدفع
+                <input required type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setReceiptFile(e.target.files?.[0]||null)} className="mt-2 w-full rounded-xl border bg-white p-3 text-sm"/>
+                <span className="mt-1 block text-xs font-normal text-slate-500">JPG أو PNG أو WEBP أو PDF، بحد أقصى 5 ميغابايت.</span>
+              </label>
+            </div>
             {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
             {success && <p role="status" className={`rounded-xl border p-3 text-sm leading-7 ${applicationSubmitted ? "border-orange-300 bg-orange-50 text-orange-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}><span className="mb-1 block font-black">{applicationSubmitted ? "🟠 طلبك قيد المراجعة" : "تنبيه بخصوص التسجيل"}</span>{success}</p>}
             {existingAccount && <Link to="/login" state={{ from: "/register-dentist" }} className="block w-full rounded-xl bg-teal-700 py-3 text-center font-extrabold text-white shadow-sm transition hover:bg-teal-800">تسجيل الدخول بالحساب الموجود</Link>}
             {confirmationPending && <button type="button" disabled={resending} onClick={() => void resendConfirmation()} className="w-full rounded-xl border border-teal-300 bg-white py-3 font-extrabold text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:opacity-50">{resending ? "جارٍ طلب إعادة الإرسال..." : "إعادة إرسال رابط تأكيد البريد"}</button>}
-            <button disabled={busy || applicationSubmitted} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ البيانات..." : applicationSubmitted ? "تم إرسال الطلب" : userId ? "إكمال طلب الطبيب وإرساله للمراجعة" : "إنشاء الحساب والمتابعة"}</button>
+            <button disabled={busy || applicationSubmitted || plansLoading || plans.length===0 || !planId || !receiptFile} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ الطلب وإثبات الدفع..." : applicationSubmitted ? "تم إرسال الطلب" : userId ? "إرسال طلب الطبيب وإثبات الدفع" : "إنشاء الحساب والمتابعة"}</button>
             {!userId && <p className="text-center text-xs text-slate-500">لديك حساب بالفعل؟ <Link to="/login" state={{ from: "/register-dentist" }} className="font-bold text-teal-700">سجّل الدخول لإكمال الطلب</Link></p>}
           </form>
         </section>
