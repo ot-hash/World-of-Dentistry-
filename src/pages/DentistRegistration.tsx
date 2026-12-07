@@ -35,6 +35,8 @@ export default function DentistRegistration() {
   const [paymentMethod, setPaymentMethod] = useState("تحويل مصرفي");
   const [paymentReference, setPaymentReference] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [existingApplicationStatus, setExistingApplicationStatus] = useState<string | null>(null);
+  const [existingPaymentStatus, setExistingPaymentStatus] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -53,7 +55,7 @@ export default function DentistRegistration() {
       setPaymentSettings(settingsResult.data as PaymentSettings | null);
       setPlansLoading(false);
     });
-    supabase.auth.getUser().then(({ data }) => {
+    supabase.auth.getUser().then(async ({ data }) => {
       if (!active) return;
       const user = data.user;
       const metadataDraft = user?.user_metadata?.dentist_registration_draft as DentistDraft | undefined;
@@ -72,6 +74,16 @@ export default function DentistRegistration() {
       if (user) {
         setUserId(user.id); setConfirmationPending(false); setExistingAccount(false);
         if (user.email) setEmail(v => v || user.email!);
+        const {data: application} = await supabase.from("dentist_applications")
+          .select("id,status").eq("user_id",user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+        if (!active) return;
+        setExistingApplicationStatus(application?.status || null);
+        if (application?.status === "pending") {
+          const {data: payment} = await supabase.from("subscription_payment_requests")
+            .select("status").eq("application_id",application.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+          if (!active) return;
+          setExistingPaymentStatus(payment?.status || null);
+        }
       }
     });
     return () => { active = false; };
@@ -98,6 +110,11 @@ export default function DentistRegistration() {
     if (receiptFile.size > 5 * 1024 * 1024) { setError("حجم الإيصال يجب ألا يتجاوز 5 ميغابايت."); return; }
     if (!["image/jpeg","image/png","image/webp","application/pdf"].includes(receiptFile.type)) { setError("صيغة الإيصال المسموحة: JPG أو PNG أو WEBP أو PDF."); return; }
 
+    if (existingApplicationStatus === "approved") { setError("تم اعتماد طلبك بالفعل. استخدم صفحة تسجيل الدخول للوصول إلى حساب الطبيب."); return; }
+    if (existingApplicationStatus === "pending" && (existingPaymentStatus === "pending" || existingPaymentStatus === "approved")) {
+      setError(existingPaymentStatus === "approved" ? "تم اعتماد الدفع بالفعل، وطلب الطبيب ينتظر اعتماد الإدارة." : "إيصال الدفع قيد المراجعة حالياً. انتظر قرار الإدارة قبل إرسال إيصال جديد.");
+      return;
+    }
     setBusy(true);
     try {
       let activeUserId = userId;
@@ -125,7 +142,7 @@ export default function DentistRegistration() {
         p_clinic_name: clinicName.trim(), p_city: clinicCity.trim(), p_phone: normalizedPhone
       });
       if (clinicError || !clinicId) throw clinicError || new Error("تعذر تجهيز ملف العيادة.");
-      const extension = receiptFile.name.split(".").pop()?.toLowerCase() || "jpg";
+      const extension = receiptFile.type === "application/pdf" ? "pdf" : receiptFile.type === "image/png" ? "png" : receiptFile.type === "image/webp" ? "webp" : "jpg";
       const receiptPath = `${clinicId}/${activeUserId}/${crypto.randomUUID()}.${extension}`;
       const { error: uploadError } = await supabase.storage.from("subscription-receipts").upload(receiptPath, receiptFile, {
         contentType: receiptFile.type, upsert: false
@@ -143,7 +160,7 @@ export default function DentistRegistration() {
         await supabase.storage.from("subscription-receipts").remove([receiptPath]);
         throw submitError;
       }
-      localStorage.removeItem(DRAFT_KEY);
+      setExistingApplicationStatus("pending"); setExistingPaymentStatus("pending");
       setApplicationSubmitted(true);
       navigate("/", { replace: true, state: { registrationNotice: "تم استلام طلب الطبيب وإثبات الدفع. ستراجع الإدارة الإيصال أولاً، ثم تراجع طلب اعتماد الطبيب. لن يتم تفعيل الحساب قبل اكتمال الموافقتين." } });
     } catch (err) {
@@ -237,6 +254,8 @@ export default function DentistRegistration() {
                 </div>
                 {paymentSettings.transfer_instructions&&<p className="mt-3 whitespace-pre-wrap text-xs leading-6 text-slate-600">{paymentSettings.transfer_instructions}</p>}
               </div>}
+              {existingApplicationStatus==="pending"&&<p className={`mt-4 rounded-xl border p-3 text-sm leading-6 ${existingPaymentStatus==="rejected"?"border-rose-200 bg-rose-50 text-rose-800":"border-amber-200 bg-amber-50 text-amber-900"}`}>{existingPaymentStatus==="approved"?"تم اعتماد الدفع، وطلبك الآن بانتظار مراجعة واعتماد الإدارة.":existingPaymentStatus==="pending"?"تم استلام طلبك وإيصال الدفع، وهما قيد المراجعة حالياً.":existingPaymentStatus==="rejected"?"تم رفض إيصال الدفع السابق. يمكنك اختيار باقة وإرفاق إيصال جديد لإعادة الإرسال.":"طلب الطبيب قيد المراجعة."}</p>}
+              {existingApplicationStatus==="approved"&&<p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">تم اعتماد حساب الطبيب. انتقل إلى تسجيل الدخول للوصول إلى لوحة الطبيب.</p>}
               <label className="mt-4 block text-sm font-bold">طريقة الدفع
                 <select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)} className="mt-2 w-full rounded-xl border bg-white p-3"><option>تحويل مصرفي</option><option>إيداع نقدي</option><option>محفظة إلكترونية</option><option>طريقة أخرى</option></select>
               </label>
@@ -252,7 +271,7 @@ export default function DentistRegistration() {
             {success && <p role="status" className={`rounded-xl border p-3 text-sm leading-7 ${applicationSubmitted ? "border-orange-300 bg-orange-50 text-orange-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}><span className="mb-1 block font-black">{applicationSubmitted ? "🟠 طلبك قيد المراجعة" : "تنبيه بخصوص التسجيل"}</span>{success}</p>}
             {existingAccount && <Link to="/login" state={{ from: "/register-dentist" }} className="block w-full rounded-xl bg-teal-700 py-3 text-center font-extrabold text-white shadow-sm transition hover:bg-teal-800">تسجيل الدخول بالحساب الموجود</Link>}
             {confirmationPending && <button type="button" disabled={resending} onClick={() => void resendConfirmation()} className="w-full rounded-xl border border-teal-300 bg-white py-3 font-extrabold text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:opacity-50">{resending ? "جارٍ طلب إعادة الإرسال..." : "إعادة إرسال رابط تأكيد البريد"}</button>}
-            <button disabled={busy || applicationSubmitted || plansLoading || plans.length===0 || !planId || !receiptFile} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ الطلب وإثبات الدفع..." : applicationSubmitted ? "تم إرسال الطلب" : userId ? "إرسال طلب الطبيب وإثبات الدفع" : "إنشاء الحساب والمتابعة"}</button>
+            <button disabled={busy || applicationSubmitted || existingApplicationStatus==="approved" || (existingApplicationStatus==="pending" && (existingPaymentStatus==="pending" || existingPaymentStatus==="approved")) || plansLoading || plans.length===0 || !planId || !receiptFile} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ الطلب وإثبات الدفع..." : applicationSubmitted ? "تم إرسال الطلب" : userId ? "إرسال طلب الطبيب وإثبات الدفع" : "إنشاء الحساب والمتابعة"}</button>
             {!userId && <p className="text-center text-xs text-slate-500">لديك حساب بالفعل؟ <Link to="/login" state={{ from: "/register-dentist" }} className="font-bold text-teal-700">سجّل الدخول لإكمال الطلب</Link></p>}
           </form>
         </section>
