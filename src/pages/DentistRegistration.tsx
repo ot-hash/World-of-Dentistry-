@@ -95,8 +95,10 @@ export default function DentistRegistration() {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!active) return;
       const user = data.user;
-      // Restore only this-tab's in-progress draft, never an old profile stored in account metadata.
-      const draft = restoredDraft;
+      // Email confirmation may return on a different Vercel hostname, where browser storage is isolated.
+      // A one-time draft in this newly-created auth account bridges that redirect safely.
+      const metadataDraft = user?.user_metadata?.dentist_registration_draft as DentistDraft | undefined;
+      const draft = metadataDraft || restoredDraft;
       if (draft) {
         setName(draft.name || ""); setSpecialty(draft.specialty || "");
         setCustomSpecialty(draft.customSpecialty || ""); setClinicName(draft.clinicName || "");
@@ -106,7 +108,11 @@ export default function DentistRegistration() {
         setEmail(draft.email || user?.email || ""); setPhone(draft.phone || "");
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draft }));
         setConfirmationPending(!user);
-        setSuccess("استعدنا بيانات طلبك. بعد تأكيد البريد وتسجيل الدخول، أكمل اختيار الباقة وأعد إرفاق إيصال التحويل ثم أرسل الطلب. لن نطلب منك إعادة إدخال بياناتك، وكلمة المرور لا تُحفظ ضمن المسودة.");
+        setSuccess("استعدنا بيانات طلبك. أكمل اختيار الباقة وأعد إرفاق إيصال التحويل ثم أرسل الطلب. لن نطلب منك إعادة إدخال بياناتك، وكلمة المرور لا تُحفظ ضمن المسودة.");
+        // Remove the one-time copy after restoration so it cannot repopulate a future registration.
+        if (user && metadataDraft) {
+          void supabase.auth.updateUser({ data: { dentist_registration_draft: null } });
+        }
       }
       if (user) {
         setUserId(user.id); setConfirmationPending(false); setExistingAccount(false);
@@ -157,9 +163,14 @@ export default function DentistRegistration() {
     try {
       let activeUserId = userId;
       if (!activeUserId) {
+        const pendingDraft: DentistDraft = {
+          name, specialty, customSpecialty, clinicName, clinicCity, bio,
+          email: normalizedEmail, phone: normalizedPhone, planId, paymentMethod, paymentReference,
+        };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draft: pendingDraft }));
         const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone, {
           redirectTo: `${APP_AUTH_URL}/register-dentist`,
-          metadata: {},
+          metadata: { dentist_registration_draft: pendingDraft },
         });
         if (!result.session || !result.user) {
           saveDraft();
