@@ -165,3 +165,35 @@ $$;
 
 revoke all on function public.review_dentist_application(uuid,boolean) from public, anon;
 grant execute on function public.review_dentist_application(uuid,boolean) to authenticated;
+
+
+drop policy if exists "Clinic owners submit payment requests" on public.subscription_payment_requests;
+create policy "Clinic owners submit payment requests"
+on public.subscription_payment_requests
+for insert to authenticated
+with check (
+  submitted_by=(select auth.uid())
+  and status='pending'
+  and reviewed_by is null
+  and reviewed_at is null
+  and admin_note is null
+  and application_id is null
+  and exists (
+    select 1 from public.clinics c
+    where c.id=subscription_payment_requests.clinic_id
+      and c.owner_user_id=(select auth.uid())
+  )
+  and exists (
+    select 1 from public.subscription_plans p
+    where p.id=subscription_payment_requests.plan_id
+      and p.is_active=true
+      and p.price_lyd=subscription_payment_requests.amount_lyd
+  )
+  and exists (
+    select 1 from storage.objects o
+    where o.bucket_id='subscription-receipts'
+      and o.name=subscription_payment_requests.receipt_path
+      and (storage.foldername(o.name))[1]=subscription_payment_requests.clinic_id::text
+      and (storage.foldername(o.name))[2]=(select auth.uid())::text
+  )
+);
