@@ -1,21 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, Home, Clock3 } from "lucide-react";
+import { LogOut, Home } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Application = { id: string; full_name: string; status: string; admin_note: string | null };
-
-const IDLE_LIMIT = 60;
-const WARNING_AT = 50;
 
 export default function DentistApplicationStatus() {
   const navigate = useNavigate();
   const [application, setApplication] = useState<Application | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [secondsLeft, setSecondsLeft] = useState(IDLE_LIMIT);
-  const lastActivity = useRef(Date.now());
-  const signingOut = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -64,42 +58,13 @@ export default function DentistApplicationStatus() {
     return () => { active = false; if (refreshTimer !== undefined) window.clearInterval(refreshTimer); window.removeEventListener("focus", onFocus); if (channel) void supabase.removeChannel(channel); };
   }, [navigate]);
 
-  useEffect(() => {
-    if (application?.status !== "pending") return;
-    const events = ["pointerdown", "keydown", "touchstart", "scroll", "click"];
-    const recordActivity = () => { lastActivity.current = Date.now(); setSecondsLeft(IDLE_LIMIT); };
-    events.forEach(event => window.addEventListener(event, recordActivity, { passive: true }));
-    const timer = window.setInterval(() => {
-      const remaining = Math.max(0, IDLE_LIMIT - Math.floor((Date.now() - lastActivity.current) / 1000));
-      setSecondsLeft(remaining);
-      if (remaining <= 0 && !signingOut.current) {
-        signingOut.current = true;
-        void supabase.auth.signOut().finally(() => navigate("/login?reason=idle", { replace: true }));
-      }
-    }, 500);
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") {
-        const remaining = Math.max(0, IDLE_LIMIT - Math.floor((Date.now() - lastActivity.current) / 1000));
-        if (remaining <= 0 && !signingOut.current) {
-          signingOut.current = true;
-          void supabase.auth.signOut().finally(() => navigate("/login?reason=idle", { replace: true }));
-        }
-      }
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => { events.forEach(event => window.removeEventListener(event, recordActivity)); window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisibility); };
-  }, [navigate]);
-
   async function logout() {
-    if (signingOut.current) return;
-    signingOut.current = true;
     const { error: signOutError } = await supabase.auth.signOut();
-    if (signOutError) { signingOut.current = false; setError("تعذر تسجيل الخروج: " + signOutError.message); return; }
+    if (signOutError) { setError("تعذر تسجيل الخروج: " + signOutError.message); return; }
     navigate("/login", { replace: true });
   }
 
   const rejected = application?.status === "rejected";
-  const warning = secondsLeft <= IDLE_LIMIT - WARNING_AT && secondsLeft > 0;
   return (
     <main dir="rtl" className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 via-teal-50 to-cyan-50 px-4 py-10 text-slate-800">
       <section className="w-full max-w-xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
@@ -119,7 +84,6 @@ export default function DentistApplicationStatus() {
             <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold leading-7 text-amber-900">عيادتك غير ظاهرة للمرضى في الوقت الحالي، ولن تتمكن من استخدام الحجوزات أو أدوات لوحة الطبيب حتى اعتماد الطلب.</div>
             <p className="mt-4 text-xs leading-6 text-slate-400">سيتم تحديث هذه الصفحة تلقائياً بعد صدور قرار الإدارة.</p>
           </>}
-          {warning && <p role="alert" className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-bold text-amber-900"><Clock3 size={16}/> سيتم تسجيل خروجك بعد {secondsLeft} ثانية لعدم النشاط.</p>}
           {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm leading-6 text-rose-700">{error}</p>}
           <div className="mt-7 grid gap-3 sm:grid-cols-2">
             <button type="button" onClick={() => navigate("/", { replace: true })} className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3.5 font-black text-white transition hover:bg-teal-800"><Home size={17}/>العودة للرئيسية</button>
