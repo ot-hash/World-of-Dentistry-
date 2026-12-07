@@ -113,10 +113,8 @@ as $$
 declare
   v_app public.dentist_applications%rowtype;
   v_clinic_id uuid;
-  v_requires_payment boolean := false;
 begin
   if not public.is_admin() then raise exception 'admin_only'; end if;
-
   select * into v_app from public.dentist_applications where id=p_application_id for update;
   if not found then raise exception 'application_not_found'; end if;
   if v_app.status <> 'pending' then raise exception 'application_already_reviewed'; end if;
@@ -127,8 +125,7 @@ begin
     end if;
 
     if v_app.clinic_id is not null then
-      select c.id,c.is_registration_draft into v_clinic_id,v_requires_payment
-      from public.clinics c where c.id=v_app.clinic_id for update;
+      select c.id into v_clinic_id from public.clinics c where c.id=v_app.clinic_id for update;
       if v_clinic_id is null then raise exception 'clinic_not_found'; end if;
     else
       perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
@@ -144,11 +141,11 @@ begin
       end if;
     end if;
 
-    if v_requires_payment and not exists(
+    if not exists(
       select 1 from public.subscription_payment_requests r
       join public.clinic_subscriptions s on s.clinic_id=r.clinic_id and s.plan_id=r.plan_id
         and s.status='active' and s.ends_at>now()
-      where r.application_id=p_application_id and r.status='approved'
+      where r.application_id=p_application_id and r.clinic_id=v_clinic_id and r.status='approved'
     ) then raise exception 'approved_subscription_payment_required'; end if;
 
     insert into public.dentists(user_id,clinic_id,full_name,specialty,bio,is_approved,is_active)
@@ -165,35 +162,3 @@ $$;
 
 revoke all on function public.review_dentist_application(uuid,boolean) from public, anon;
 grant execute on function public.review_dentist_application(uuid,boolean) to authenticated;
-
-
-drop policy if exists "Clinic owners submit payment requests" on public.subscription_payment_requests;
-create policy "Clinic owners submit payment requests"
-on public.subscription_payment_requests
-for insert to authenticated
-with check (
-  submitted_by=(select auth.uid())
-  and status='pending'
-  and reviewed_by is null
-  and reviewed_at is null
-  and admin_note is null
-  and application_id is null
-  and exists (
-    select 1 from public.clinics c
-    where c.id=subscription_payment_requests.clinic_id
-      and c.owner_user_id=(select auth.uid())
-  )
-  and exists (
-    select 1 from public.subscription_plans p
-    where p.id=subscription_payment_requests.plan_id
-      and p.is_active=true
-      and p.price_lyd=subscription_payment_requests.amount_lyd
-  )
-  and exists (
-    select 1 from storage.objects o
-    where o.bucket_id='subscription-receipts'
-      and o.name=subscription_payment_requests.receipt_path
-      and (storage.foldername(o.name))[1]=subscription_payment_requests.clinic_id::text
-      and (storage.foldername(o.name))[2]=(select auth.uid())::text
-  )
-);
