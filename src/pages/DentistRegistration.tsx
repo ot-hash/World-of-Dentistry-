@@ -176,6 +176,11 @@ export default function DentistRegistration() {
         contentType: receiptFile.type, upsert: false
       });
       if (uploadError) throw uploadError;
+      failedStep = "حساب بصمة إيصال الدفع";
+      if (!globalThis.crypto?.subtle) throw new Error("المتصفح لا يدعم حساب بصمة الملف الآمنة. افتح رابط المعاينة عبر اتصال HTTPS محدث.");
+      const receiptBytes = await receiptFile.arrayBuffer();
+      const receiptDigest = await globalThis.crypto.subtle.digest("SHA-256", receiptBytes);
+      const receiptHash = Array.from(new Uint8Array(receiptDigest), byte => byte.toString(16).padStart(2, "0")).join("");
       failedStep = "حفظ طلب الطبيب والدفع";
       const { error: submitError } = await supabase.rpc("submit_dentist_registration", {
         p_clinic_id: clinicId, p_plan_id: planId, p_full_name: name.trim(),
@@ -183,7 +188,7 @@ export default function DentistRegistration() {
         p_clinic_name: clinicName.trim(), p_clinic_city: clinicCity.trim(), p_bio: bio.trim() || null,
         p_contact_email: normalizedEmail, p_contact_phone: normalizedPhone,
         p_payment_method: paymentMethod, p_payment_reference: paymentReference.trim() || null,
-        p_receipt_path: receiptPath
+        p_receipt_path: receiptPath, p_receipt_hash: receiptHash
       });
       if (submitError) {
         await supabase.storage.from("subscription-receipts").remove([receiptPath]);
