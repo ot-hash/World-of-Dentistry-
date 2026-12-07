@@ -210,7 +210,7 @@ export default function AdminDashboard() {
       const [applicationCheck, dentistCheck, clinicCheck] = await Promise.all([
         supabase.from("dentist_applications").select("status,clinic_id").eq("id", item.id).maybeSingle(),
         supabase.from("dentists").select("id,is_approved,is_active,clinic_id").eq("user_id", item.user_id).maybeSingle(),
-        supabase.from("clinics").select("id,is_active").eq("id", item.clinic_id || "00000000-0000-0000-0000-000000000000").maybeSingle()
+        supabase.from("clinics").select("id,is_active").eq("id", applicationCheck.data?.clinic_id || item.clinic_id || "00000000-0000-0000-0000-000000000000").maybeSingle()
       ]);
       const expectedStatus = approve ? "approved" : "rejected";
       if (applicationCheck.error || applicationCheck.data?.status !== expectedStatus) {
