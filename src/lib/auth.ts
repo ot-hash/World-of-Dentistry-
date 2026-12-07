@@ -18,7 +18,9 @@ export async function signUp(
     email: normalizeEmail(email),
     password,
     options: {
-      emailRedirectTo: options?.redirectTo || `${APP_AUTH_URL}/register-dentist`,
+      // Patient sign-ups return to the patient area by default.
+      // DentistRegistration explicitly overrides this with /register-dentist.
+      emailRedirectTo: options?.redirectTo || `${APP_AUTH_URL}/appointments`,
       data: {
         full_name: fullName.trim(),
         phone: phone.trim(),
@@ -36,7 +38,7 @@ export async function resendSignupConfirmation(email: string, redirectTo?: strin
   const { data, error } = await supabase.auth.resend({
     type: "signup",
     email: normalizeEmail(email),
-    options: { emailRedirectTo: redirectTo || `${APP_AUTH_URL}/register-dentist` },
+    options: { emailRedirectTo: redirectTo || `${APP_AUTH_URL}/appointments` },
   });
   if (error) throw error;
   return data;
