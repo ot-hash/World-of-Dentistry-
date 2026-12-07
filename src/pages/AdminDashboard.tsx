@@ -264,7 +264,6 @@ export default function AdminDashboard() {
             const payment=paymentStatuses.find(x=>x.application_id===item.id);
             const status=payment?.status;
             const plan=payment ? subscriptionPlans.find(x=>x.id===payment.plan_id) : undefined;
-            const clinic=clinics.find(x=>x.id===item.clinic_id);
             return <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
               <p className={`text-xs font-black ${status==="approved"?"text-emerald-700":status==="rejected"?"text-rose-700":"text-amber-700"}`}>{status==="approved"?"✓ تم اعتماد الدفع وتفعيل الاشتراك":status==="pending"?"إيصال الدفع بانتظار المراجعة":status==="rejected"?"إيصال الدفع مرفوض — يلزم إيصال جديد":"لم يرسل الطبيب إثبات الدفع بعد"}</p>
               {payment&&<><p className="mt-2 text-xs text-slate-600">الباقة: <b>{plan?.name||"باقة غير معروفة"}</b> · المدة: <b>{plan?.duration_days ? `${plan.duration_days} يوم` : "—"}</b></p><p className="mt-1 text-xs text-slate-600">المبلغ: <b>{Number(payment.amount_lyd).toLocaleString("ar-LY")} د.ل</b> · طريقة الدفع: <b>{payment.payment_method}</b></p>
