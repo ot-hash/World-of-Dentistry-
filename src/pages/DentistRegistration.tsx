@@ -8,6 +8,32 @@ type Plan = { id: string; name: string; duration_days: number; price_lyd: number
 type PaymentSettings = { bank_name: string | null; account_name: string | null; account_number: string | null; wallet_name: string | null; wallet_number: string | null; transfer_instructions: string | null };
 const DRAFT_KEY = "dental-world-dentist-registration-draft";
 
+function createReceiptId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, value => value.toString(16).padStart(2, "0"));
+    return `${hex.slice(0,4).join("")}-${hex.slice(4,6).join("")}-${hex.slice(6,8).join("")}-${hex.slice(8,10).join("")}-${hex.slice(10).join("")}`;
+  }
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function readableError(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  if (error && typeof error === "object") {
+    const value = error as Record<string, unknown>;
+    const details = [value.message, value.error_description, value.details, value.hint, value.code]
+      .filter(part => typeof part === "string" && part.trim())
+      .join(" — ");
+    if (details) return details;
+  }
+  if (typeof error === "string" && error.trim()) return error;
+  return "تعذر تحديد تفاصيل الخطأ. أعد المحاولة بعد تحديث الصفحة.";
+}
+
 export default function DentistRegistration() {
   const navigate = useNavigate();
   const [userId, setUserId] = useState("");
@@ -138,7 +164,7 @@ export default function DentistRegistration() {
         }
         activeUserId = result.user.id; setUserId(activeUserId);
       }
-      const { data: clinicId, error: clinicError } = await supabase.rpc("create_dentist_registration_clinic", {
+      failedStep = "إنشاء ملف العيادة";\n      const { data: clinicId, error: clinicError } = await supabase.rpc("create_dentist_registration_clinic", {
         p_clinic_name: clinicName.trim(), p_city: clinicCity.trim(), p_phone: normalizedPhone
       });
       if (clinicError || !clinicId) throw clinicError || new Error("تعذر تجهيز ملف العيادة.");
@@ -148,7 +174,7 @@ export default function DentistRegistration() {
         contentType: receiptFile.type, upsert: false
       });
       if (uploadError) throw uploadError;
-      const { error: submitError } = await supabase.rpc("submit_dentist_registration", {
+      failedStep = "حفظ طلب الطبيب والدفع";\n      const { error: submitError } = await supabase.rpc("submit_dentist_registration", {
         p_clinic_id: clinicId, p_plan_id: planId, p_full_name: name.trim(),
         p_specialty: (specialty === "تخصص آخر" ? customSpecialty : specialty).trim(),
         p_clinic_name: clinicName.trim(), p_clinic_city: clinicCity.trim(), p_bio: bio.trim() || null,
@@ -164,7 +190,7 @@ export default function DentistRegistration() {
       setApplicationSubmitted(true);
       navigate("/", { replace: true, state: { registrationNotice: "تم استلام طلب الطبيب وإثبات الدفع. ستراجع الإدارة الإيصال أولاً، ثم تراجع طلب اعتماد الطبيب. لن يتم تفعيل الحساب قبل اكتمال الموافقتين." } });
     } catch (err) {
-      setError("تعذر إكمال التسجيل: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
+      setError(`تعذر إكمال التسجيل أثناء ${failedStep}: ${readableError(err)}`);
     } finally { setBusy(false); }
   }
 
