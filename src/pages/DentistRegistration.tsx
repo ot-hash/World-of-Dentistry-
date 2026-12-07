@@ -164,7 +164,8 @@ export default function DentistRegistration() {
         }
         activeUserId = result.user.id; setUserId(activeUserId);
       }
-      failedStep = "إنشاء ملف العيادة";\n      const { data: clinicId, error: clinicError } = await supabase.rpc("create_dentist_registration_clinic", {
+      failedStep = "إنشاء ملف العيادة";
+      const { data: clinicId, error: clinicError } = await supabase.rpc("create_dentist_registration_clinic", {
         p_clinic_name: clinicName.trim(), p_city: clinicCity.trim(), p_phone: normalizedPhone
       });
       if (clinicError || !clinicId) throw clinicError || new Error("تعذر تجهيز ملف العيادة.");
@@ -174,7 +175,8 @@ export default function DentistRegistration() {
         contentType: receiptFile.type, upsert: false
       });
       if (uploadError) throw uploadError;
-      failedStep = "حفظ طلب الطبيب والدفع";\n      const { error: submitError } = await supabase.rpc("submit_dentist_registration", {
+      failedStep = "حفظ طلب الطبيب والدفع";
+      const { error: submitError } = await supabase.rpc("submit_dentist_registration", {
         p_clinic_id: clinicId, p_plan_id: planId, p_full_name: name.trim(),
         p_specialty: (specialty === "تخصص آخر" ? customSpecialty : specialty).trim(),
         p_clinic_name: clinicName.trim(), p_clinic_city: clinicCity.trim(), p_bio: bio.trim() || null,
