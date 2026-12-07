@@ -67,7 +67,7 @@ export default function DentistRegistration() {
         setEmail(draft.email || user?.email || ""); setPhone(draft.phone || "");
         localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
         setConfirmationPending(!user);
-        setSuccess("استعدنا بيانات طلبك. بعد تأكيد البريد وتسجيل الدخول، اضغط «إكمال طلب الطبيب» لإرسال الطلب إلى الإدارة. لن نطلب منك إعادة إدخال البيانات، وكلمة المرور لا تُحفظ ضمن المسودة.");
+        setSuccess("استعدنا بيانات طلبك. بعد تأكيد البريد وتسجيل الدخول، أكمل اختيار الباقة وأعد إرفاق إيصال التحويل ثم أرسل الطلب. لن نطلب منك إعادة إدخال بياناتك، وكلمة المرور لا تُحفظ ضمن المسودة.");
       }
       if (user) {
         setUserId(user.id); setConfirmationPending(false); setExistingAccount(false);
