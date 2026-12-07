@@ -185,7 +185,9 @@ export default function AdminDashboard() {
       p_approve: approve,
       p_admin_note: null
     });
-    if (paymentError) setError("تعذر مراجعة إيصال الدفع: " + paymentError.message);
+    if (paymentError) setError(paymentError.message.includes("dentist_application_not_pending")
+      ? "لا يمكن اعتماد هذا الإيصال لأن طلب الطبيب المرتبط به لم يعد قيد المراجعة."
+      : "تعذر مراجعة إيصال الدفع: " + paymentError.message);
     else if (!(data as { success?: boolean })?.success) setError("لم يتم تحديث حالة الدفع. حدّث الصفحة وتحقق من الطلب.");
     else {
       const { data: verifiedPayment, error: verifyError } = await supabase.from("subscription_payment_requests").select("status").eq("id", payment.id).maybeSingle();
