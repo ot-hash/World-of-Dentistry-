@@ -169,7 +169,7 @@ export default function DentistRegistration() {
       });
       if (clinicError || !clinicId) throw clinicError || new Error("تعذر تجهيز ملف العيادة.");
       const extension = receiptFile.type === "application/pdf" ? "pdf" : receiptFile.type === "image/png" ? "png" : receiptFile.type === "image/webp" ? "webp" : "jpg";
-      const receiptPath = `${clinicId}/${activeUserId}/${crypto.randomUUID()}.${extension}`;
+      const receiptPath = `${clinicId}/${activeUserId}/${createReceiptId()}.${extension}`;
       const { error: uploadError } = await supabase.storage.from("subscription-receipts").upload(receiptPath, receiptFile, {
         contentType: receiptFile.type, upsert: false
       });
