@@ -65,6 +65,7 @@ export default function DentistApplicationStatus() {
   }, [navigate]);
 
   useEffect(() => {
+    if (application?.status !== "pending") return;
     const events = ["pointerdown", "keydown", "touchstart", "scroll", "click"];
     const recordActivity = () => { lastActivity.current = Date.now(); setSecondsLeft(IDLE_LIMIT); };
     events.forEach(event => window.addEventListener(event, recordActivity, { passive: true }));
