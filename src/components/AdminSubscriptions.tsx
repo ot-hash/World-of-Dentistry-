@@ -15,6 +15,8 @@ export default function AdminSubscriptions() {
   const [subscriptions,setSubscriptions] = useState<Subscription[]>([]);
   const [receiptUrls,setReceiptUrls] = useState<Record<string,string>>({});
   const [form,setForm] = useState({name:"",duration_days:"30",price_lyd:"",description:""});
+  const [editingPlan,setEditingPlan] = useState<string|null>(null);
+  const [editForm,setEditForm] = useState({name:"",duration_days:"30",price_lyd:"",description:""});
   const [busy,setBusy] = useState("");
   const [note,setNote] = useState<Record<string,string>>({});
   const [error,setError] = useState("");
@@ -80,6 +82,46 @@ export default function AdminSubscriptions() {
     setBusy("");
   }
 
+  function beginEdit(plan:Plan) {
+    setEditingPlan(plan.id);
+    setEditForm({name:plan.name,duration_days:String(plan.duration_days),price_lyd:String(plan.price_lyd),description:plan.description||""});
+    setError(""); setMessage("");
+  }
+
+  async function savePlan(plan:Plan) {
+    if (!editForm.name.trim() || Number(editForm.duration_days)<1 || Number(editForm.price_lyd)<=0) {
+      setError("تحقق من اسم الباقة والمدة والسعر."); return;
+    }
+    setBusy(plan.id); setError(""); setMessage("");
+    const {error:e1}=await supabase.from("subscription_plans").update({
+      name:editForm.name.trim(),duration_days:Number(editForm.duration_days),
+      price_lyd:Number(editForm.price_lyd),description:editForm.description.trim()||null
+    }).eq("id",plan.id);
+    if(e1) setError(e1.message);
+    else {setMessage("تم تحديث الباقة. الأسعار الجديدة لا تغيّر مبالغ الطلبات السابقة.");setEditingPlan(null);await load();}
+    setBusy("");
+  }
+
+  async function deletePlan(plan:Plan) {
+    setError(""); setMessage("");
+    const [subs, payments]=await Promise.all([
+      supabase.from("clinic_subscriptions").select("id",{count:"exact",head:true}).eq("plan_id",plan.id),
+      supabase.from("subscription_payment_requests").select("id",{count:"exact",head:true}).eq("plan_id",plan.id)
+    ]);
+    if(subs.error||payments.error){setError(subs.error?.message||payments.error?.message||"تعذر التحقق من ارتباطات الباقة.");return;}
+    const linked=(subs.count||0)+(payments.count||0);
+    if(linked>0){
+      setError(`لا يمكن حذف «${plan.name}» لأنها مرتبطة بـ ${subs.count||0} اشتراك و${payments.count||0} طلب دفع. أوقفها بدلاً من ذلك لحفظ السجلات المالية.`);
+      return;
+    }
+    if(!window.confirm(`حذف باقة «${plan.name}» نهائياً؟ هذا الإجراء لا يمكن التراجع عنه.`)) return;
+    setBusy(plan.id);
+    const {error:e1}=await supabase.from("subscription_plans").delete().eq("id",plan.id);
+    if(e1) setError(e1.message);
+    else {setMessage("تم حذف الباقة غير المرتبطة بأي اشتراك أو طلب دفع.");await load();}
+    setBusy("");
+  }
+
   async function togglePlan(plan:Plan) {
     setBusy(plan.id); setError(""); setMessage("");
     const {error:e1} = await supabase.from("subscription_plans").update({is_active:!plan.is_active}).eq("id",plan.id);
@@ -113,7 +155,19 @@ export default function AdminSubscriptions() {
       </div>
       <button disabled={busy==="plan"} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-black text-white disabled:opacity-50"><Plus size={16}/>إضافة الباقة</button>
     </form>
-    {plans.length>0&&<section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{plans.map(p=><article key={p.id} className="rounded-2xl border bg-white p-4"><div className="flex items-center justify-between gap-2"><b>{p.name}</b><span className={"rounded-full px-2 py-1 text-[10px] font-bold "+(p.is_active?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500")}>{p.is_active?"متاحة":"متوقفة"}</span></div><p className="mt-2 text-2xl font-black text-teal-800">{Number(p.price_lyd).toLocaleString("ar-LY")} د.ل</p><p className="text-xs text-slate-500">{p.duration_days} يوم · {p.description||"اشتراك عيادة"}</p><button disabled={busy===p.id} onClick={()=>void togglePlan(p)} className="mt-3 rounded-lg border px-3 py-2 text-xs font-bold">{p.is_active?"إيقاف الباقة":"تفعيل الباقة"}</button></article>)}</section>}
+    {plans.length>0&&<section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{plans.map(p=><article key={p.id} className="rounded-2xl border bg-white p-4">
+      {editingPlan===p.id?<div className="space-y-2">
+        <label className="block text-xs font-bold">اسم الباقة<input className={field+" mt-1"} value={editForm.name} onChange={e=>setEditForm(v=>({...v,name:e.target.value}))}/></label>
+        <label className="block text-xs font-bold">المدة بالأيام<input type="number" min="1" max="3660" className={field+" mt-1"} value={editForm.duration_days} onChange={e=>setEditForm(v=>({...v,duration_days:e.target.value}))}/></label>
+        <label className="block text-xs font-bold">السعر بالدينار<input type="number" min="0.01" step="0.01" className={field+" mt-1"} value={editForm.price_lyd} onChange={e=>setEditForm(v=>({...v,price_lyd:e.target.value}))}/></label>
+        <label className="block text-xs font-bold">الوصف<input className={field+" mt-1"} value={editForm.description} onChange={e=>setEditForm(v=>({...v,description:e.target.value}))}/></label>
+        <div className="flex gap-2"><button disabled={busy===p.id} onClick={()=>void savePlan(p)} className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-bold text-white">حفظ التعديلات</button><button onClick={()=>setEditingPlan(null)} className="rounded-lg border px-3 py-2 text-xs font-bold">إلغاء</button></div>
+      </div>:<>
+        <div className="flex items-center justify-between gap-2"><b>{p.name}</b><span className={"rounded-full px-2 py-1 text-[10px] font-bold "+(p.is_active?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500")}>{p.is_active?"متاحة":"متوقفة"}</span></div>
+        <p className="mt-2 text-2xl font-black text-teal-800">{Number(p.price_lyd).toLocaleString("ar-LY")} د.ل</p><p className="text-xs text-slate-500">{p.duration_days} يوم · {p.description||"اشتراك عيادة"}</p>
+        <div className="mt-3 flex flex-wrap gap-2"><button disabled={busy===p.id} onClick={()=>void togglePlan(p)} className="rounded-lg border px-3 py-2 text-xs font-bold">{p.is_active?"إيقاف الباقة":"تفعيل الباقة"}</button><button disabled={!!busy} onClick={()=>beginEdit(p)} className="rounded-lg border border-teal-200 px-3 py-2 text-xs font-bold text-teal-800">تعديل</button><button disabled={!!busy} onClick={()=>void deletePlan(p)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">حذف نهائي</button></div>
+      </>}
+    </article>)}</section>}
     <section className="rounded-2xl border bg-white p-5 shadow-sm">
       <div className="mb-4 flex items-center justify-between gap-2"><div><h3 className="font-black">طلبات الدفع والمراجعة اليدوية</h3><p className="text-xs text-slate-500">لا يتفعّل أي اشتراك بمجرد رفع الإيصال</p></div><button onClick={()=>void load()} className="rounded-lg border p-2 text-slate-500"><RefreshCw size={16}/></button></div>
       {requests.length===0?<p className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">لا توجد طلبات دفع حتى الآن.</p>:<div className="space-y-3">{requests.map(r=><article key={r.id} className="rounded-xl border p-4">
