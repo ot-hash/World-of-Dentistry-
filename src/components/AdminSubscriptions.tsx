@@ -170,7 +170,7 @@ export default function AdminSubscriptions() {
       <div className="mb-4 flex items-center gap-3"><span className="rounded-xl bg-teal-50 p-3 text-teal-700"><CreditCard/></span><div><h3 className="font-black">إعداد باقات الاشتراك</h3><p className="text-xs text-slate-500">حدد السعر والمدة التي ستظهر للعيادات</p></div></div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-xs font-bold text-slate-600">اسم الباقة<input required maxLength={80} className={field+" mt-1"} value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))} placeholder="الباقة الشهرية"/></label>
-        <label className="text-xs font-bold text-slate-600">المدة بالأيام<input required type="number" min="1" max="3660" className={field+" mt-1"} value={form.duration_days} onChange={e=>setForm(v=>({...v,duration_days:e.target.value}))}/></label>
+        <label className="text-xs font-bold text-slate-600">مدة الاشتراك<select required className={field+" mt-1"} value={form.duration_days} onChange={e=>setForm(v=>({...v,duration_days:e.target.value}))}><option value="15">نصف شهر · 15 يوماً</option><option value="30">شهر كامل · 30 يوماً</option></select></label>
         <label className="text-xs font-bold text-slate-600">السعر بالدينار الليبي<input required type="number" min="0.01" step="0.01" className={field+" mt-1"} value={form.price_lyd} onChange={e=>setForm(v=>({...v,price_lyd:e.target.value}))}/></label>
         <label className="text-xs font-bold text-slate-600">وصف الباقة<input className={field+" mt-1"} value={form.description} onChange={e=>setForm(v=>({...v,description:e.target.value}))}/></label>
       </div>
@@ -179,7 +179,7 @@ export default function AdminSubscriptions() {
     {plans.length>0&&<section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{plans.map(p=><article key={p.id} className="rounded-2xl border bg-white p-4">
       {editingPlan===p.id?<div className="space-y-2">
         <label className="block text-xs font-bold">اسم الباقة<input className={field+" mt-1"} value={editForm.name} onChange={e=>setEditForm(v=>({...v,name:e.target.value}))}/></label>
-        <label className="block text-xs font-bold">المدة بالأيام<input type="number" min="1" max="3660" className={field+" mt-1"} value={editForm.duration_days} onChange={e=>setEditForm(v=>({...v,duration_days:e.target.value}))}/></label>
+        <label className="block text-xs font-bold">مدة الاشتراك<select className={field+" mt-1"} value={editForm.duration_days} onChange={e=>setEditForm(v=>({...v,duration_days:e.target.value}))}><option value="15">نصف شهر · 15 يوماً</option><option value="30">شهر كامل · 30 يوماً</option></select></label>
         <label className="block text-xs font-bold">السعر بالدينار<input type="number" min="0.01" step="0.01" className={field+" mt-1"} value={editForm.price_lyd} onChange={e=>setEditForm(v=>({...v,price_lyd:e.target.value}))}/></label>
         <label className="block text-xs font-bold">الوصف<input className={field+" mt-1"} value={editForm.description} onChange={e=>setEditForm(v=>({...v,description:e.target.value}))}/></label>
         <div className="flex gap-2"><button disabled={busy===p.id} onClick={()=>void savePlan(p)} className="rounded-lg bg-teal-700 px-3 py-2 text-xs font-bold text-white">حفظ التعديلات</button><button onClick={()=>setEditingPlan(null)} className="rounded-lg border px-3 py-2 text-xs font-bold">إلغاء</button></div>
