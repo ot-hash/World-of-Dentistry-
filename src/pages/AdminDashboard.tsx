@@ -173,7 +173,9 @@ export default function AdminDashboard() {
       p_approve: approve
     });
     if (reviewError) {
-      setError("تعذر مراجعة طلب الطبيب: " + reviewError.message);
+      setError(reviewError.message.includes("approved_subscription_payment_required")
+        ? "لا يمكن اعتماد الطبيب قبل اعتماد إيصال الدفع وتفعيل الاشتراك من تبويب الاشتراكات."
+        : "تعذر مراجعة طلب الطبيب: " + reviewError.message);
     } else {
       setSuccess(approve ? "تم اعتماد الطبيب وربط حسابه بلوحة الطبيب." : "تم رفض طلب انضمام الطبيب.");
     }
