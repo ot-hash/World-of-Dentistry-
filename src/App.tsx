@@ -22,6 +22,7 @@ import AppointmentChat from "./pages/AppointmentChat";
 import NotificationSound from "./components/NotificationSound";
 import ClinicPortal from "./pages/ClinicPortal";
 import DentistRegistration from "./pages/DentistRegistration";
+import DentistApplicationStatus from "./pages/DentistApplicationStatus";
 import { supabase } from "./lib/supabase";
 import { Activity, ArrowLeft, Baby, BadgeCheck, Building2, CalendarCheck, HeartPulse, Scan, Search, ShieldCheck, Smile, Sparkles, Stethoscope, MessageCircle } from "lucide-react";
 
@@ -121,6 +122,36 @@ function Home() {
     }
     void loadData();
     return () => { active = false; };
+  }, []);
+
+
+  // Keep the public directory synchronized when an administrator approves a dentist
+  // or changes a clinic's visibility while patients already have the home page open.
+  useEffect(() => {
+    let active = true;
+    const refreshDirectory = async () => {
+      const [clinicResult, dentistResult] = await Promise.all([
+        supabase.from("clinics").select("id,name,city,address,description,image_url,is_active"),
+        supabase.from("dentists").select("id,clinic_id,full_name,specialty,bio,image_url,is_approved,is_active").eq("is_approved", true).eq("is_active", true),
+      ]);
+      if (!active || clinicResult.error || dentistResult.error) return;
+      setClinics((clinicResult.data || []) as Clinic[]);
+      setDentists((dentistResult.data || []) as Dentist[]);
+    };
+    const channel = supabase.channel("public-dentist-directory")
+      .on("postgres_changes", { event: "*", schema: "public", table: "dentists" }, () => { void refreshDirectory(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "clinics" }, () => { void refreshDirectory(); })
+      .subscribe();
+    const onFocus = () => { void refreshDirectory(); };
+    const onVisibility = () => { if (document.visibilityState === "visible") void refreshDirectory(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      void supabase.removeChannel(channel);
+    };
   }, []);
 
   const activeClinics = useMemo(() => clinics.filter(c => c.is_active), [clinics]);
@@ -279,6 +310,7 @@ function App() {
         <Route path="/chat/:appointmentId" element={<ProtectedRoute><AppointmentChat /></ProtectedRoute>} />
         <Route path="/register-clinic" element={<Navigate to="/" replace />} />
         <Route path="/register-dentist" element={<DentistRegistration />} />
+        <Route path="/dentist/status" element={<DentistApplicationStatus />} />
         <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
         <Route path="/clinic-portal" element={<ProtectedRoute><ClinicPortal /></ProtectedRoute>} />
 

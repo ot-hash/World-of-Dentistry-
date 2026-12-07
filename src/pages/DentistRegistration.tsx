@@ -196,7 +196,7 @@ export default function DentistRegistration() {
       }
       setExistingApplicationStatus("pending"); setExistingPaymentStatus("pending");
       setApplicationSubmitted(true);
-      navigate("/", { replace: true, state: { registrationNotice: "تم استلام طلب الطبيب وإثبات الدفع. ستراجع الإدارة الإيصال أولاً، ثم تراجع طلب اعتماد الطبيب. لن يتم تفعيل الحساب قبل اكتمال الموافقتين." } });
+      navigate("/dentist/status", { replace: true });
     } catch (err) {
       setError(`تعذر إكمال التسجيل أثناء ${failedStep}: ${readableError(err)}`);
     } finally { setBusy(false); }
