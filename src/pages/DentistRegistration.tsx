@@ -67,10 +67,12 @@ export default function DentistRegistration() {
   useEffect(() => {
     let active = true;
     let restoredDraft: DentistDraft | null = null;
-    const saved = localStorage.getItem(DRAFT_KEY);
+    // Remove drafts saved by the previous version; they could belong to a different test dentist.
+    localStorage.removeItem(DRAFT_KEY);
+    const saved = sessionStorage.getItem(DRAFT_KEY);
     if (saved) {
       try { restoredDraft = JSON.parse(saved) as DentistDraft; }
-      catch { localStorage.removeItem(DRAFT_KEY); }
+      catch { sessionStorage.removeItem(DRAFT_KEY); }
     }
     Promise.all([
       supabase.from("subscription_plans").select("id,name,duration_days,price_lyd,description").eq("is_active",true).order("duration_days"),
@@ -84,8 +86,8 @@ export default function DentistRegistration() {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!active) return;
       const user = data.user;
-      const metadataDraft = user?.user_metadata?.dentist_registration_draft as DentistDraft | undefined;
-      const draft = restoredDraft || metadataDraft || null;
+      // Restore only this-tab's in-progress draft, never an old profile stored in account metadata.
+      const draft = restoredDraft;
       if (draft) {
         setName(draft.name || ""); setSpecialty(draft.specialty || "");
         setCustomSpecialty(draft.customSpecialty || ""); setClinicName(draft.clinicName || "");
@@ -93,7 +95,7 @@ export default function DentistRegistration() {
         setPlanId(draft.planId || ""); setPaymentMethod(draft.paymentMethod || "تحويل مصرفي");
         setPaymentReference(draft.paymentReference || "");
         setEmail(draft.email || user?.email || ""); setPhone(draft.phone || "");
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
         setConfirmationPending(!user);
         setSuccess("استعدنا بيانات طلبك. بعد تأكيد البريد وتسجيل الدخول، أكمل اختيار الباقة وأعد إرفاق إيصال التحويل ثم أرسل الطلب. لن نطلب منك إعادة إدخال بياناتك، وكلمة المرور لا تُحفظ ضمن المسودة.");
       }
@@ -117,7 +119,7 @@ export default function DentistRegistration() {
 
   function saveDraft() {
     const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone, planId, paymentMethod, paymentReference };
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -148,7 +150,7 @@ export default function DentistRegistration() {
       if (!activeUserId) {
         const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone, {
           redirectTo: `${APP_AUTH_URL}/register-dentist`,
-          metadata: { dentist_registration_draft: { name: name.trim(), specialty, customSpecialty, clinicName: clinicName.trim(), clinicCity: clinicCity.trim(), bio: bio.trim(), email: normalizedEmail, phone: normalizedPhone } },
+          metadata: {},
         });
         if (!result.session || !result.user) {
           saveDraft();
@@ -194,6 +196,7 @@ export default function DentistRegistration() {
         await supabase.storage.from("subscription-receipts").remove([receiptPath]);
         throw submitError;
       }
+      sessionStorage.removeItem(DRAFT_KEY);
       setExistingApplicationStatus("pending"); setExistingPaymentStatus("pending");
       setApplicationSubmitted(true);
       navigate("/dentist/status", { replace: true });
