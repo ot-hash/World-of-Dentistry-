@@ -4,7 +4,9 @@ import { supabase } from "../lib/supabase";
 
 type Plan = { id: string; name: string; duration_days: number; price_lyd: number; description: string | null; is_active: boolean };
 type Clinic = { id: string; name: string; city: string };
-type Request = { id: string; clinic_id: string; plan_id: string; amount_lyd: number; payment_method: string; payment_reference: string | null; receipt_path: string; status: string; admin_note: string | null; created_at: string; submitted_by: string };
+type Request = { id: string; clinic_id: string; plan_id: string; application_id: string | null; amount_lyd: number; payment_method: string; payment_reference: string | null; receipt_path: string; status: string; admin_note: string | null; created_at: string; submitted_by: string };
+type DentistApplication = { id: string; full_name: string; specialty: string | null; contact_email: string | null; contact_phone: string | null };
+type PaymentSettings = { bank_name: string; account_name: string; account_number: string; wallet_name: string; wallet_number: string; transfer_instructions: string };
 type Subscription = { id: string; clinic_id: string; plan_id: string; status: string; starts_at: string | null; ends_at: string | null };
 
 const field = "w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-teal-600";
@@ -13,6 +15,8 @@ export default function AdminSubscriptions() {
   const [clinics,setClinics] = useState<Clinic[]>([]);
   const [requests,setRequests] = useState<Request[]>([]);
   const [subscriptions,setSubscriptions] = useState<Subscription[]>([]);
+  const [applications,setApplications] = useState<DentistApplication[]>([]);
+  const [paymentSettings,setPaymentSettings] = useState<PaymentSettings>({bank_name:"",account_name:"",account_number:"",wallet_name:"",wallet_number:"",transfer_instructions:""});
   const [receiptUrls,setReceiptUrls] = useState<Record<string,string>>({});
   const [form,setForm] = useState({name:"",duration_days:"30",price_lyd:"",description:""});
   const [editingPlan,setEditingPlan] = useState<string|null>(null);
@@ -39,16 +43,24 @@ export default function AdminSubscriptions() {
 
   const load = useCallback(async () => {
     setError("");
-    const [p,c,r,s] = await Promise.all([
+    const [p,c,r,s,a,settings] = await Promise.all([
       supabase.from("subscription_plans").select("id,name,duration_days,price_lyd,description,is_active").order("created_at",{ascending:false}),
       supabase.from("clinics").select("id,name,city").order("name"),
-      supabase.from("subscription_payment_requests").select("id,clinic_id,plan_id,amount_lyd,payment_method,payment_reference,receipt_path,status,admin_note,created_at,submitted_by").order("created_at",{ascending:false}),
-      supabase.from("clinic_subscriptions").select("id,clinic_id,plan_id,status,starts_at,ends_at").order("updated_at",{ascending:false})
+      supabase.from("subscription_payment_requests").select("id,clinic_id,plan_id,application_id,amount_lyd,payment_method,payment_reference,receipt_path,status,admin_note,created_at,submitted_by").order("created_at",{ascending:false}),
+      supabase.from("clinic_subscriptions").select("id,clinic_id,plan_id,status,starts_at,ends_at").order("updated_at",{ascending:false}),
+      supabase.from("dentist_applications").select("id,full_name,specialty,contact_email,contact_phone").order("created_at",{ascending:false}),
+      supabase.from("dentist_payment_settings").select("bank_name,account_name,account_number,wallet_name,wallet_number,transfer_instructions").eq("id",true).maybeSingle()
     ]);
     const failed = p.error || c.error || r.error || s.error;
     if (failed) setError(failed.message);
     setPlans((p.data||[]) as Plan[]); setClinics((c.data||[]) as Clinic[]);
     setRequests((r.data||[]) as Request[]); setSubscriptions((s.data||[]) as Subscription[]);
+    setApplications((a.data||[]) as DentistApplication[]);
+    if(settings.data) setPaymentSettings({
+      bank_name:settings.data.bank_name||"",account_name:settings.data.account_name||"",
+      account_number:settings.data.account_number||"",wallet_name:settings.data.wallet_name||"",
+      wallet_number:settings.data.wallet_number||"",transfer_instructions:settings.data.transfer_instructions||""
+    });
     const paths = (r.data||[]).filter((x:Request)=>x.receipt_path).map((x:Request)=>x.receipt_path);
     await refreshReceiptUrls(paths);
   },[refreshReceiptUrls]);
@@ -70,6 +82,15 @@ export default function AdminSubscriptions() {
       .subscribe();
     return ()=>{void supabase.removeChannel(channel);};
   },[load]);
+
+  async function savePaymentSettings(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy("settings"); setError(""); setMessage("");
+    const {error:e1}=await supabase.from("dentist_payment_settings").upsert({
+      id:true, ...paymentSettings, updated_at:new Date().toISOString()
+    },{onConflict:"id"});
+    if(e1) setError(e1.message); else setMessage("تم حفظ بيانات التحويل التي ستظهر للأطباء أثناء التسجيل.");
+    setBusy("");
+  }
 
   async function createPlan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy("plan"); setError(""); setMessage("");
@@ -168,10 +189,20 @@ export default function AdminSubscriptions() {
         <div className="mt-3 flex flex-wrap gap-2"><button disabled={busy===p.id} onClick={()=>void togglePlan(p)} className="rounded-lg border px-3 py-2 text-xs font-bold">{p.is_active?"إيقاف الباقة":"تفعيل الباقة"}</button><button disabled={!!busy} onClick={()=>beginEdit(p)} className="rounded-lg border border-teal-200 px-3 py-2 text-xs font-bold text-teal-800">تعديل</button><button disabled={!!busy} onClick={()=>void deletePlan(p)} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">حذف نهائي</button></div>
       </>}
     </article>)}</section>}
+    <form onSubmit={e=>void savePaymentSettings(e)} className="rounded-2xl border bg-white p-5 shadow-sm">
+      <div className="mb-4"><h3 className="font-black">بيانات التحويل للأطباء الجدد</h3><p className="mt-1 text-xs text-slate-500">تظهر هذه البيانات في نموذج تسجيل الطبيب. اترك الحقول غير المستخدمة فارغة.</p></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {([["bank_name","اسم المصرف"],["account_name","اسم صاحب الحساب"],["account_number","رقم الحساب"],["wallet_name","اسم المحفظة"],["wallet_number","رقم المحفظة"]] as const).map(([key,label])=><label key={key} className="text-xs font-bold text-slate-600">{label}<input className={field+" mt-1"} value={paymentSettings[key]} onChange={e=>setPaymentSettings(v=>({...v,[key]:e.target.value}))} maxLength={160}/></label>)}
+      </div>
+      <label className="mt-3 block text-xs font-bold text-slate-600">تعليمات التحويل<textarea rows={3} maxLength={1000} className={field+" mt-1"} value={paymentSettings.transfer_instructions} onChange={e=>setPaymentSettings(v=>({...v,transfer_instructions:e.target.value}))}/></label>
+      <button disabled={busy==="settings"} className="mt-3 rounded-xl bg-teal-700 px-5 py-3 text-sm font-black text-white disabled:opacity-50">حفظ بيانات التحويل</button>
+    </form>
     <section className="rounded-2xl border bg-white p-5 shadow-sm">
       <div className="mb-4 flex items-center justify-between gap-2"><div><h3 className="font-black">طلبات الدفع والمراجعة اليدوية</h3><p className="text-xs text-slate-500">لا يتفعّل أي اشتراك بمجرد رفع الإيصال</p></div><button onClick={()=>void load()} className="rounded-lg border p-2 text-slate-500"><RefreshCw size={16}/></button></div>
       {requests.length===0?<p className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">لا توجد طلبات دفع حتى الآن.</p>:<div className="space-y-3">{requests.map(r=><article key={r.id} className="rounded-xl border p-4">
-        <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{clinicName(r.clinic_id)}</b><p className="mt-1 text-xs text-slate-500">{planName(r.plan_id)} · {Number(r.amount_lyd).toLocaleString("ar-LY")} د.ل</p><p className="mt-1 text-xs text-slate-500">طريقة الدفع: {r.payment_method} {r.payment_reference?"· مرجع: "+r.payment_reference:""}</p><p className="mt-1 text-[11px] text-slate-400">{new Date(r.created_at).toLocaleString("ar-LY")}</p></div><span className={"rounded-full px-3 py-1 text-xs font-bold "+(r.status==="pending"?"bg-amber-50 text-amber-700":r.status==="approved"?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700")}>{r.status==="pending"?"بانتظار المراجعة":r.status==="approved"?"مقبول":"مرفوض"}</span></div>
+        <div className="flex flex-wrap items-start justify-between gap-2"><div><b>{clinicName(r.clinic_id)}</b><p className="mt-1 text-xs text-slate-500">{planName(r.plan_id)} · {Number(r.amount_lyd).toLocaleString("ar-LY")} د.ل</p>
+        {r.application_id&&applications.find(a=>a.id===r.application_id)&&<p className="mt-1 text-xs font-bold text-teal-800">الطبيب: {applications.find(a=>a.id===r.application_id)?.full_name} · {applications.find(a=>a.id===r.application_id)?.specialty||"دون تخصص"}</p>}
+        {r.application_id&&applications.find(a=>a.id===r.application_id)?.contact_phone&&<p className="mt-1 text-xs text-slate-500">الهاتف: {applications.find(a=>a.id===r.application_id)?.contact_phone}</p>}<p className="mt-1 text-xs text-slate-500">طريقة الدفع: {r.payment_method} {r.payment_reference?"· مرجع: "+r.payment_reference:""}</p><p className="mt-1 text-[11px] text-slate-400">{new Date(r.created_at).toLocaleString("ar-LY")}</p></div><span className={"rounded-full px-3 py-1 text-xs font-bold "+(r.status==="pending"?"bg-amber-50 text-amber-700":r.status==="approved"?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700")}>{r.status==="pending"?"بانتظار المراجعة":r.status==="approved"?"مقبول":"مرفوض"}</span></div>
         {receiptUrls[r.receipt_path]?<a href={receiptUrls[r.receipt_path]} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold text-teal-700"><FileText size={15}/>عرض إثبات الدفع</a>:<p className="mt-3 text-xs text-rose-600">تعذر إنشاء رابط مؤقت للإيصال.</p>}
         {r.status==="pending"&&<><textarea rows={2} value={note[r.id]||""} onChange={e=>setNote(v=>({...v,[r.id]:e.target.value}))} placeholder="ملاحظة للعيادة (اختياري أو سبب الرفض)" className={field+" mt-3"}/><div className="mt-3 flex flex-wrap gap-2"><button disabled={!!busy} onClick={()=>void review(r,true)} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-black text-white disabled:opacity-40"><CheckCircle2 size={15}/>تأكيد الدفع وتفعيل الاشتراك</button><button disabled={!!busy} onClick={()=>void review(r,false)} className="inline-flex items-center gap-2 rounded-lg bg-rose-50 px-4 py-2 text-xs font-black text-rose-700 disabled:opacity-40"><XCircle size={15}/>رفض الطلب</button></div></>}
       </article>)}</div>}
