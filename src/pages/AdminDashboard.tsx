@@ -16,6 +16,7 @@ type Dentist = { id: string; user_id: string | null; clinic_id: string | null; f
 type Appointment = { id: string; patient_id: string; dentist_id: string; clinic_id: string; appointment_date: string; appointment_time: string; status: string | null; notes: string | null };
 type Application = { id: string; user_id: string; clinic_name: string; city: string; address: string; contact_phone: string; description: string | null; status: string; created_at: string };
 type PaymentStatus = { id: string; application_id: string | null; status: string; amount_lyd: number; payment_method: string; payment_reference: string | null; receipt_path: string; created_at: string; plan_id: string };
+type SubscriptionPlan = { id: string; name: string; duration_days: number; price_lyd: number };
 type DentistApplication = { id: string; user_id: string; full_name: string; specialty: string | null; clinic_id: string | null; clinic_name: string; clinic_city: string; bio: string | null; contact_email: string | null; contact_phone: string | null; status: string; created_at: string };
 type Tab = "overview" | "applications" | "clinics" | "dentists" | "appointments" | "users" | "subscriptions";
 type Notification = { id: string; title: string; message: string; type: string; appointment_id: string | null; is_read: boolean; created_at: string };
@@ -36,6 +37,7 @@ export default function AdminDashboard() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [dentistApplications, setDentistApplications] = useState<DentistApplication[]>([]);
   const [paymentStatuses, setPaymentStatuses] = useState<PaymentStatus[]>([]);
+  const [subscriptionPlans, setSubscriptionPlans] = useState<SubscriptionPlan[]>([]);
   const [receiptUrls, setReceiptUrls] = useState<Record<string, string>>({});
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -70,9 +72,12 @@ export default function AdminDashboard() {
     setApplications((appRows.data || []) as Application[]);
     setDentistApplications((dentistAppRows.data || []) as DentistApplication[]);
     setPaymentStatuses((paymentRows.data || []) as PaymentStatus[]);
+    const { data: planRows, error: planError } = await supabase.from("subscription_plans").select("id,name,duration_days,price_lyd");
+    if (planError) setError("تعذر تحميل تفاصيل باقات الاشتراك: " + planError.message);
+    setSubscriptionPlans((planRows || []) as SubscriptionPlan[]);
     const receiptPaths = [...new Set((paymentRows.data || []).map((row: PaymentStatus) => row.receipt_path).filter(Boolean))];
     const signedReceipts = await Promise.all(receiptPaths.map(async (path: string) => {
-      const { data, error: signedError } = await supabase.storage.from("subscription-receipts").createSignedUrl(path, 300);
+      const { data, error: signedError } = await supabase.storage.from("subscription-receipts").createSignedUrl(path, 3600);
       return !signedError && data?.signedUrl ? [path, data.signedUrl] as const : null;
     }));
     setReceiptUrls(Object.fromEntries(signedReceipts.filter((entry): entry is readonly [string, string] => !!entry)));
@@ -182,7 +187,12 @@ export default function AdminDashboard() {
     });
     if (paymentError) setError("تعذر مراجعة إيصال الدفع: " + paymentError.message);
     else if (!(data as { success?: boolean })?.success) setError("لم يتم تحديث حالة الدفع. حدّث الصفحة وتحقق من الطلب.");
-    else setSuccess(approve ? "تم اعتماد إيصال الدفع وتفعيل الاشتراك. يمكنك الآن اعتماد الطبيب." : "تم رفض إيصال الدفع.");
+    else {
+      const { data: verifiedPayment, error: verifyError } = await supabase.from("subscription_payment_requests").select("status").eq("id", payment.id).maybeSingle();
+      const expected = approve ? "approved" : "rejected";
+      if (verifyError || verifiedPayment?.status !== expected) setError("لم يتم تثبيت قرار الدفع في قاعدة البيانات. لم نعتبر العملية ناجحة؛ حدّث الصفحة وراجع سجل الدفع.");
+      else setSuccess(approve ? "تم اعتماد إيصال الدفع وتفعيل الاشتراك بعد التحقق من حفظ الحالة. يمكنك الآن اعتماد الطبيب." : "تم رفض إيصال الدفع وتثبيت القرار.");
+    }
     await load(); setBusyId("");
   }
 
@@ -197,7 +207,19 @@ export default function AdminDashboard() {
         ? "يجب اعتماد إيصال الدفع أولاً من بطاقة الطلب، ثم اعتماد الطبيب."
         : "تعذر مراجعة طلب الطبيب: " + reviewError.message);
     } else {
-      setSuccess(approve ? "تم اعتماد الطبيب وإنشاء ملفه وربطه بالعيادة. جارٍ تحديث الدليل." : "تم رفض طلب انضمام الطبيب.");
+      const [applicationCheck, dentistCheck, clinicCheck] = await Promise.all([
+        supabase.from("dentist_applications").select("status,clinic_id").eq("id", item.id).maybeSingle(),
+        supabase.from("dentists").select("id,is_approved,is_active,clinic_id").eq("user_id", item.user_id).maybeSingle(),
+        supabase.from("clinics").select("id,is_active").eq("id", item.clinic_id || "00000000-0000-0000-0000-000000000000").maybeSingle()
+      ]);
+      const expectedStatus = approve ? "approved" : "rejected";
+      if (applicationCheck.error || applicationCheck.data?.status !== expectedStatus) {
+        setError("أعاد النظام نتيجة غير مؤكدة: حالة طلب الطبيب لم تُحفظ كما ينبغي. راجع قاعدة البيانات قبل إعادة الضغط.");
+      } else if (approve && (!dentistCheck.data?.is_approved || !dentistCheck.data?.is_active || !clinicCheck.data?.is_active)) {
+        setError("تم تحديث الطلب، لكن ملف الطبيب أو العيادة لم يصبح نشطاً. أوقفنا رسالة النجاح حتى تتم مراجعة الربط.");
+      } else {
+        setSuccess(approve ? "تم اعتماد الطبيب والتحقق من حفظ الطلب وتفعيل ملفه وعيادته." : "تم رفض طلب انضمام الطبيب وتثبيت القرار.");
+      }
     }
     await load(); setBusyId("");
   }
