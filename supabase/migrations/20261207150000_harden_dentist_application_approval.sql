@@ -146,7 +146,7 @@ begin
 
   update public.subscription_payment_requests
   set status = case when p_approve then 'approved' else 'rejected' end,
-      admin_note = nullif(pg_catalog.left(pg_catalog.coalesce(p_admin_note, ''), 1000), ''),
+      admin_note = nullif(pg_catalog.left(coalesce(p_admin_note, ''), 1000), ''),
       reviewed_by = auth.uid(), reviewed_at = v_now
   where id = p_request_id;
 
