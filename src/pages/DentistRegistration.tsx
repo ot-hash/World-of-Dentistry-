@@ -245,7 +245,7 @@ export default function DentistRegistration() {
     if (!email.trim()) { setError("أدخل بريدك الإلكتروني أولاً."); return; }
     setResending(true); setError("");
     try {
-      await resendSignupConfirmation(email, `${APP_AUTH_URL}/register-dentist?resume=confirmation`);
+      await resendSignupConfirmation(email, `${getAppAuthUrl()}/register-dentist?resume=confirmation`);
       setSuccess("قبلت خدمة التسجيل طلب إعادة إرسال رابط التأكيد. افحص الوارد والبريد غير المرغوب فيه، وانتظر قليلاً قبل طلب رابط آخر.");
     } catch (err) {
       setError("تعذرت إعادة إرسال رابط التأكيد: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
