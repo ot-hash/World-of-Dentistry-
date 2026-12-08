@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { APP_AUTH_URL, signUp, resendSignupConfirmation } from "../lib/auth";
 import { supabase } from "../lib/supabase";
+import LegalConsent from "../components/LegalConsent";
+import { legalSignupMetadata, persistLegalAcceptance } from "../lib/legal";
 
 type DentistDraft = { name: string; specialty: string; customSpecialty: string; clinicName: string; clinicCity: string; bio: string; email: string; phone: string; planId?: string; paymentMethod?: string; paymentReference?: string };
 type Plan = { id: string; name: string; duration_days: number; price_lyd: number; description: string | null };
@@ -48,6 +50,7 @@ export default function DentistRegistration() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
   const [confirmationPending, setConfirmationPending] = useState(false);
   const [existingAccount, setExistingAccount] = useState(false);
@@ -148,6 +151,7 @@ export default function DentistRegistration() {
     event.preventDefault(); setError(""); setSuccess("");
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedPhone = phone.replace(/[\s()-]/g, "").replace(/^00218/, "+218").replace(/^218/, "+218").replace(/^0(?=9\d{8}$)/, "+218");
+    if (!legalAccepted) { setError("يجب الموافقة على شروط الاستخدام وسياسة الخصوصية قبل إرسال طلب التسجيل."); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) { setError("يرجى إدخال بريد إلكتروني صحيح."); return; }
     if (!/^\+2189\d{8}$/.test(normalizedPhone)) { setError("يرجى إدخال رقم هاتف ليبي صحيح، مثل 0912345678."); return; }
     if (!userId && password.length < 8) { setError("كلمة المرور يجب ألا تقل عن 8 أحرف."); return; }
@@ -177,7 +181,7 @@ export default function DentistRegistration() {
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draft: pendingDraft }));
         const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone, {
           redirectTo: `${APP_AUTH_URL}/register-dentist?resume=confirmation`,
-          metadata: { dentist_registration_draft: pendingDraft },
+          metadata: { ...legalSignupMetadata("dentist"), dentist_registration_draft: pendingDraft },
         });
         if (!result.session || !result.user) {
           saveDraft();
@@ -194,6 +198,8 @@ export default function DentistRegistration() {
         }
         activeUserId = result.user.id; setUserId(activeUserId);
       }
+      failedStep = "حفظ موافقتك على الشروط وسياسة الخصوصية";
+      await persistLegalAcceptance("dentist");
       failedStep = "إنشاء ملف العيادة";
       const { data: clinicId, error: clinicError } = await supabase.rpc("create_dentist_registration_clinic", {
         p_clinic_name: clinicName.trim(), p_city: clinicCity.trim(), p_phone: normalizedPhone
@@ -335,11 +341,12 @@ export default function DentistRegistration() {
                 <span className="mt-1 block text-xs font-normal text-slate-500">JPG أو PNG أو WEBP أو PDF، بحد أقصى 5 ميغابايت.</span>
               </label>
             </div>
+            <LegalConsent checked={legalAccepted} onChange={setLegalAccepted} subject="dentist" />
             {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
             {success && <p role="status" className={`rounded-xl border p-3 text-sm leading-7 ${applicationSubmitted ? "border-orange-300 bg-orange-50 text-orange-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}><span className="mb-1 block font-black">{applicationSubmitted ? "🟠 طلبك قيد المراجعة" : "تنبيه بخصوص التسجيل"}</span>{success}</p>}
             {existingAccount && <Link to="/login" state={{ from: "/register-dentist" }} className="block w-full rounded-xl bg-teal-700 py-3 text-center font-extrabold text-white shadow-sm transition hover:bg-teal-800">تسجيل الدخول بالحساب الموجود</Link>}
             {confirmationPending && <button type="button" disabled={resending} onClick={() => void resendConfirmation()} className="w-full rounded-xl border border-teal-300 bg-white py-3 font-extrabold text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:opacity-50">{resending ? "جارٍ طلب إعادة الإرسال..." : "إعادة إرسال رابط تأكيد البريد"}</button>}
-            <button disabled={busy || applicationSubmitted || existingApplicationStatus==="approved" || (existingApplicationStatus==="pending" && (existingPaymentStatus==="pending" || existingPaymentStatus==="approved")) || plansLoading || plans.length===0 || !planId || !receiptFile || !paymentSettings || (!paymentSettings.account_number && !paymentSettings.wallet_number)} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ الطلب وإثبات الدفع..." : applicationSubmitted ? "تم إرسال الطلب" : userId ? "إرسال طلب الطبيب وإثبات الدفع" : "إنشاء الحساب والمتابعة"}</button>
+            <button disabled={!legalAccepted || busy || applicationSubmitted || existingApplicationStatus==="approved" || (existingApplicationStatus==="pending" && (existingPaymentStatus==="pending" || existingPaymentStatus==="approved")) || plansLoading || plans.length===0 || !planId || !receiptFile || !paymentSettings || (!paymentSettings.account_number && !paymentSettings.wallet_number)} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ الطلب وإثبات الدفع..." : applicationSubmitted ? "تم إرسال الطلب" : userId ? "إرسال طلب الطبيب وإثبات الدفع" : "إنشاء الحساب والمتابعة"}</button>
             {!userId && <p className="text-center text-xs text-slate-500">لديك حساب بالفعل؟ <Link to="/login" state={{ from: "/register-dentist" }} className="font-bold text-teal-700">سجّل الدخول لإكمال الطلب</Link></p>}
           </form>
         </section>
