@@ -289,7 +289,7 @@ function Home() {
         </section>
       </main>
       <footer className="border-t border-teal-900/10 bg-[#062f32] px-5 py-9 text-center text-teal-100">
-        <div className="text-2xl">🦷</div><b className="mt-2 block text-lg font-black text-white">Dental World · عالم طب الأسنان</b><p className="mt-2 text-xs text-teal-200">منصة رقمية لتنظيم الوصول إلى خدمات طب الأسنان في ليبيا</p><p className="mt-5 text-[11px] text-teal-300/70">© {new Date().getFullYear()} Dental World. جميع الحقوق محفوظة.</p>
+        <div className="text-2xl">🦷</div><b className="mt-2 block text-lg font-black text-white">Dental World · عالم طب الأسنان</b><p className="mt-2 text-xs text-teal-200">منصة رقمية لتنظيم الوصول إلى خدمات طب الأسنان في ليبيا</p><p className="mt-5 text-[11px] text-teal-300/70">© {new Date().getFullYear()} Dental World. جميع الحقوق محفوظة.</p><div className="mt-3 flex justify-center gap-5 text-xs font-semibold text-teal-200"><Link to="/legal/terms" className="underline underline-offset-4 hover:text-white">شروط الاستخدام</Link><Link to="/legal/privacy" className="underline underline-offset-4 hover:text-white">سياسة الخصوصية</Link></div>
       </footer>
     </div>
   );
