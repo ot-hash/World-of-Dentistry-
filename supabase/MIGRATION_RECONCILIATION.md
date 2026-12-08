@@ -2,7 +2,7 @@
 
 ## Current verified state
 
-- Remote Supabase migration history contains 46 applied entries as of 2026-12-08.
+- Remote Supabase migration history contains 45 applied entries as of 2026-12-08.
 - The repository currently contains 18 SQL migration files.
 - The repository files are not a one-to-one representation of the remote migration history. Some files are composite snapshots, while several remote migration entries do not have a clearly matching standalone source file.
 - Three historical SQL files still share the same version prefix `20261207150000`; Supabase migration versions must be unique before using the CLI migration workflow.
