@@ -31,7 +31,7 @@ export default function ClinicPortal(){
   if(!auth.user){navigate("/login",{replace:true});return;}
   setUserId(auth.user.id);
   const [c,p]=await Promise.all([
-   supabase.from("clinics").select("id,name,city").eq("owner_user_id",auth.user.id).order("name"),
+   supabase.from("clinics").select("id,name,city").eq("owner_user_id",auth.user.id).eq("is_registration_draft",false).order("name"),
    supabase.from("subscription_plans").select("id,name,duration_days,price_lyd,description").eq("is_active",true).order("price_lyd")
   ]);
   if(c.error||p.error){setError(c.error?.message||p.error?.message||"تعذر تحميل البيانات.");return;}
