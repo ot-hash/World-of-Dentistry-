@@ -706,6 +706,9 @@ export default function DentistSchedule() {
                             تم إرسال موعد بديل للمريض. لن يتم اعتماد التغيير إلا بعد موافقة المريض من حسابه.
                           </p>
                         )}
+                        <Link to={"/chat/" + item.id} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-700 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800">
+                          فتح محادثة الحجز
+                        </Link>
                       </>
                     )}
                   </article>
