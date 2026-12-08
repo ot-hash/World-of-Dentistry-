@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   Activity, Bell, CalendarDays, CheckCircle2, Clock3, Heart,
   LogOut, MapPin, Search, Settings2, ShieldCheck, Sparkles,
-  UserRound, XCircle, ChevronLeft, Stethoscope, Phone,
+  UserRound, XCircle, ChevronLeft, Stethoscope, Phone, House,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import ConfirmationDialog from "../components/ConfirmationDialog";
@@ -262,7 +262,10 @@ export default function PatientDashboard() {
             <span><strong className="block text-lg font-black tracking-tight text-slate-900">Dental World</strong><small className="text-xs text-slate-500">عالم طب الأسنان</small></span>
           </Link>
           <div className="flex items-center gap-2">
-            <Link to="/" className="hidden rounded-xl px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100 sm:inline-flex">استكشف العيادات</Link>
+            <Link to="/" aria-label="العودة إلى الصفحة الرئيسية" title="الصفحة الرئيسية" className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 text-sm font-extrabold text-teal-800 transition hover:bg-teal-100">
+              <House size={18} />
+              <span className="hidden sm:inline">الرئيسية</span>
+            </Link>
             <div className="relative">
               <button onClick={() => setShowNotifications((v) => !v)} aria-label="الإشعارات" className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-teal-50">
                 <Bell size={19} />
