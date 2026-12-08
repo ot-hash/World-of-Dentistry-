@@ -27,6 +27,12 @@ const statusInfo: Record<string, { label: string; className: string; icon: typeo
   rejected: { label: "مرفوض", className: "bg-rose-50 text-rose-700 ring-rose-200", icon: XCircle },
 };
 
+const localDateKey = (value: Date) => {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
 const formatDate = (value: string) => new Date(value + "T12:00:00").toLocaleDateString("ar-LY", {
   weekday: "long", day: "numeric", month: "long", year: "numeric",
 });
@@ -125,7 +131,7 @@ export default function PatientDashboard() {
 
   const clinicById = useMemo(() => new Map(clinics.map((item) => [item.id, item])), [clinics]);
   const dentistById = useMemo(() => new Map(dentists.map((item) => [item.id, item])), [dentists]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateKey(new Date());
   const upcoming = appointments.filter((item) => item.appointment_date >= today && !["cancelled", "rejected", "completed"].includes(item.status || ""));
   const allHistory = appointments.filter((item) => !upcoming.some((next) => next.id === item.id));
   const history = showArchivedAppointments
@@ -133,7 +139,7 @@ export default function PatientDashboard() {
     : allHistory.filter(item => !archivedAppointmentIds.includes(item.id));
   const visibleAppointments = activeTab === "upcoming" ? upcoming : history;
   const archiveCutoff = new Date(); archiveCutoff.setDate(archiveCutoff.getDate() - 30);
-  const archiveCutoffDate = archiveCutoff.toISOString().slice(0, 10);
+  const archiveCutoffDate = localDateKey(archiveCutoff);
   const oldHistoryIds = allHistory.filter(item => item.appointment_date < archiveCutoffDate && ["cancelled", "rejected", "completed"].includes(item.status || "") && !archivedAppointmentIds.includes(item.id)).map(item => item.id);
   const unreadCount = notifications.filter((item) => !item.is_read).length;
 
