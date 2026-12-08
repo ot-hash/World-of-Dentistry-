@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import ConfirmationDialog from "../components/ConfirmationDialog";
-import { Bell, X, CalendarDays, Clock3 } from "lucide-react";
+import { Bell, X, CalendarDays, Clock3, Trash2, Plus, Timer } from "lucide-react";
 
 type Schedule = {
   id: string;
@@ -44,6 +44,13 @@ const days = [
   "السبت",
 ];
 
+function formatScheduleTime(value: string) {
+  const [hour, minute] = value.slice(0, 5).split(":").map(Number);
+  return new Date(2000, 0, 1, hour, minute).toLocaleTimeString("ar-LY", {
+    hour: "numeric", minute: "2-digit",
+  });
+}
+
 export default function DentistSchedule() {
   const navigate = useNavigate();
 
@@ -71,6 +78,7 @@ export default function DentistSchedule() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [scheduleBusyId, setScheduleBusyId] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -407,20 +415,25 @@ export default function DentistSchedule() {
   }
 
   async function deleteSchedule(id: string) {
+    if (!dentistId || scheduleBusyId) return;
     setError("");
     setMessage("");
+    setScheduleBusyId(id);
+    try {
+      const { error: deleteError } = await supabase
+        .from("dentist_working_hours")
+        .delete()
+        .eq("id", id)
+        .eq("dentist_id", dentistId);
 
-    const { error: deleteError } = await supabase
-      .from("dentist_working_hours")
-      .delete()
-      .eq("id", id)
-      .eq("dentist_id", dentistId);
-
-    if (deleteError) {
-      setError("تعذر حذف الفترة: " + deleteError.message);
-    } else {
-      setMessage("تم حذف فترة العمل.");
-      await loadData();
+      if (deleteError) {
+        setError("تعذر حذف الفترة: " + deleteError.message);
+      } else {
+        setSchedules((current) => current.filter((item) => item.id !== id));
+        setMessage("تم حذف فترة العمل بنجاح.");
+      }
+    } finally {
+      setScheduleBusyId(null);
     }
   }
 
@@ -547,207 +560,112 @@ export default function DentistSchedule() {
 
         {!loading && dentistId && (
           <>
-            <section className="bg-white rounded-3xl border shadow-sm p-6 md:p-8 mb-8">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-                <div>
-                  <p className="text-teal-700 font-bold text-sm">إدارة المواعيد</p>
-                  <h2 className="text-2xl font-extrabold mt-1">طلبات الحجز</h2>
-                  <p className="text-slate-500 text-sm mt-2">راجع الطلب واتخذ قرارك، وسيظهر التحديث مباشرة في حساب المريض.</p>
+            <section className="mb-8 overflow-hidden rounded-3xl border border-teal-100 bg-white shadow-sm">
+              <div className="bg-gradient-to-l from-[#073b3b] via-teal-800 to-cyan-700 px-6 py-6 text-white md:px-8">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10"><CalendarDays size={24}/></span>
+                  <div>
+                    <p className="text-xs font-extrabold tracking-wide text-teal-100">إعداد جدولك الأسبوعي</p>
+                    <h2 className="mt-1 text-2xl font-black">إضافة فترة عمل جديدة</h2>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-800">{appointments.filter((item) => (item.status || "pending") === "pending").length} بانتظار القرار</span><button onClick={() => setShowArchivedAppointments(value => !value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700">{showArchivedAppointments ? "عرض الحجوزات النشطة" : `الأرشيف (${archivedAppointmentIds.length})`}</button>{!showArchivedAppointments && oldAppointmentIds.length > 0 && <button onClick={() => void archiveOldAppointments()} className="rounded-xl bg-amber-700 px-3 py-2 text-xs font-bold text-white">أرشفة القديمة ({oldAppointmentIds.length})</button>}</div>
+                <p className="mt-3 max-w-2xl text-sm leading-6 text-teal-50">حدد اليوم ووقت استقبال المرضى ومدة الموعد. ستظهر الأوقات المتاحة للمريض تلقائياً بعد الحفظ.</p>
               </div>
-              {visibleAppointments.length === 0 ? (
-                <p className="rounded-2xl bg-slate-50 py-8 text-center text-slate-500">لا توجد حجوزات حتى الآن.</p>
-              ) : (
-                <div className="space-y-4">
-                  {visibleAppointments.map((item) => (
-                    <article id={"appointment-" + item.id} key={item.id} className="rounded-2xl border border-slate-200 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <p className="font-extrabold text-slate-900">طلب حجز موعد</p>
-                          <p className="mt-1 text-sm text-slate-600">
-                            {new Date(item.appointment_date + "T12:00:00").toLocaleDateString("ar-LY", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-                            {" · "}{item.appointment_time.slice(0, 5)}
-                          </p>
-                          {item.notes && <p className="mt-2 text-sm text-slate-500">ملاحظات المريض: {item.notes}</p>}
-                        </div>
-                        <span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${item.status === "confirmed" ? "bg-emerald-50 text-emerald-700" : item.status === "completed" ? "bg-violet-50 text-violet-700" : item.status === "rejected" ? "bg-rose-50 text-rose-700" : item.status === "cancelled" ? "bg-slate-100 text-slate-700" : item.status === "rescheduled" ? "bg-sky-50 text-sky-700" : "bg-amber-50 text-amber-700"}`}>
-                          {item.status === "confirmed" ? "مؤكد" : item.status === "rejected" ? "مرفوض" : item.status === "rescheduled" ? "تم تغيير الموعد" : item.status === "completed" ? "مكتمل" : item.status === "cancelled" ? "ملغي" : "بانتظار القرار"}
-                        </span>
-                      </div>
-                      {(item.status || "pending") === "pending" && (
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          <button onClick={() => setConfirmation({ title: "تأكيد الحجز", message: "هل أنت متأكد من قبول هذا الحجز وتأكيد الموعد للمريض؟", confirmLabel: "نعم، قبول الحجز", tone: "success", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "confirmed"); } })} disabled={appointmentBusy === item.id} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50">✓ قبول وتأكيد</button>
-                          
-                          <button onClick={() => setConfirmation({ title: "رفض الحجز", message: "هل أنت متأكد من رفض طلب الحجز؟ سيتم إبلاغ المريض بتحديث الحالة.", confirmLabel: "نعم، رفض الحجز", tone: "danger", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "rejected"); } })} disabled={appointmentBusy === item.id} className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50">رفض الحجز</button>
-                        </div>
-                      )}
-                      {item.status === "confirmed" && (
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          <button onClick={() => setConfirmation({ title: "إنهاء الموعد", message: "هل تم تقديم الخدمة بالفعل؟ سيتم نقل الموعد إلى سجل المواعيد المكتملة.", confirmLabel: "نعم، تم إكمال الموعد", tone: "success", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "completed"); } })} disabled={appointmentBusy === item.id} className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-700">✓ تسجيل الموعد كمكتمل</button>
-                          <button onClick={() => { setRescheduleTarget(item.id); setNewDate(item.appointment_date); setNewTime(item.appointment_time.slice(0, 5)); }} disabled={appointmentBusy === item.id} className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm font-bold text-sky-700 hover:bg-sky-100 disabled:opacity-50">اقتراح موعد بديل</button>
-                        </div>
-                      )}
-                      <div className="mt-4 flex flex-wrap gap-2">{archivedAppointmentIds.includes(item.id) ? <button onClick={() => void restoreAppointmentFromArchive(item.id)} className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-bold text-teal-800">استعادة إلى القائمة</button> : item.appointment_date < archiveCutoffDate && ["cancelled", "rejected", "completed"].includes(item.status || "") ? <button onClick={() => void supabase.from("appointment_archives").insert({ user_id: userId, appointment_id: item.id }).then(({ error: archiveError }) => { if (archiveError) setError("تعذر أرشفة الحجز: " + archiveError.message); else { setArchivedAppointmentIds(current => [...current, item.id]); setMessage("تمت أرشفة الحجز مع الاحتفاظ بسجله."); } })} className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-800">أرشفة الحجز</button> : null}<Link to={"/chat/" + item.id} className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 hover:bg-teal-100">💬 محادثة المريض</Link></div>
-                      {rescheduleTarget === item.id && (
-                        <div className="mt-4 rounded-xl bg-sky-50 p-4">
-                          <p className="mb-3 font-bold text-sky-900">حدد الموعد البديل</p>
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <label className="block text-sm font-extrabold text-slate-700">
-                              التاريخ الجديد
-                              <span className="dw-picker-field mt-2">
-                                <CalendarDays className="dw-picker-icon text-teal-700" size={20} />
-                                <input aria-label="التاريخ الجديد" type="date" min={new Date().toISOString().slice(0, 10)} value={newDate} onChange={(e) => setNewDate(e.target.value)} className="dw-native-picker" />
-                              </span>
-                            </label>
-                            <label className="block text-sm font-extrabold text-slate-700">
-                              الوقت الجديد
-                              <span className="dw-picker-field mt-2">
-                                <Clock3 className="dw-picker-icon text-teal-700" size={20} />
-                                <input aria-label="الوقت الجديد" type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} className="dw-native-picker" />
-                              </span>
-                            </label>
-                          </div>
-                          <div className="mt-3 flex gap-2">
-                            <button onClick={() => void rescheduleAppointment(item.id)} disabled={appointmentBusy === item.id} className="rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{appointmentBusy === item.id ? "جارٍ الحفظ..." : "حفظ الموعد الجديد"}</button>
-                            <button onClick={() => setRescheduleTarget(null)} className="rounded-xl border bg-white px-4 py-2.5 text-sm font-bold text-slate-600">إلغاء</button>
-                          </div>
-                          <p className="mt-2 text-xs leading-5 text-sky-800">سيصل للمريض اقتراح الموعد الجديد، ولن يصبح مؤكداً إلا بعد موافقته.</p>
-                        </div>
-                      )}
-                    </article>
-                  ))}
+
+              <div className="p-5 md:p-8">
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  <label className="block text-sm font-extrabold text-slate-700">
+                    <span className="mb-2 block">يوم العمل</span>
+                    <span className="flex min-h-[54px] items-center gap-3 rounded-2xl border border-slate-200 bg-gradient-to-l from-white to-teal-50 px-4 focus-within:border-teal-500 focus-within:ring-4 focus-within:ring-teal-500/10">
+                      <CalendarDays className="shrink-0 text-teal-700" size={19}/>
+                      <select value={day} onChange={(e) => setDay(e.target.value)} className="w-full bg-transparent py-3 font-bold text-slate-800 outline-none">
+                        {days.map((name, index) => <option key={index} value={index}>{name}</option>)}
+                      </select>
+                    </span>
+                  </label>
+
+                  <label className="block text-sm font-extrabold text-slate-700">
+                    <span className="mb-2 block">مدة الموعد</span>
+                    <span className="flex min-h-[54px] items-center gap-3 rounded-2xl border border-slate-200 bg-gradient-to-l from-white to-teal-50 px-4 focus-within:border-teal-500 focus-within:ring-4 focus-within:ring-teal-500/10">
+                      <Timer className="shrink-0 text-teal-700" size={19}/>
+                      <select value={duration} onChange={(e) => setDuration(e.target.value)} className="w-full bg-transparent py-3 font-bold text-slate-800 outline-none">
+                        <option value="30">30 دقيقة</option>
+                        <option value="45">45 دقيقة</option>
+                        <option value="60">60 دقيقة</option>
+                      </select>
+                    </span>
+                  </label>
+
+                  <label className="block text-sm font-extrabold text-slate-700">
+                    <span className="mb-2 block">بداية الدوام</span>
+                    <span className="dw-picker-field">
+                      <Clock3 className="dw-picker-icon text-teal-700" size={20}/>
+                      <input aria-label="بداية الدوام" type="time" value={start} onChange={(e) => setStart(e.target.value)} className="dw-native-picker" />
+                    </span>
+                  </label>
+
+                  <label className="block text-sm font-extrabold text-slate-700">
+                    <span className="mb-2 block">نهاية الدوام</span>
+                    <span className="dw-picker-field">
+                      <Clock3 className="dw-picker-icon text-teal-700" size={20}/>
+                      <input aria-label="نهاية الدوام" type="time" min={start} value={end} onChange={(e) => setEnd(e.target.value)} className="dw-native-picker" />
+                    </span>
+                  </label>
                 </div>
-              )}
+
+                <div className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-teal-100 bg-teal-50/80 p-4">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-teal-700 shadow-sm"><CalendarDays size={19}/></span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-teal-700">معاينة الفترة</p>
+                    <p className="mt-1 font-black text-teal-950">{days[Number(day)]} · {formatScheduleTime(start)} – {formatScheduleTime(end)}</p>
+                    <p className="mt-1 text-xs text-teal-800">موعد كل {duration} دقيقة</p>
+                  </div>
+                </div>
+
+                <button onClick={() => void addSchedule()} disabled={saving || !!scheduleBusyId} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-teal-800 to-teal-600 py-3.5 font-black text-white shadow-lg shadow-teal-900/10 transition hover:-translate-y-0.5 hover:from-teal-900 hover:to-teal-700 disabled:cursor-not-allowed disabled:opacity-50">
+                  <Plus size={19}/>{saving ? "جارٍ حفظ فترة العمل..." : "إضافة فترة العمل"}
+                </button>
+              </div>
             </section>
 
-            <section className="bg-white rounded-3xl border shadow-sm p-6 md:p-8 mb-8">
-              <div className="mb-6">
-                <p className="text-teal-700 font-bold text-sm">
-                  إعدادات العيادة
-                </p>
-                <h2 className="text-2xl font-extrabold mt-1">
-                  إضافة فترة عمل جديدة
-                </h2>
-                <p className="text-slate-500 text-sm mt-2">
-                  حدد يوم وساعات استقبال المرضى ومدة كل موعد.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <label className="font-bold text-sm">
-                  يوم العمل
-                  <select
-                    value={day}
-                    onChange={(e) => setDay(e.target.value)}
-                    className="block w-full mt-2 border border-slate-200 rounded-xl p-3 bg-white"
-                  >
-                    {days.map((name, index) => (
-                      <option key={index} value={index}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="font-bold text-sm">
-                  مدة الموعد
-                  <select
-                    value={duration}
-                    onChange={(e) => setDuration(e.target.value)}
-                    className="block w-full mt-2 border border-slate-200 rounded-xl p-3 bg-white"
-                  >
-                    <option value="30">30 دقيقة</option>
-                    <option value="45">45 دقيقة</option>
-                    <option value="60">60 دقيقة</option>
-                  </select>
-                </label>
-
-                <label className="font-bold text-sm">
-                  بداية الدوام
-                  <input
-                    type="time"
-                    value={start}
-                    onChange={(e) => setStart(e.target.value)}
-                    className="block w-full mt-2 border border-slate-200 rounded-xl p-3"
-                  />
-                </label>
-
-                <label className="font-bold text-sm">
-                  نهاية الدوام
-                  <input
-                    type="time"
-                    value={end}
-                    onChange={(e) => setEnd(e.target.value)}
-                    className="block w-full mt-2 border border-slate-200 rounded-xl p-3"
-                  />
-                </label>
-              </div>
-
-              <button
-                onClick={addSchedule}
-                disabled={saving}
-                className="w-full mt-6 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white rounded-xl py-3 font-bold"
-              >
-                {saving ? "جاري الحفظ..." : "+ إضافة فترة العمل"}
-              </button>
-            </section>
-
-            <section className="bg-white rounded-3xl border shadow-sm p-6 md:p-8">
-              <div className="flex justify-between items-center mb-6">
+            <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:p-8">
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-teal-700 font-bold text-sm">
-                    جدول العيادة
-                  </p>
-                  <h2 className="text-2xl font-extrabold mt-1">
-                    أوقات العمل الحالية
-                  </h2>
+                  <p className="text-sm font-extrabold text-teal-700">جدول العيادة</p>
+                  <h2 className="mt-1 text-2xl font-black text-slate-900">أوقات العمل الحالية</h2>
+                  <p className="mt-1 text-sm text-slate-500">يمكنك حذف أي فترة لم تعد مناسبة، ولن تتأثر الفترات الأخرى.</p>
                 </div>
-                <span className="bg-teal-50 text-teal-800 rounded-full px-3 py-1 text-sm font-bold">
-                  {schedules.length} فترة
-                </span>
+                <span className="rounded-full border border-teal-100 bg-teal-50 px-4 py-2 text-sm font-black text-teal-800">{schedules.length} فترة</span>
               </div>
 
               {schedules.length === 0 ? (
-                <p className="text-center text-slate-500 py-8">
-                  لم تتم إضافة أوقات عمل حتى الآن.
-                </p>
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
+                  <CalendarDays className="mx-auto mb-3 text-teal-600" size={30}/>
+                  <p className="font-extrabold text-slate-700">لم تتم إضافة أوقات عمل حتى الآن</p>
+                  <p className="mt-2 text-sm text-slate-500">أضف أول فترة عمل ليتمكن المرضى من اختيار موعد مناسب.</p>
+                </div>
               ) : (
-                <div className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   {schedules.map((item) => (
-                    <article
-                      key={item.id}
-                      className="border border-slate-200 rounded-2xl p-4 flex flex-wrap justify-between items-center gap-4"
-                    >
-                      <div>
-                        <h3 className="font-extrabold text-lg">
-                          {days[item.day_of_week]}
-                        </h3>
-                        <p className="text-slate-600 mt-1">
-                          {item.start_time.slice(0, 5)} –{" "}
-                          {item.end_time.slice(0, 5)}
-                        </p>
-                        <p className="text-sm text-teal-700 mt-1">
-                          مدة الموعد: {item.slot_duration_minutes} دقيقة
-                        </p>
+                    <article key={item.id} className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-gradient-to-l from-white to-teal-50/60 p-4 transition hover:border-teal-200 hover:shadow-sm">
+                      <div className="min-w-0">
+                        <h3 className="font-black text-slate-900">{days[item.day_of_week]}</h3>
+                        <p className="mt-2 flex items-center gap-2 text-sm font-extrabold text-teal-800"><Clock3 size={16}/><span dir="ltr">{formatScheduleTime(item.start_time)} – {formatScheduleTime(item.end_time)}</span></p>
+                        <p className="mt-2 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-slate-600"><Timer size={13}/> موعد كل {item.slot_duration_minutes} دقيقة</p>
                       </div>
-
-                      <button
-                        onClick={() => setConfirmation({ title: "حذف فترة العمل", message: "هل أنت متأكد من حذف فترة العمل هذه؟", confirmLabel: "نعم، حذف الفترة", tone: "danger", action: () => { setConfirmation(null); void deleteSchedule(item.id); } })}
-                        className="text-red-600 border border-red-200 rounded-xl px-4 py-2 font-bold hover:bg-red-50"
-                      >
-                        حذف الفترة
+                      <button type="button" onClick={() => setConfirmation({ title: "حذف فترة العمل", message: "هل أنت متأكد من حذف فترة " + days[item.day_of_week] + "؟ لن تتأثر الحجوزات السابقة، لكن لن تظهر أوقات جديدة من هذه الفترة.", confirmLabel: "نعم، حذف الفترة", tone: "danger", action: () => { setConfirmation(null); void deleteSchedule(item.id); } })} disabled={!!scheduleBusyId} aria-label={"حذف فترة " + days[item.day_of_week]} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-extrabold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50">
+                        <Trash2 size={15}/>{scheduleBusyId === item.id ? "جارٍ الحذف" : "حذف الفترة"}
                       </button>
                     </article>
                   ))}
                 </div>
               )}
-            </section>
+            </section>  </section>
           </>
         )}
       </div>
 
-      <ConfirmationDialog open={!!confirmation} title={confirmation?.title || ""} message={confirmation?.message || ""} confirmLabel={confirmation?.confirmLabel} tone={confirmation?.tone} busy={loggingOut || !!appointmentBusy} onConfirm={() => confirmation?.action()} onCancel={() => setConfirmation(null)} />
+      <ConfirmationDialog open={!!confirmation} title={confirmation?.title || ""} message={confirmation?.message || ""} confirmLabel={confirmation?.confirmLabel} tone={confirmation?.tone} busy={loggingOut || !!appointmentBusy || !!scheduleBusyId} onConfirm={() => confirmation?.action()} onCancel={() => setConfirmation(null)} />
 
       <footer className="text-center text-slate-400 text-sm py-8">
         Dental World © {new Date().getFullYear()} – عالم طب الأسنان
