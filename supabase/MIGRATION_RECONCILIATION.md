@@ -107,3 +107,32 @@ Do not rename, delete, or renumber the three duplicate-prefix files merely to ma
 - No schema DDL, data mutation, migration application, project reset, or Production deployment was performed.
 
 No production database reset or project recreation has been performed during this review.
+
+
+## Additional recovery findings (continuation)
+
+### Git history search
+
+- Reviewed the repository's recent commit history and inspected the initial upload commit `bb528eaea3dfecf152ccc693baf841f01888d200`.
+- The initial README refers to `supabase/schema.sql`, but that file is **not present in the initial commit tree** (the GitHub contents API returns 404 at that commit). The initial upload diff contains the README and app bootstrap files, not a database schema SQL file.
+- Therefore, the starter README reference is not a recoverable source of truth for the current database. Do not assume that a baseline schema file exists in repository history.
+- Recent commits inspected were predominantly frontend changes (authentication, remember-me, session timeout) and did not recover the missing remote migration SQL.
+
+### Expanded live catalog checks
+
+A new read-only inventory confirmed:
+
+- **16 public base tables; all 16 have RLS enabled.**
+- **44 public RLS policies.**
+- **16 public triggers.**
+- **32 public functions** (including overloaded signatures and the internal `rls_auto_enable` event-trigger function).
+- The live catalog contains the current unique active-slot index on appointments and receipt/payment deduplication indexes. These are part of the actual live schema and must be represented in any future rebuild.
+- Realtime publication membership and storage bucket metadata were queried alongside indexes; preserve those settings when reconstructing the project.
+
+### Function ACL review item
+
+The catalog shows `protect_dentist_admin_fields()` is a trigger-returning function with default PUBLIC execute ACL, unlike most trigger-only functions whose execute ACL is restricted. PostgreSQL trigger-returning functions cannot be invoked as ordinary SQL functions, so this observation alone does **not** demonstrate an exploitable route. Record it for the final ACL normalization pass; do not change grants ad hoc while migration history is unreconciled.
+
+### Current recovery decision
+
+The missing initial schema file plus the incomplete mapping means the next safe action is to continue building a verifiable, object-level live schema inventory and source mapping. No new schema change should be made solely to make the migration folder appear complete.
