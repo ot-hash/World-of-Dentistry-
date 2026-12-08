@@ -151,11 +151,12 @@ export default function AdminSubscriptions() {
   }
 
   async function review(item:Request, approve:boolean) {
+    if(item.application_id) { setError("طلبات اشتراك الأطباء المرتبطة بطلب انضمام تُراجع من تبويب «طلبات التسجيل» حتى يتم ربط الطبيب بالعيادة الصحيحة قبل تفعيل الاشتراك."); return; }
     if(approve && !window.confirm("هل تحققت من وصول المبلغ وصحة الإيصال؟ سيتم تفعيل الاشتراك بعد التأكيد.")) return;
     if(!approve && !window.confirm("تأكيد رفض طلب الاشتراك؟")) return;
     setBusy(item.id);setError("");setMessage("");
     const {data,error:e1}=await supabase.rpc("admin_review_subscription_payment",{
-      p_request_id:item.id,p_approve:approve,p_admin_note:note[item.id]||null
+      p_request_id:item.id,p_approve:approve,p_admin_note:note[item.id]||null,p_target_clinic_id:null
     });
     if(e1) setError(e1.message);
     else if(!(data as {success?:boolean})?.success) setError("لم يتم اعتماد الطلب. تحقق من حالته.");
