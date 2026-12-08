@@ -1,9 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { getAppAuthUrl, signUp, resendSignupConfirmation } from "../lib/auth";
+import { signUp, resendSignupConfirmation } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import LegalConsent from "../components/LegalConsent";
 import { legalSignupMetadata, persistLegalAcceptance } from "../lib/legal";
+
+// Always return dentist email confirmation to the preview origin explicitly allowlisted in Supabase.
+// This prevents legacy/old tabs from sending confirmation links back to the obsolete deployment.
+const DENTIST_CONFIRMATION_REDIRECT_URL = "https://world-of-dentistry-czhxv3r2r-otman-s-projects-5af281e5.vercel.app/register-dentist?resume=confirmation";
 
 type DentistDraft = { name: string; specialty: string; customSpecialty: string; clinicName: string; clinicCity: string; bio: string; email: string; phone: string; planId?: string; paymentMethod?: string; paymentReference?: string };
 type Plan = { id: string; name: string; duration_days: number; price_lyd: number; description: string | null };
@@ -184,7 +188,7 @@ export default function DentistRegistration() {
         };
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draft: pendingDraft }));
         const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone, {
-          redirectTo: `${getAppAuthUrl()}/register-dentist?resume=confirmation`,
+          redirectTo: DENTIST_CONFIRMATION_REDIRECT_URL,
           metadata: { ...legalSignupMetadata("dentist"), dentist_registration_draft: pendingDraft },
         });
         if (!result.session || !result.user) {
@@ -256,7 +260,7 @@ export default function DentistRegistration() {
     if (!email.trim()) { setError("أدخل بريدك الإلكتروني أولاً."); return; }
     setResending(true); setError("");
     try {
-      await resendSignupConfirmation(email, `${getAppAuthUrl()}/register-dentist?resume=confirmation`);
+      await resendSignupConfirmation(email, DENTIST_CONFIRMATION_REDIRECT_URL);
       setSuccess("قبلت خدمة التسجيل طلب إعادة إرسال رابط التأكيد. افحص الوارد والبريد غير المرغوب فيه، وانتظر قليلاً قبل طلب رابط آخر.");
     } catch (err) {
       setError("تعذرت إعادة إرسال رابط التأكيد: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
