@@ -250,10 +250,12 @@ export default function AdminDashboard() {
       const expectedStatus = approve ? "approved" : "rejected";
       if (applicationCheck.error || applicationCheck.data?.status !== expectedStatus) {
         setError("أعاد النظام نتيجة غير مؤكدة: حالة طلب الطبيب لم تُحفظ كما ينبغي. راجع قاعدة البيانات قبل إعادة الضغط.");
-      } else if (approve && (!dentistCheck.data?.is_approved || !dentistCheck.data?.is_active || dentistCheck.data?.clinic_id !== applicationCheck.data?.clinic_id || !clinicCheck.data?.is_active)) {
-        setError("تم تحديث الطلب، لكن ملف الطبيب أو العيادة لم يصبح نشطاً. أوقفنا رسالة النجاح حتى تتم مراجعة الربط.");
+      } else if (approve && (!dentistCheck.data?.is_approved || !dentistCheck.data?.is_active || dentistCheck.data?.clinic_id !== applicationCheck.data?.clinic_id || clinicCheck.error || !clinicCheck.data)) {
+        setError("تم تحديث الطلب، لكن تعذر التحقق من ملف الطبيب أو ربطه بالعيادة. أوقفنا رسالة النجاح حتى تتم مراجعة البيانات.");
+      } else if (approve && clinicCheck.data && !clinicCheck.data.is_active) {
+        setSuccess("تم اعتماد الطبيب وربطه بالعيادة، مع إبقاء العيادة مخفية حسب إعدادات المدير. لن يكون الحجز متاحاً حتى إعادة تفعيلها.");
       } else {
-        setSuccess(approve ? "تم اعتماد الطبيب والتحقق من حفظ الطلب وتفعيل ملفه وعيادته." : "تم رفض طلب انضمام الطبيب وتثبيت القرار.");
+        setSuccess(approve ? "تم اعتماد الطبيب والتحقق من حفظ الطلب وتفعيل ملفه وربطه بالعيادة." : "تم رفض طلب انضمام الطبيب وتثبيت القرار.");
       }
     }
     await load(); setBusyId("");
