@@ -5,6 +5,21 @@ import { supabase } from "../lib/supabase";
 
 type FormMode = "login" | "register" | "forgot";
 
+function readableAuthError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error || "");
+  const normalized = message.toLowerCase();
+  if (normalized.includes("rate limit") || normalized.includes("over_email_send_rate_limit") || normalized.includes("email rate limit exceeded")) {
+    return "وصلنا مؤقتاً إلى حد إرسال رسائل التأكيد المسموح به. لم نفقد بياناتك؛ انتظر قليلاً ثم أعد المحاولة. وعند الإطلاق سنراجع إعدادات البريد لتناسب عدد المستخدمين.";
+  }
+  if (normalized.includes("already registered") || normalized.includes("user already exists")) {
+    return "هذا البريد مسجل بالفعل. سجّل الدخول أو استخدم خيار «نسيت كلمة المرور».";
+  }
+  if (normalized.includes("failed to fetch") || normalized.includes("network") || normalized.includes("timeout")) {
+    return "تعذر الاتصال بالخادم حالياً. تحقق من الإنترنت ثم أعد المحاولة، ولن يتم إرسال الطلب مرتين أثناء معالجة العملية.";
+  }
+  return message || "حدث خطأ غير متوقع. حاول مرة أخرى.";
+}
+
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -98,11 +113,7 @@ export default function Login() {
         navigate("/appointments");
       }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "حدث خطأ، حاول مرة أخرى"
-      );
+      setError(readableAuthError(err));
     } finally {
       setLoading(false);
     }
