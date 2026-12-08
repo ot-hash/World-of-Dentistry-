@@ -78,16 +78,21 @@ export default function ClinicPortal(){
   setBusy(true);
   try{
    const ext=receipt.type==="application/pdf"?"pdf":receipt.type==="image/png"?"png":receipt.type==="image/webp"?"webp":"jpg";
-   const digest=await crypto.subtle.digest("SHA-256",await receipt.arrayBuffer());
-   const receiptHash=Array.from(new Uint8Array(digest)).map(byte=>byte.toString(16).padStart(2,"0")).join("");
    const path=`${clinicId}/${userId}/${crypto.randomUUID()}.${ext}`;
    const {error:uploadError}=await supabase.storage.from("subscription-receipts").upload(path,receipt,{contentType:receipt.type,upsert:false});
    if(uploadError)throw uploadError;
-   const {error:insertError}=await supabase.from("subscription_payment_requests").insert({
-    clinic_id:clinicId,plan_id:planId,submitted_by:userId,amount_lyd:plan.price_lyd,
-    payment_method:method,payment_reference:reference.trim()||null,receipt_path:path,receipt_hash:receiptHash,status:"pending"
+   const {data:receiptResult,error:receiptError}=await supabase.functions.invoke("submit-payment-receipt",{
+    body:{kind:"clinic",clinic_id:clinicId,plan_id:planId,payment_method:method,payment_reference:reference.trim()||null,receipt_path:path}
    });
-   if(insertError){await supabase.storage.from("subscription-receipts").remove([path]);if(insertError.message.includes("subscription_payment_receipt_hash_uidx"))throw new Error("هذا الإيصال سبق استخدامه في طلب اشتراك آخر.");if(insertError.message.includes("subscription_payment_reference_uidx"))throw new Error("رقم مرجع الدفع مستخدم في طلب سابق.");throw insertError;}
+   if(receiptError||!receiptResult?.success){
+    await supabase.storage.from("subscription-receipts").remove([path]);
+    let message=receiptError?.message||"تعذر التحقق من الإيصال.";
+    const response=(receiptError as {context?:Response}|null)?.context;
+    if(response&&typeof response.json==="function"){
+     try{const detail=await response.json();message=detail.message||detail.error||message;}catch{/* retain fallback */}
+    }
+    throw new Error(message);
+   }
    setMessage("تم إرسال إثبات الدفع بنجاح. سيبقى الاشتراك بانتظار مراجعة المدير ولن يتفعّل إلا بعد تأكيد الدفع يدوياً.");
    setReceipt(null);setPreview("");setReference("");setPlanId("");
    const {data}=await supabase.from("subscription_payment_requests").select("id,plan_id,status,amount_lyd,admin_note,created_at").eq("clinic_id",clinicId).order("created_at",{ascending:false});
