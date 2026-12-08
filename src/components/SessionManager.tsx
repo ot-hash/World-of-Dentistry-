@@ -16,6 +16,36 @@ export default function SessionManager() {
   const countdownTimer = useRef<number | null>(null);
   const authenticated = useRef(false);
   const loggingOut = useRef(false);
+  const activityStorageKey = useRef<string | null>(null);
+
+  const persistActivity = useCallback(() => {
+    if (!activityStorageKey.current) return;
+    try {
+      window.localStorage.setItem(activityStorageKey.current, String(lastActivity.current));
+    } catch {
+      // Idle protection remains active for this page even if browser storage is unavailable.
+    }
+  }, []);
+
+  const restoreActivity = useCallback((userId: string, reset = false) => {
+    activityStorageKey.current = "dental-world:last-activity:" + userId;
+    if (reset) {
+      lastActivity.current = Date.now();
+      persistActivity();
+      return;
+    }
+
+    let stored = 0;
+    try {
+      stored = Number(window.localStorage.getItem(activityStorageKey.current));
+    } catch {
+      stored = 0;
+    }
+    lastActivity.current = Number.isFinite(stored) && stored > 0 && stored <= Date.now() + 60_000
+      ? Math.min(stored, Date.now())
+      : Date.now();
+    persistActivity();
+  }, [persistActivity]);
 
   const clearTimers = useCallback(() => {
     if (warningTimer.current !== null) window.clearTimeout(warningTimer.current);
@@ -34,6 +64,10 @@ export default function SessionManager() {
     try {
       await supabase.auth.signOut();
     } finally {
+      if (activityStorageKey.current) {
+        try { window.localStorage.removeItem(activityStorageKey.current); } catch { /* Ignore unavailable browser storage. */ }
+      }
+      activityStorageKey.current = null;
       authenticated.current = false;
       loggingOut.current = false;
       navigate("/login?reason=idle", { replace: true });
@@ -86,9 +120,10 @@ export default function SessionManager() {
   const recordActivity = useCallback(() => {
     if (!authenticated.current || loggingOut.current) return;
     lastActivity.current = Date.now();
+    persistActivity();
     setShowWarning(false);
     scheduleTimers();
-  }, [scheduleTimers]);
+  }, [scheduleTimers, persistActivity]);
 
   const extendSession = useCallback(() => {
     recordActivity();
@@ -107,9 +142,12 @@ export default function SessionManager() {
         return;
       }
 
-      if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
-        lastActivity.current = Date.now();
+      const storageKey = "dental-world:last-activity:" + session.user.id;
+      if (event === "SIGNED_IN") {
+        restoreActivity(session.user.id, true);
         loggingOut.current = false;
+      } else if (event === "INITIAL_SESSION" || activityStorageKey.current !== storageKey) {
+        restoreActivity(session.user.id, false);
       }
 
       scheduleTimers();
@@ -120,7 +158,8 @@ export default function SessionManager() {
       if (!mounted) return;
       authenticated.current = !!data.session;
       if (data.session) {
-        lastActivity.current = Date.now();
+        const storageKey = "dental-world:last-activity:" + data.session.user.id;
+        if (activityStorageKey.current !== storageKey) restoreActivity(data.session.user.id, false);
         scheduleTimers();
       }
     }
@@ -132,7 +171,16 @@ export default function SessionManager() {
     const handleVisibility = () => {
       if (document.visibilityState === "visible") checkInactivity();
     };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== activityStorageKey.current || !event.newValue) return;
+      const nextActivity = Number(event.newValue);
+      if (Number.isFinite(nextActivity) && nextActivity > lastActivity.current && nextActivity <= Date.now() + 60_000) {
+        lastActivity.current = Math.min(nextActivity, Date.now());
+        scheduleTimers();
+      }
+    };
     document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("storage", handleStorage);
 
     return () => {
       mounted = false;
@@ -140,8 +188,9 @@ export default function SessionManager() {
       clearTimers();
       events.forEach(event => window.removeEventListener(event, recordActivity));
       document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("storage", handleStorage);
     };
-  }, [scheduleTimers, recordActivity, checkInactivity, clearTimers]);
+  }, [scheduleTimers, recordActivity, checkInactivity, clearTimers, restoreActivity]);
 
   useEffect(() => {
     if (!showWarning) return;
