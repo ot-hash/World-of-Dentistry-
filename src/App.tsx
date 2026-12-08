@@ -23,6 +23,7 @@ import NotificationSound from "./components/NotificationSound";
 import ClinicPortal from "./pages/ClinicPortal";
 import DentistRegistration from "./pages/DentistRegistration";
 import DentistApplicationStatus from "./pages/DentistApplicationStatus";
+import { TermsOfUse, PrivacyPolicy } from "./pages/LegalPages";
 import { supabase } from "./lib/supabase";
 import { Activity, ArrowLeft, Baby, BadgeCheck, Building2, CalendarCheck, HeartPulse, Scan, Search, ShieldCheck, Smile, Sparkles, Stethoscope, MessageCircle } from "lucide-react";
 
@@ -304,6 +305,8 @@ function App() {
 
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/legal/terms" element={<TermsOfUse />} />
+        <Route path="/legal/privacy" element={<PrivacyPolicy />} />
         <Route path="/login" element={<Login />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/clinic/:id" element={<ClinicDetails />} />
