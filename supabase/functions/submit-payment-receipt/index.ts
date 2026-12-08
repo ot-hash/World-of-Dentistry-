@@ -11,7 +11,6 @@ const corsHeaders = {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_DENTIST_BYTES = 5 * 1024 * 1024;
 const MAX_CLINIC_BYTES = 10 * 1024 * 1024;
-const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
 function json(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
@@ -60,10 +59,8 @@ Deno.serve(async (req: Request) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const publishableKey = resolveKeyMap(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS")) ?? Deno.env.get("SUPABASE_ANON_KEY");
-    const secretKey = resolveKeyMap(Deno.env.get("SUPABASE_SECRET_KEYS")) ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!supabaseUrl || !publishableKey || !secretKey) {
-      return json(500, { error: "server_configuration_missing" });
-    }
+    const secretKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? resolveKeyMap(Deno.env.get("SUPABASE_SECRET_KEYS"));
+    if (!supabaseUrl || !publishableKey || !secretKey) return json(500, { error: "server_configuration_missing" });
 
     const token = authorization.slice("Bearer ".length);
     const userClient = createClient(supabaseUrl, publishableKey, {
@@ -103,8 +100,7 @@ Deno.serve(async (req: Request) => {
 
     const bytes = new Uint8Array(await receiptBlob.arrayBuffer());
     const actualMime = sniffMime(bytes);
-    if (!actualMime || !ALLOWED_MIME.has(actualMime) ||
-        (receiptBlob.type && receiptBlob.type !== actualMime)) {
+    if (!actualMime || (receiptBlob.type && receiptBlob.type !== actualMime)) {
       return json(415, { error: "receipt_file_type_invalid" });
     }
     const extension = parts[2].split(".").pop()?.toLowerCase();
@@ -119,20 +115,12 @@ Deno.serve(async (req: Request) => {
       const d = body.dentist ?? {};
       if (d.clinic_id !== clinicId) return json(400, { error: "invalid_request" });
       const { data, error } = await admin.rpc("submit_dentist_registration_verified", {
-        p_user_id: userId,
-        p_clinic_id: clinicId,
-        p_plan_id: d.plan_id,
-        p_full_name: d.full_name,
-        p_specialty: d.specialty,
-        p_clinic_name: d.clinic_name,
-        p_clinic_city: d.clinic_city,
-        p_bio: d.bio ?? null,
-        p_contact_email: d.contact_email,
-        p_contact_phone: d.contact_phone,
-        p_payment_method: d.payment_method,
-        p_payment_reference: d.payment_reference ?? null,
-        p_receipt_path: receiptPath,
-        p_receipt_hash: receiptHash,
+        p_user_id: userId, p_clinic_id: clinicId, p_plan_id: d.plan_id,
+        p_full_name: d.full_name, p_specialty: d.specialty, p_clinic_name: d.clinic_name,
+        p_clinic_city: d.clinic_city, p_bio: d.bio ?? null,
+        p_contact_email: d.contact_email, p_contact_phone: d.contact_phone,
+        p_payment_method: d.payment_method, p_payment_reference: d.payment_reference ?? null,
+        p_receipt_path: receiptPath, p_receipt_hash: receiptHash,
       });
       if (error) {
         const mapped = safeError(error.message);
@@ -141,13 +129,9 @@ Deno.serve(async (req: Request) => {
       result = { application_id: data };
     } else {
       const { data, error } = await admin.rpc("submit_clinic_subscription_payment_verified", {
-        p_user_id: userId,
-        p_clinic_id: clinicId,
-        p_plan_id: body.plan_id,
-        p_payment_method: body.payment_method,
-        p_payment_reference: body.payment_reference ?? null,
-        p_receipt_path: receiptPath,
-        p_receipt_hash: receiptHash,
+        p_user_id: userId, p_clinic_id: clinicId, p_plan_id: body.plan_id,
+        p_payment_method: body.payment_method, p_payment_reference: body.payment_reference ?? null,
+        p_receipt_path: receiptPath, p_receipt_hash: receiptHash,
       });
       if (error) {
         const mapped = safeError(error.message);
@@ -155,7 +139,6 @@ Deno.serve(async (req: Request) => {
       }
       result = { request_id: data };
     }
-
     return json(200, { success: true, ...result });
   } catch {
     return json(400, { error: "invalid_request", message: "تعذر معالجة الطلب. تحقق من البيانات وحاول مرة أخرى." });
