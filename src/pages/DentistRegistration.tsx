@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { APP_AUTH_URL, signUp, resendSignupConfirmation } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 
@@ -36,6 +36,8 @@ function readableError(error: unknown): string {
 
 export default function DentistRegistration() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isEmailConfirmationReturn = new URLSearchParams(location.search).get("resume") === "confirmation";
   const [userId, setUserId] = useState("");
   const [name, setName] = useState("");
   const [specialty, setSpecialty] = useState("");
@@ -67,21 +69,26 @@ export default function DentistRegistration() {
   useEffect(() => {
     let active = true;
     let restoredDraft: DentistDraft | null = null;
-    // Keep the pending application across the email-confirmation link, which may open a new tab.
-    // Expire it after 48 hours so an abandoned test registration cannot reappear indefinitely.
-    const saved = localStorage.getItem(DRAFT_KEY);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved) as { savedAt?: number; draft?: DentistDraft };
-        if (parsed.draft && typeof parsed.savedAt === "number" &&
-            Date.now() - parsed.savedAt <= 48 * 60 * 60 * 1000) {
-          restoredDraft = parsed.draft;
-        } else {
+    // A normal visit is always a brand-new, empty registration form.
+    // Draft restoration is allowed only on the explicit return URL from email confirmation.
+    if (isEmailConfirmationReturn) {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved) as { savedAt?: number; draft?: DentistDraft };
+          if (parsed.draft && typeof parsed.savedAt === "number" &&
+              Date.now() - parsed.savedAt <= 48 * 60 * 60 * 1000) {
+            restoredDraft = parsed.draft;
+          } else {
+            localStorage.removeItem(DRAFT_KEY);
+          }
+        } catch {
           localStorage.removeItem(DRAFT_KEY);
         }
-      } catch {
-        localStorage.removeItem(DRAFT_KEY);
       }
+    } else {
+      localStorage.removeItem(DRAFT_KEY);
+      sessionStorage.removeItem(DRAFT_KEY);
     }
     Promise.all([
       supabase.from("subscription_plans").select("id,name,duration_days,price_lyd,description").eq("is_active",true).order("duration_days"),
@@ -95,11 +102,13 @@ export default function DentistRegistration() {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!active) return;
       const user = data.user;
-      // Email confirmation may return on a different Vercel hostname, where browser storage is isolated.
-      // A one-time draft in this newly-created auth account bridges that redirect safely.
-      const metadataDraft = user?.user_metadata?.dentist_registration_draft as DentistDraft | undefined;
-      const draft = metadataDraft || restoredDraft;
-      if (draft) {
+      // Never populate a fresh registration from an old account's metadata.
+      // Only the explicit email-confirmation return URL may restore this pending application.
+      const metadataDraft = isEmailConfirmationReturn
+        ? user?.user_metadata?.dentist_registration_draft as DentistDraft | undefined
+        : undefined;
+      const draft = isEmailConfirmationReturn ? (metadataDraft || restoredDraft) : null;
+      if (draft && user) {
         setName(draft.name || ""); setSpecialty(draft.specialty || "");
         setCustomSpecialty(draft.customSpecialty || ""); setClinicName(draft.clinicName || "");
         setClinicCity(draft.clinicCity || ""); setBio(draft.bio || "");
@@ -109,10 +118,8 @@ export default function DentistRegistration() {
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draft }));
         setConfirmationPending(!user);
         setSuccess("استعدنا بيانات طلبك. أكمل اختيار الباقة وأعد إرفاق إيصال التحويل ثم أرسل الطلب. لن نطلب منك إعادة إدخال بياناتك، وكلمة المرور لا تُحفظ ضمن المسودة.");
-        // Remove the one-time copy after restoration so it cannot repopulate a future registration.
-        if (user && metadataDraft) {
-          void supabase.auth.updateUser({ data: { dentist_registration_draft: null } });
-        }
+        // Keep the confirmation draft until the application is successfully submitted.
+        // A plain visit never reads it, so it cannot leak into a new doctor's blank form.
       }
       if (user) {
         setUserId(user.id); setConfirmationPending(false); setExistingAccount(false);
@@ -130,7 +137,7 @@ export default function DentistRegistration() {
       }
     });
     return () => { active = false; };
-  }, []);
+  }, [isEmailConfirmationReturn]);
 
   function saveDraft() {
     const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone, planId, paymentMethod, paymentReference };
@@ -169,7 +176,7 @@ export default function DentistRegistration() {
         };
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draft: pendingDraft }));
         const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone, {
-          redirectTo: `${APP_AUTH_URL}/register-dentist`,
+          redirectTo: `${APP_AUTH_URL}/register-dentist?resume=confirmation`,
           metadata: { dentist_registration_draft: pendingDraft },
         });
         if (!result.session || !result.user) {
@@ -218,6 +225,8 @@ export default function DentistRegistration() {
       }
       localStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(DRAFT_KEY);
+      // Clear the temporary auth metadata only after the application is safely saved.
+      void supabase.auth.updateUser({ data: { dentist_registration_draft: null } });
       setExistingApplicationStatus("pending"); setExistingPaymentStatus("pending");
       setApplicationSubmitted(true);
       navigate("/dentist/status", { replace: true });
@@ -230,7 +239,7 @@ export default function DentistRegistration() {
     if (!email.trim()) { setError("أدخل بريدك الإلكتروني أولاً."); return; }
     setResending(true); setError("");
     try {
-      await resendSignupConfirmation(email, `${APP_AUTH_URL}/register-dentist`);
+      await resendSignupConfirmation(email, `${APP_AUTH_URL}/register-dentist?resume=confirmation`);
       setSuccess("قبلت خدمة التسجيل طلب إعادة إرسال رابط التأكيد. افحص الوارد والبريد غير المرغوب فيه، وانتظر قليلاً قبل طلب رابط آخر.");
     } catch (err) {
       setError("تعذرت إعادة إرسال رابط التأكيد: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
