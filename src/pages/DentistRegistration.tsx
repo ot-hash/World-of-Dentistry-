@@ -215,23 +215,28 @@ export default function DentistRegistration() {
         contentType: receiptFile.type, upsert: false
       });
       if (uploadError) throw uploadError;
-      failedStep = "حساب بصمة إيصال الدفع";
-      if (!globalThis.crypto?.subtle) throw new Error("المتصفح لا يدعم حساب بصمة الملف الآمنة. افتح رابط المعاينة عبر اتصال HTTPS محدث.");
-      const receiptBytes = await receiptFile.arrayBuffer();
-      const receiptDigest = await globalThis.crypto.subtle.digest("SHA-256", receiptBytes);
-      const receiptHash = Array.from(new Uint8Array(receiptDigest), byte => byte.toString(16).padStart(2, "0")).join("");
-      failedStep = "حفظ طلب الطبيب والدفع";
-      const { error: submitError } = await supabase.rpc("submit_dentist_registration", {
-        p_clinic_id: clinicId, p_plan_id: planId, p_full_name: name.trim(),
-        p_specialty: (specialty === "تخصص آخر" ? customSpecialty : specialty).trim(),
-        p_clinic_name: clinicName.trim(), p_clinic_city: clinicCity.trim(), p_bio: bio.trim() || null,
-        p_contact_email: normalizedEmail, p_contact_phone: normalizedPhone,
-        p_payment_method: paymentMethod, p_payment_reference: paymentReference.trim() || null,
-        p_receipt_path: receiptPath, p_receipt_hash: receiptHash
+      failedStep = "التحقق الآمن من إيصال الدفع وإرسال طلب الطبيب";
+      const { data: receiptResult, error: receiptError } = await supabase.functions.invoke("submit-payment-receipt", {
+        body: {
+          kind: "dentist",
+          receipt_path: receiptPath,
+          dentist: {
+            clinic_id: clinicId, plan_id: planId, full_name: name.trim(),
+            specialty: (specialty === "تخصص آخر" ? customSpecialty : specialty).trim(),
+            clinic_name: clinicName.trim(), clinic_city: clinicCity.trim(), bio: bio.trim() || null,
+            contact_email: normalizedEmail, contact_phone: normalizedPhone,
+            payment_method: paymentMethod, payment_reference: paymentReference.trim() || null
+          }
+        }
       });
-      if (submitError) {
+      if (receiptError || !receiptResult?.success) {
         await supabase.storage.from("subscription-receipts").remove([receiptPath]);
-        throw submitError;
+        let message = receiptError?.message || "تعذر التحقق من الإيصال.";
+        const response = (receiptError as { context?: Response } | null)?.context;
+        if (response && typeof response.json === "function") {
+          try { const detail = await response.json(); message = detail.message || detail.error || message; } catch { /* retain fallback */ }
+        }
+        throw new Error(message);
       }
       localStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(DRAFT_KEY);
