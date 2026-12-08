@@ -85,11 +85,13 @@ export default function ClinicPortal(){
     body:{kind:"clinic",clinic_id:clinicId,plan_id:planId,payment_method:method,payment_reference:reference.trim()||null,receipt_path:path}
    });
    if(receiptError||!receiptResult?.success){
-    await supabase.storage.from("subscription-receipts").remove([path]);
-    let message=receiptError?.message||"تعذر التحقق من الإيصال.";
     const response=(receiptError as {context?:Response}|null)?.context;
+    let message=receiptError?.message||"تعذر التحقق من الإيصال.";
     if(response&&typeof response.json==="function"){
+     await supabase.storage.from("subscription-receipts").remove([path]);
      try{const detail=await response.json();message=detail.message||detail.error||message;}catch{/* retain fallback */}
+    }else{
+     message="انقطع الاتصال قبل تأكيد نتيجة الطلب. احتفظنا بالإيصال لتجنب حذف ملف ربما تم ربطه بطلب. تحقق من سجل الاشتراك قبل إعادة الإرسال.";
     }
     throw new Error(message);
    }
