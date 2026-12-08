@@ -6,6 +6,7 @@ import {
   Navigate,
   Link,
   useLocation,
+  useNavigate,
 } from "react-router-dom";
 const Login = lazy(() => import("./pages/Login"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -297,9 +298,48 @@ function Home() {
 }
 
 
+function DentistSignupReturnHandler() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+
+    const resumeDentistRegistration = (session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"] | null) => {
+      if (!active || !session?.user?.user_metadata?.dentist_registration_draft) return;
+      if (location.pathname === "/register-dentist") return;
+
+      // Some customized Supabase confirmation templates fall back to the Site URL
+      // instead of honoring the per-signup redirectTo path. If this signed-in
+      // account carries a pending dentist draft, return it to the dentist form.
+      if (location.pathname === "/" || location.pathname === "/appointments") {
+        navigate("/register-dentist?resume=confirmation", { replace: true });
+      }
+    };
+
+    void supabase.auth.getSession().then(({ data }) => {
+      resumeDentistRegistration(data.session);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+        resumeDentistRegistration(session);
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [location.pathname, navigate]);
+
+  return null;
+}
+
 function App() {
   return (
     <BrowserRouter>
+      <DentistSignupReturnHandler />
       <SessionManager />
       <NotificationSound />
       <ThemeToggle />
