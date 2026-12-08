@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { APP_AUTH_URL, signUp, resendSignupConfirmation } from "../lib/auth";
+import { getAppAuthUrl, signUp, resendSignupConfirmation } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import LegalConsent from "../components/LegalConsent";
 import { legalSignupMetadata, persistLegalAcceptance } from "../lib/legal";
@@ -180,7 +180,7 @@ export default function DentistRegistration() {
         };
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draft: pendingDraft }));
         const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone, {
-          redirectTo: `${APP_AUTH_URL}/register-dentist?resume=confirmation`,
+          redirectTo: `${getAppAuthUrl()}/register-dentist?resume=confirmation`,
           metadata: { ...legalSignupMetadata("dentist"), dentist_registration_draft: pendingDraft },
         });
         if (!result.session || !result.user) {

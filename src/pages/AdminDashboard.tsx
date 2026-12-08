@@ -167,17 +167,46 @@ export default function AdminDashboard() {
   }
   async function reviewApplication(item: Application, approve: boolean) {
     setBusyId(item.id); setError(""); setSuccess("");
-    if (approve) {
-      const { error: clinicError } = await supabase.from("clinics").insert({
-        name: item.clinic_name, city: item.city, address: item.address,
-        phone: item.contact_phone, description: item.description, owner_user_id: item.user_id, is_active: true
+    try {
+      const { data, error: reviewError } = await supabase.rpc("admin_review_clinic_application", {
+        p_application_id: item.id,
+        p_approve: approve
       });
-      if (clinicError) { setError("تعذر اعتماد العيادة: " + clinicError.message); setBusyId(""); return; }
+      if (reviewError) {
+        setError(reviewError.message.includes("clinic_application_already_reviewed")
+          ? "تمت مراجعة هذا الطلب مسبقاً. حدّث القائمة للتحقق من حالته."
+          : "تعذر اعتماد طلب العيادة: " + reviewError.message);
+        return;
+      }
+      const result = data as { success?: boolean; status?: string; clinic_id?: string | null } | null;
+      if (!result?.success || result.status !== (approve ? "approved" : "rejected")) {
+        setError("لم يؤكد النظام حفظ قرار مراجعة الطلب. حدّث القائمة وتحقق من الحالة قبل إعادة المحاولة.");
+        return;
+      }
+      const { data: verifiedApplication, error: verifyError } = await supabase
+        .from("clinic_applications").select("status").eq("id", item.id).maybeSingle();
+      if (verifyError || verifiedApplication?.status !== result.status) {
+        setError("لم نتمكن من التحقق من تثبيت قرار المراجعة. راجع الطلب قبل إعادة المحاولة.");
+        return;
+      }
+      if (approve) {
+        if (!result.clinic_id) {
+          setError("تم تحديث الطلب لكن لم يُرجع النظام معرّف العيادة. راجع قاعدة البيانات قبل المتابعة.");
+          return;
+        }
+        const { data: clinic, error: clinicVerifyError } = await supabase
+          .from("clinics").select("id,is_active,is_registration_draft,owner_user_id")
+          .eq("id", result.clinic_id).maybeSingle();
+        if (clinicVerifyError || !clinic?.is_active || clinic.is_registration_draft || clinic.owner_user_id !== item.user_id) {
+          setError("تمت مراجعة الطلب لكن تعذر التحقق من تفعيل العيادة وربط مالكها. راجع بيانات العيادة.");
+          return;
+        }
+      }
+      setSuccess(approve ? "تم اعتماد طلب العيادة ونشرها والتحقق من ربط مالكها." : "تم رفض طلب تسجيل العيادة وتثبيت القرار.");
+    } finally {
+      await load();
+      setBusyId("");
     }
-    const { error: updateError } = await supabase.from("clinic_applications").update({status: approve ? "approved" : "rejected"}).eq("id", item.id);
-    if (updateError) setError("تعذر تحديث حالة الطلب: " + updateError.message);
-    else setSuccess(approve ? "تم اعتماد طلب العيادة ونشرها." : "تم رفض طلب تسجيل العيادة.");
-    await load(); setBusyId("");
   }
   async function reviewApplicationPayment(item: DentistApplication, payment: PaymentStatus, approve: boolean, targetClinicId: string | null = null) {
     setBusyId(item.id); setError(""); setSuccess("");

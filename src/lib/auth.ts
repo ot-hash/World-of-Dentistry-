@@ -1,7 +1,11 @@
 import { supabase, setRememberMeStorage } from "./supabase";
 
-export const APP_AUTH_URL =
-  "https://world-of-dentistry-git-chatgpt-fc992e-otman-s-projects-5af281e5.vercel.app";
+export function getAppAuthUrl() {
+  if (typeof window === "undefined") {
+    throw new Error("لا يمكن تحديد عنوان التطبيق خارج المتصفح.");
+  }
+  return window.location.origin;
+}
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
@@ -20,7 +24,7 @@ export async function signUp(
     options: {
       // Patient sign-ups return to the patient area by default.
       // DentistRegistration explicitly overrides this with /register-dentist.
-      emailRedirectTo: options?.redirectTo || `${APP_AUTH_URL}/appointments`,
+      emailRedirectTo: options?.redirectTo || `${getAppAuthUrl()}/appointments`,
       data: {
         full_name: fullName.trim(),
         phone: phone.trim(),
@@ -38,7 +42,7 @@ export async function resendSignupConfirmation(email: string, redirectTo?: strin
   const { data, error } = await supabase.auth.resend({
     type: "signup",
     email: normalizeEmail(email),
-    options: { emailRedirectTo: redirectTo || `${APP_AUTH_URL}/appointments` },
+    options: { emailRedirectTo: redirectTo || `${getAppAuthUrl()}/appointments` },
   });
   if (error) throw error;
   return data;
@@ -64,7 +68,7 @@ export async function requestPasswordReset(email: string) {
   const { data, error } = await supabase.auth.resetPasswordForEmail(
     normalizeEmail(email),
     {
-      redirectTo: `${APP_AUTH_URL}/reset-password`,
+      redirectTo: `${getAppAuthUrl()}/reset-password`,
     }
   );
 
