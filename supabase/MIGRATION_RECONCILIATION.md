@@ -136,3 +136,47 @@ The catalog shows `protect_dentist_admin_fields()` is a trigger-returning functi
 ### Current recovery decision
 
 The missing initial schema file plus the incomplete mapping means the next safe action is to continue building a verifiable, object-level live schema inventory and source mapping. No new schema change should be made solely to make the migration folder appear complete.
+
+
+## Operational pre-release audit — 2026-12-08 (read-only)
+
+### Verified live configuration
+
+- Supabase project status: `ACTIVE_HEALTHY`; PostgreSQL 17.12.
+- Public base tables: 16; RLS enabled on all 16.
+- Public RLS policies: 44.
+- Storage buckets:
+  - `clinic-images`: public, 5 MiB limit, JPEG/PNG/WebP.
+  - `doctor-images`: public, 5 MiB limit, JPEG/PNG/WebP.
+  - `dental-chat-images`: private, 10 MiB limit, JPEG/PNG/WebP.
+  - `subscription-receipts`: private, 10 MiB limit, JPEG/PNG/WebP/PDF.
+- Realtime publication currently includes `appointment_messages`, `appointments`, `clinic_subscriptions`, `dentist_applications`, `notifications`, and `subscription_payment_requests`.
+- Private tables `profiles`, `appointments`, `appointment_messages`, `appointment_archives`, `clinic_applications`, `dentist_applications`, `notifications`, and `subscription_payment_requests` have no direct `anon SELECT` grant; authenticated SELECT remains subject to RLS.
+- Current preserved records: one Auth user/profile (the administrator), one subscription plan, and one payment-settings row.
+- The `submit-payment-receipt` Edge Function is ACTIVE with JWT verification enabled. Its source verifies the caller with `auth.getUser`, validates ownership/path, file size and magic bytes, calculates SHA-256 server-side, and submits through service-role RPCs. No live receipt HTTP invocation was performed in this audit.
+
+### Security and performance findings
+
+- Supabase issue checks completed for security, performance, and health.
+- One external-facing SECURITY DEFINER warning is `get_dentist_booked_slots(uuid,date)`. Its reviewed definition has an empty search_path, returns only appointment times, and requires an approved/active dentist and active clinic. It is intentionally callable by anon so visitors can see occupied slots before sign-in; do not revoke this without replacing the public availability flow.
+- Seven authenticated SECURITY DEFINER warnings correspond to guarded admin/ownership helper operations. Reviewed admin RPC bodies explicitly call `is_admin()` before privileged review actions; helper functions require authenticated context or are used by RLS. Keep these grants unless a replacement access path is implemented and tested.
+- The leaked-password protection advisor remains outstanding. It is an Auth dashboard configuration and is not exposed by the connected Supabase tools in this session.
+- Sixteen multiple-permissive-policy findings are performance warnings caused by overlapping admin, owner, patient, dentist, and public access paths. Do not merge or remove policies mechanically: their OR semantics must be preserved, then tested with separate anon, patient, dentist, clinic-owner, and admin identities.
+- Twelve unused-index notices are informational while the cleaned database has almost no workload; do not drop these indexes before real usage data exists.
+
+### Frontend and Vercel verification
+
+- Latest Preview deployment: `dpl_2fGaWAzFk9atL5Kie7g6kn315a81`, commit `fba555b13d4331df04aeb358d4838b58f8c0bee7`, state `READY`.
+- Build log shows `tsc -b && vite build`, Vite build success, and deployment completion.
+- Vercel has `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` configured for both Production and Preview; current frontend source still contains the project URL and publishable key as literals, so those Vercel variables are not currently the source of the client configuration.
+- Auth source uses the current app origin for signup and password-reset redirects, requires legal consent in patient and dentist registration, and implements remember-me storage. Actual delivery of confirmation/reset emails and real multi-role auth flows remain unverified.
+
+### Explicit remaining release blockers
+
+1. Configure and verify custom SMTP, confirmation email, resend, and password-reset delivery. The connected tools do not expose Supabase Auth SMTP settings; no SMTP secret was read or changed.
+2. Enable leaked-password protection if the project's plan/settings support it; this setting is not accessible through the connected tools.
+3. Run end-to-end tests with separate patient, dentist, clinic-owner, and admin accounts for signup, confirmation, reset, booking, rescheduling, cancellation, chat/image privacy, subscription receipt submission, admin approval/rejection, and clinic assignment.
+4. Complete policy-overlap review with role-based tests before any policy consolidation.
+5. Reconcile the incomplete local migration history before any fresh rebuild or database reset.
+
+No database DDL, user data, SMTP settings, Auth configuration, Production deployment, or subscription/payment settings were changed during this operational audit.
