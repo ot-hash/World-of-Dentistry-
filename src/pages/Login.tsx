@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { requestPasswordReset, signIn, signUp } from "../lib/auth";
 import { supabase } from "../lib/supabase";
+import LegalConsent from "../components/LegalConsent";
+import { legalSignupMetadata } from "../lib/legal";
 
 type FormMode = "login" | "register" | "forgot";
 
@@ -30,6 +32,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -43,6 +46,7 @@ export default function Login() {
     setError("");
     setSuccess("");
     setPassword("");
+    setLegalAccepted(false);
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -55,8 +59,13 @@ export default function Login() {
       return;
     }
 
-    if (mode !== "forgot" && password.length < 6) {
-      setError("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+    if (mode === "register" && !legalAccepted) {
+      setError("يجب الموافقة على شروط الاستخدام وسياسة الخصوصية قبل إنشاء الحساب.");
+      return;
+    }
+
+    if (mode !== "forgot" && password.length < (mode === "register" ? 8 : 6)) {
+      setError(mode === "register" ? "كلمة المرور يجب ألا تقل عن 8 أحرف." : "كلمة المرور يجب أن تكون 6 أحرف على الأقل");
       return;
     }
 
@@ -75,7 +84,9 @@ export default function Login() {
           throw new Error("يرجى إدخال رقم هاتف ليبي صحيح، مثل 0912345678");
         }
 
-        const result = await signUp(normalizedEmail, password, fullName.trim(), normalizedPhone);
+        const result = await signUp(normalizedEmail, password, fullName.trim(), normalizedPhone, {
+          metadata: legalSignupMetadata("patient"),
+        });
 
         if (!result.session) {
           setSuccess("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل.");
@@ -181,6 +192,10 @@ export default function Login() {
             </>
           )}
 
+          {mode === "register" && (
+            <LegalConsent checked={legalAccepted} onChange={setLegalAccepted} subject="patient" />
+          )}
+
           <div>
             <label className="block text-sm font-semibold mb-2">البريد الإلكتروني</label>
             <input
@@ -207,7 +222,7 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="أدخل كلمة المرور"
                 autoComplete={mode === "register" ? "new-password" : "current-password"}
-                minLength={6}
+                minLength={mode === "register" ? 8 : 6}
                 required
                 className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
               />
