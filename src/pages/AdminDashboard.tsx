@@ -11,11 +11,11 @@ import AdminCatalogManager from "../components/AdminCatalogManager";
 import AdminSubscriptions from "../components/AdminSubscriptions";
 
 type Profile = { id: string; full_name: string | null; phone: string | null; role: string; created_at: string | null };
-type Clinic = { id: string; name: string; city: string; address: string | null; phone: string | null; image_url: string | null; owner_user_id: string | null; is_active: boolean | null; created_at: string | null };
+type Clinic = { id: string; name: string; city: string; address: string | null; phone: string | null; image_url: string | null; owner_user_id: string | null; is_active: boolean | null; is_registration_draft: boolean; created_at: string | null };
 type Dentist = { id: string; user_id: string | null; clinic_id: string | null; full_name: string; specialty: string | null; image_url: string | null; is_approved: boolean | null; is_active: boolean | null };
 type Appointment = { id: string; patient_id: string; dentist_id: string; clinic_id: string; appointment_date: string; appointment_time: string; status: string | null; notes: string | null };
 type Application = { id: string; user_id: string; clinic_name: string; city: string; address: string; contact_phone: string; description: string | null; status: string; created_at: string };
-type PaymentStatus = { id: string; application_id: string | null; status: string; amount_lyd: number; payment_method: string; payment_reference: string | null; receipt_path: string; created_at: string; plan_id: string };
+type PaymentStatus = { id: string; application_id: string | null; clinic_id: string; status: string; amount_lyd: number; payment_method: string; payment_reference: string | null; receipt_path: string; created_at: string; plan_id: string };
 type SubscriptionPlan = { id: string; name: string; duration_days: number; price_lyd: number };
 type DentistApplication = { id: string; user_id: string; full_name: string; specialty: string | null; clinic_id: string | null; clinic_name: string; clinic_city: string; bio: string | null; contact_email: string | null; contact_phone: string | null; status: string; created_at: string };
 type Tab = "overview" | "applications" | "clinics" | "dentists" | "appointments" | "users" | "subscriptions";
@@ -39,6 +39,7 @@ export default function AdminDashboard() {
   const [paymentStatuses, setPaymentStatuses] = useState<PaymentStatus[]>([]);
   const [subscriptionPlans, setSubscriptionPlans] = useState<SubscriptionPlan[]>([]);
   const [receiptUrls, setReceiptUrls] = useState<Record<string, string>>({});
+  const [selectedClinicByApplication, setSelectedClinicByApplication] = useState<Record<string, string>>({});
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [selectedNotifications, setSelectedNotifications] = useState<string[]>([]);
@@ -56,12 +57,12 @@ export default function AdminDashboard() {
     if (!auth.user) { navigate("/login", { replace: true }); return; }
     const [p,c,d,a,appRows,dentistAppRows,paymentRows] = await Promise.all([
       supabase.from("profiles").select("id,full_name,phone,role,created_at").order("created_at",{ascending:false}).limit(300),
-      supabase.from("clinics").select("id,name,city,address,phone,image_url,owner_user_id,is_active,created_at").order("created_at",{ascending:false}),
+      supabase.from("clinics").select("id,name,city,address,phone,image_url,owner_user_id,is_active,is_registration_draft,created_at").order("created_at",{ascending:false}),
       supabase.from("dentists").select("id,user_id,clinic_id,full_name,specialty,image_url,is_approved,is_active").order("full_name"),
       supabase.from("appointments").select("id,patient_id,dentist_id,clinic_id,appointment_date,appointment_time,status,notes").order("appointment_date",{ascending:false}).limit(300),
       supabase.from("clinic_applications").select("id,user_id,clinic_name,city,address,contact_phone,description,status,created_at").order("created_at",{ascending:false}),
       supabase.from("dentist_applications").select("id,user_id,full_name,specialty,clinic_id,clinic_name,clinic_city,bio,contact_email,contact_phone,status,created_at").order("created_at",{ascending:false}),
-      supabase.from("subscription_payment_requests").select("id,application_id,status,amount_lyd,payment_method,payment_reference,receipt_path,created_at,plan_id").not("application_id","is",null).order("created_at",{ascending:false})
+      supabase.from("subscription_payment_requests").select("id,application_id,clinic_id,status,amount_lyd,payment_method,payment_reference,receipt_path,created_at,plan_id").not("application_id","is",null).order("created_at",{ascending:false})
     ]);
     const failed = p.error || c.error || d.error || a.error || appRows.error || dentistAppRows.error || paymentRows.error;
     if (failed) setError("تعذر تحميل بعض بيانات الإدارة: " + failed.message);
@@ -178,22 +179,23 @@ export default function AdminDashboard() {
     else setSuccess(approve ? "تم اعتماد طلب العيادة ونشرها." : "تم رفض طلب تسجيل العيادة.");
     await load(); setBusyId("");
   }
-  async function reviewApplicationPayment(item: DentistApplication, payment: PaymentStatus, approve: boolean) {
+  async function reviewApplicationPayment(item: DentistApplication, payment: PaymentStatus, approve: boolean, targetClinicId: string | null = null) {
     setBusyId(item.id); setError(""); setSuccess("");
     const { data, error: paymentError } = await supabase.rpc("admin_review_subscription_payment", {
       p_request_id: payment.id,
       p_approve: approve,
-      p_admin_note: null
+      p_admin_note: null,
+      p_target_clinic_id: approve ? targetClinicId : null
     });
     if (paymentError) setError(paymentError.message.includes("dentist_application_not_pending")
       ? "لا يمكن اعتماد هذا الإيصال لأن طلب الطبيب المرتبط به لم يعد قيد المراجعة."
       : "تعذر مراجعة إيصال الدفع: " + paymentError.message);
     else if (!(data as { success?: boolean })?.success) setError("لم يتم تحديث حالة الدفع. حدّث الصفحة وتحقق من الطلب.");
     else {
-      const { data: verifiedPayment, error: verifyError } = await supabase.from("subscription_payment_requests").select("status").eq("id", payment.id).maybeSingle();
+      const { data: verifiedPayment, error: verifyError } = await supabase.from("subscription_payment_requests").select("status,clinic_id").eq("id", payment.id).maybeSingle();
       const expected = approve ? "approved" : "rejected";
-      if (verifyError || verifiedPayment?.status !== expected) setError("لم يتم تثبيت قرار الدفع في قاعدة البيانات. لم نعتبر العملية ناجحة؛ حدّث الصفحة وراجع سجل الدفع.");
-      else setSuccess(approve ? "تم اعتماد إيصال الدفع وتفعيل الاشتراك بعد التحقق من حفظ الحالة. يمكنك الآن اعتماد الطبيب." : "تم رفض إيصال الدفع وتثبيت القرار.");
+      if (verifyError || verifiedPayment?.status !== expected || (approve && targetClinicId && verifiedPayment?.clinic_id !== targetClinicId)) setError("لم يتم تثبيت قرار الدفع أو ربط العيادة المحددة كما ينبغي. لم نعتبر العملية ناجحة؛ حدّث الصفحة وراجع سجل الدفع.");
+      else setSuccess(approve ? (targetClinicId ? "تم اعتماد إيصال الدفع وربط الاشتراك بالعيادة التي اخترتها. يمكنك الآن اعتماد الطبيب." : "تم اعتماد إيصال الدفع وتفعيل اشتراك العيادة الجديدة. يمكنك الآن اعتماد الطبيب.") : "تم رفض إيصال الدفع وتثبيت القرار.");
     }
     await load(); setBusyId("");
   }
@@ -217,7 +219,7 @@ export default function AdminDashboard() {
       const expectedStatus = approve ? "approved" : "rejected";
       if (applicationCheck.error || applicationCheck.data?.status !== expectedStatus) {
         setError("أعاد النظام نتيجة غير مؤكدة: حالة طلب الطبيب لم تُحفظ كما ينبغي. راجع قاعدة البيانات قبل إعادة الضغط.");
-      } else if (approve && (!dentistCheck.data?.is_approved || !dentistCheck.data?.is_active || !clinicCheck.data?.is_active)) {
+      } else if (approve && (!dentistCheck.data?.is_approved || !dentistCheck.data?.is_active || dentistCheck.data?.clinic_id !== applicationCheck.data?.clinic_id || !clinicCheck.data?.is_active)) {
         setError("تم تحديث الطلب، لكن ملف الطبيب أو العيادة لم يصبح نشطاً. أوقفنا رسالة النجاح حتى تتم مراجعة الربط.");
       } else {
         setSuccess(approve ? "تم اعتماد الطبيب والتحقق من حفظ الطلب وتفعيل ملفه وعيادته." : "تم رفض طلب انضمام الطبيب وتثبيت القرار.");
@@ -266,13 +268,24 @@ export default function AdminDashboard() {
             const payment=paymentStatuses.find(x=>x.application_id===item.id);
             const status=payment?.status;
             const plan=payment ? subscriptionPlans.find(x=>x.id===payment.plan_id) : undefined;
+            const selectedClinicId=selectedClinicByApplication[item.id] || "";
+            const selectedClinic=clinics.find(x=>x.id===selectedClinicId);
             return <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              {status==="pending"&&<div className="mb-3 rounded-xl border border-teal-100 bg-white p-3">
+                <label className="block text-xs font-black text-slate-700">العيادة التي سينضم إليها الطبيب
+                  <select value={selectedClinicId} disabled={busyId===item.id} onChange={e=>setSelectedClinicByApplication(current=>({...current,[item.id]:e.target.value}))} className="mt-2 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-semibold">
+                    <option value="">إنشاء عيادة مستقلة جديدة باسم الطبيب</option>
+                    {clinics.filter(c=>c.is_active&&!c.is_registration_draft&&c.id!==item.clinic_id).map(c=><option key={c.id} value={c.id}>{c.name} — {c.city}</option>)}
+                  </select>
+                </label>
+                <p className="mt-2 text-[11px] leading-5 text-slate-500">يمكنك ربط الطبيب بعيادة موجودة بدلاً من إنشاء صفحة مكررة. سيتم تثبيت هذا الربط عند اعتماد إيصال الدفع.</p>
+              </div>}
               <p className={`text-xs font-black ${status==="approved"?"text-emerald-700":status==="rejected"?"text-rose-700":"text-amber-700"}`}>{status==="approved"?"✓ تم اعتماد الدفع وتفعيل الاشتراك":status==="pending"?"إيصال الدفع بانتظار المراجعة":status==="rejected"?"إيصال الدفع مرفوض — يلزم إيصال جديد":"لم يرسل الطبيب إثبات الدفع بعد"}</p>
               {payment&&<><p className="mt-2 text-xs text-slate-600">الباقة: <b>{plan?.name||"باقة غير معروفة"}</b> · المدة: <b>{plan?.duration_days ? `${plan.duration_days} يوم` : "—"}</b></p><p className="mt-1 text-xs text-slate-600">المبلغ: <b>{Number(payment.amount_lyd).toLocaleString("ar-LY")} د.ل</b> · طريقة الدفع: <b>{payment.payment_method}</b></p>
                 {payment.payment_reference&&<p className="mt-1 text-xs text-slate-600">مرجع التحويل: <b>{payment.payment_reference}</b></p>}
                 <p className="mt-1 text-[11px] text-slate-400">تاريخ الإرسال: {new Date(payment.created_at).toLocaleString("ar-LY")}</p>
                 {receiptUrls[payment.receipt_path]?<a href={receiptUrls[payment.receipt_path]} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-white px-3 py-2 text-xs font-black text-teal-800"><Eye size={14}/>فتح إيصال الدفع</a>:<p className="mt-2 text-xs text-rose-600">تعذر إنشاء رابط الإيصال؛ حدّث الصفحة أو راجع تبويب الاشتراكات.</p>}
-                {status==="pending"&&<div className="mt-3 flex flex-wrap gap-2"><button disabled={busyId===item.id} onClick={()=>setConfirm({title:"اعتماد إيصال الدفع",message:"هل تحققت من وصول المبلغ وصحة الإيصال؟ سيُفعّل الاشتراك بعد التأكيد.",label:"تأكيد الدفع وتفعيل الاشتراك",action:async()=>{setConfirm(null);await reviewApplicationPayment(item,payment,true);}})} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-black text-white">اعتماد الدفع أولاً</button><button disabled={busyId===item.id} onClick={()=>setConfirm({title:"رفض إيصال الدفع",message:"هل تأكدت من عدم صحة الدفع أو الإيصال؟",label:"رفض الإيصال",action:async()=>{setConfirm(null);await reviewApplicationPayment(item,payment,false);}})} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">رفض الإيصال</button></div>}</>}
+                {status==="pending"&&<div className="mt-3 flex flex-wrap gap-2"><button disabled={busyId===item.id} onClick={()=>setConfirm({title:"اعتماد إيصال الدفع",message:selectedClinic ? `هل تحققت من وصول المبلغ وصحة الإيصال؟ سيتم ربط الطبيب بعيادة ${selectedClinic.name} وتفعيل الاشتراك عليها.` : "هل تحققت من وصول المبلغ وصحة الإيصال؟ سيُفعّل الاشتراك على العيادة الجديدة التي قدمها الطبيب.",label:"تأكيد الدفع وتفعيل الاشتراك",action:async()=>{setConfirm(null);await reviewApplicationPayment(item,payment,true,selectedClinicId||null);}})} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-black text-white">اعتماد الدفع أولاً</button><button disabled={busyId===item.id} onClick={()=>setConfirm({title:"رفض إيصال الدفع",message:"هل تأكدت من عدم صحة الدفع أو الإيصال؟",label:"رفض الإيصال",action:async()=>{setConfirm(null);await reviewApplicationPayment(item,payment,false);}})} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700">رفض الإيصال</button></div>}</>}
             </div>;
           })()}
           <p className="mt-2 text-sm text-slate-600">البريد: <span dir="ltr">{item.contact_email||"—"}</span></p><p className="mt-1 text-sm text-slate-600">هاتف الطبيب: <span dir="ltr">{item.contact_phone||"—"}</span></p><p className="mt-1 text-sm text-slate-600">العيادة: <b>{item.clinic_name}</b> · {item.clinic_city}{clinics.find(x=>x.id===item.clinic_id)?.address ? ` · ${clinics.find(x=>x.id===item.clinic_id)?.address}` : ""}</p>{clinics.find(x=>x.id===item.clinic_id)?.phone&&<p className="mt-1 text-sm text-slate-600">هاتف العيادة: <span dir="ltr">{clinics.find(x=>x.id===item.clinic_id)?.phone}</span></p>}{item.bio&&<p className="mt-2 text-sm leading-6 text-slate-500">النبذة المهنية: {item.bio}</p>}
