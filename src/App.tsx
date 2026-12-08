@@ -305,14 +305,30 @@ function DentistSignupReturnHandler() {
   useEffect(() => {
     let active = true;
 
-    const resumeDentistRegistration = (session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"] | null) => {
-      if (!active || !session?.user?.user_metadata?.dentist_registration_draft) return;
-      if (location.pathname === "/register-dentist") return;
+    const hasPendingDentistDraft = () => {
+      try {
+        const saved = localStorage.getItem("dental-world-dentist-registration-draft");
+        if (!saved) return false;
+        const parsed = JSON.parse(saved) as { savedAt?: number; draft?: unknown };
+        return !!parsed.draft &&
+          typeof parsed.savedAt === "number" &&
+          Date.now() - parsed.savedAt <= 48 * 60 * 60 * 1000;
+      } catch {
+        return false;
+      }
+    };
 
-      // Some customized Supabase confirmation templates fall back to the Site URL
-      // instead of honoring the per-signup redirectTo path. If this signed-in
-      // account carries a pending dentist draft, return it to the dentist form.
-      if (location.pathname === "/" || location.pathname === "/appointments") {
+    const resumeDentistRegistration = (session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"] | null) => {
+      if (!active || location.pathname === "/register-dentist") return;
+
+      // The confirmation email can land on Site URL ("/") when its template
+      // ignores redirect_to. The registration draft is saved locally before
+      // signup, so use it as the primary same-browser recovery signal; metadata
+      // remains the fallback for a different browser/device.
+      const hasDraft = hasPendingDentistDraft();
+      const hasAccountDraft = !!session?.user?.user_metadata?.dentist_registration_draft;
+      if ((hasDraft || hasAccountDraft) &&
+          (location.pathname === "/" || location.pathname === "/appointments")) {
         navigate("/register-dentist?resume=confirmation", { replace: true });
       }
     };
@@ -322,7 +338,7 @@ function DentistSignupReturnHandler() {
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+      if (event === "SIGNED_IN" || event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") {
         resumeDentistRegistration(session);
       }
     });
