@@ -660,7 +660,7 @@ export default function DentistSchedule() {
                   ))}
                 </div>
               )}
-            </section>  </section>
+            </section>
           </>
         )}
       </div>
