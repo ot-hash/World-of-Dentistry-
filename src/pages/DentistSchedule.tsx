@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import ConfirmationDialog from "../components/ConfirmationDialog";
-import { Bell, X, CalendarDays, Clock3, Trash2, Plus, Timer } from "lucide-react";
+import { Bell, X, CalendarDays, Clock3, Trash2, Plus, Timer, CheckCircle2, XCircle, CalendarClock, Archive, RotateCcw } from "lucide-react";
 
 type Schedule = {
   id: string;
@@ -49,6 +49,47 @@ function formatScheduleTime(value: string) {
   return new Date(2000, 0, 1, hour, minute).toLocaleTimeString("ar-LY", {
     hour: "numeric", minute: "2-digit",
   });
+}
+
+
+function formatAppointmentDate(value: string) {
+  return new Date(value + "T00:00:00").toLocaleDateString("ar-LY", {
+    weekday: "long", year: "numeric", month: "long", day: "numeric",
+  });
+}
+
+function appointmentIsPast(item: Appointment) {
+  const scheduled = new Date(item.appointment_date + "T" + item.appointment_time.slice(0, 5) + ":00");
+  return scheduled.getTime() < Date.now();
+}
+
+function localDateInputValue() {
+  const now = new Date();
+  return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+}
+
+function appointmentStatusLabel(status: string | null) {
+  switch (status) {
+    case "pending": return "طلب جديد";
+    case "confirmed": return "موعد مؤكد";
+    case "rescheduled": return "بانتظار موافقة المريض";
+    case "rejected": return "مرفوض";
+    case "cancelled": return "ملغي";
+    case "completed": return "مكتمل";
+    default: return "غير محدد";
+  }
+}
+
+function appointmentStatusClass(status: string | null) {
+  switch (status) {
+    case "pending": return "border-amber-200 bg-amber-50 text-amber-800";
+    case "confirmed": return "border-teal-200 bg-teal-50 text-teal-800";
+    case "rescheduled": return "border-blue-200 bg-blue-50 text-blue-800";
+    case "rejected": return "border-rose-200 bg-rose-50 text-rose-700";
+    case "cancelled": return "border-slate-200 bg-slate-100 text-slate-600";
+    case "completed": return "border-emerald-200 bg-emerald-50 text-emerald-800";
+    default: return "border-slate-200 bg-slate-50 text-slate-600";
+  }
 }
 
 export default function DentistSchedule() {
@@ -316,8 +357,8 @@ export default function DentistSchedule() {
       setError("يجب قبول طلب الحجز أو رفضه أولاً قبل أي إجراء آخر.");
       return;
     }
-    if (status === "completed" && currentAppointment.status !== "confirmed") {
-      setError("لا يمكن تسجيل الموعد كمكتمل إلا بعد قبول الحجز.");
+    if (status === "completed" && (currentAppointment.status !== "confirmed" || !appointmentIsPast(currentAppointment))) {
+      setError("لا يمكن تسجيل الموعد كمكتمل قبل حلول موعده وانتهائه.");
       return;
     }
     setError("");
@@ -560,6 +601,118 @@ export default function DentistSchedule() {
 
         {!loading && dentistId && (
           <>
+
+            <section id="appointments" className="mb-8 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-l from-white to-teal-50/70 px-5 py-5 md:px-7">
+                <div>
+                  <p className="text-sm font-extrabold text-teal-700">متابعة المرضى</p>
+                  <h2 className="mt-1 text-2xl font-black text-slate-900">إدارة الحجوزات</h2>
+                  <p className="mt-1 text-sm text-slate-500">راجع طلبات المرضى وأكّد المواعيد أو اقترح موعداً بديلاً.</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!showArchivedAppointments && oldAppointmentIds.length > 0 && (
+                    <button type="button" onClick={() => void archiveOldAppointments()} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-50">
+                      <Archive size={15}/> أرشفة الحجوزات القديمة ({oldAppointmentIds.length})
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setShowArchivedAppointments(value => !value)} className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-white px-3 py-2.5 text-xs font-extrabold text-teal-800 hover:bg-teal-50">
+                    {showArchivedAppointments ? <RotateCcw size={15}/> : <Archive size={15}/>}
+                    {showArchivedAppointments ? "العودة للحجوزات الحالية" : "عرض الأرشيف"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-4 p-4 md:p-6">
+                {visibleAppointments.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
+                    <CalendarDays className="mx-auto mb-3 text-teal-600" size={32}/>
+                    <p className="font-extrabold text-slate-700">{showArchivedAppointments ? "لا توجد حجوزات مؤرشفة" : "لا توجد حجوزات حتى الآن"}</p>
+                    <p className="mt-2 text-sm text-slate-500">{showArchivedAppointments ? "ستظهر هنا الحجوزات القديمة التي قمت بأرشفتها." : "عندما يطلب أحد المرضى موعداً، سيظهر طلبه هنا لتتمكن من مراجعته."}</p>
+                  </div>
+                ) : visibleAppointments.map(item => (
+                  <article id={"appointment-" + item.id} key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-teal-200 md:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-extrabold text-teal-700">حجز رقم {item.id.slice(0, 8)}</p>
+                        <h3 className="mt-1 text-lg font-black text-slate-900">{formatAppointmentDate(item.appointment_date)}</h3>
+                        <p className="mt-1 flex items-center gap-2 text-sm font-bold text-slate-600">
+                          <Clock3 size={16} className="text-teal-700"/>
+                          <span dir="ltr">{formatScheduleTime(item.appointment_time)}</span>
+                        </p>
+                      </div>
+                      <span className={"inline-flex rounded-full border px-3 py-1.5 text-xs font-extrabold " + appointmentStatusClass(item.status)}>
+                        {appointmentStatusLabel(item.status)}
+                      </span>
+                    </div>
+
+                    {item.notes && (
+                      <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                        <p className="text-xs font-extrabold text-slate-500">ملاحظات المريض</p>
+                        <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{item.notes}</p>
+                      </div>
+                    )}
+
+                    {showArchivedAppointments ? (
+                      <button type="button" onClick={() => void restoreAppointmentFromArchive(item.id)} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-extrabold text-teal-800 hover:bg-teal-100">
+                        <RotateCcw size={16}/> استعادة إلى الحجوزات الحالية
+                      </button>
+                    ) : (
+                      <>
+                        {item.status === "pending" && (
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <button type="button" disabled={appointmentBusy === item.id} onClick={() => setConfirmation({ title: "تأكيد قبول الحجز", message: "سيتم تأكيد هذا الموعد وإبلاغ المريض فوراً. هل تريد المتابعة؟", confirmLabel: "نعم، قبول الحجز", tone: "success", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "confirmed"); } })} className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-teal-800 disabled:opacity-50">
+                              <CheckCircle2 size={17}/> قبول الحجز
+                            </button>
+                            <button type="button" disabled={appointmentBusy === item.id} onClick={() => setConfirmation({ title: "رفض طلب الحجز", message: "سيتم رفض الطلب وإبلاغ المريض. هل أنت متأكد؟", confirmLabel: "نعم، رفض الطلب", tone: "danger", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "rejected"); } })} className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-50">
+                              <XCircle size={17}/> رفض الطلب
+                            </button>
+                          </div>
+                        )}
+
+                        {item.status === "confirmed" && !appointmentIsPast(item) && (
+                          <div className="mt-4">
+                            <button type="button" disabled={appointmentBusy === item.id} onClick={() => { setRescheduleTarget(rescheduleTarget === item.id ? null : item.id); setNewDate(""); setNewTime("10:00"); }} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-extrabold text-blue-800 hover:bg-blue-100 disabled:opacity-50">
+                              <CalendarClock size={17}/> اقتراح موعد بديل
+                            </button>
+                            {rescheduleTarget === item.id && (
+                              <div className="mt-3 grid gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+                                <label className="block text-xs font-extrabold text-slate-700">
+                                  التاريخ الجديد
+                                  <input type="date" min={localDateInputValue()} value={newDate} onChange={event => setNewDate(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold"/>
+                                </label>
+                                <label className="block text-xs font-extrabold text-slate-700">
+                                  الوقت الجديد
+                                  <input type="time" value={newTime} onChange={event => setNewTime(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold"/>
+                                </label>
+                                <button type="button" disabled={appointmentBusy === item.id || !newDate || !newTime} onClick={() => void rescheduleAppointment(item.id)} className="min-h-11 rounded-xl bg-blue-700 px-4 py-2 text-sm font-extrabold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+                                  إرسال الاقتراح
+                                </button>
+                                <button type="button" onClick={() => setRescheduleTarget(null)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-extrabold text-slate-600 hover:bg-slate-50">
+                                  إلغاء
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {item.status === "confirmed" && appointmentIsPast(item) && (
+                          <button type="button" disabled={appointmentBusy === item.id} onClick={() => setConfirmation({ title: "تسجيل الموعد كمكتمل", message: "هل تؤكد أن الزيارة تمت بالفعل؟ سيصبح بإمكان المريض تقييم الطبيب بعد إكمال الموعد.", confirmLabel: "نعم، تم إكمال الزيارة", tone: "success", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "completed"); } })} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50">
+                            <CheckCircle2 size={17}/> تأكيد إكمال الزيارة
+                          </button>
+                        )}
+
+                        {item.status === "rescheduled" && (
+                          <p className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm font-bold leading-6 text-blue-800">
+                            تم إرسال موعد بديل للمريض. لن يتم اعتماد التغيير إلا بعد موافقة المريض من حسابه.
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </section>
+
             <section className="mb-8 overflow-hidden rounded-3xl border border-teal-100 bg-white shadow-sm">
               <div className="bg-gradient-to-l from-[#073b3b] via-teal-800 to-cyan-700 px-6 py-6 text-white md:px-8">
                 <div className="flex items-center gap-3">
