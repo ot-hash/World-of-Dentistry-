@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -7,23 +7,24 @@ import {
   Link,
   useLocation,
 } from "react-router-dom";
-import Login from "./pages/Login";
-import ResetPassword from "./pages/ResetPassword";
-import ClinicDetails from "./pages/ClinicDetails";
-import DentistSchedule from "./pages/DentistSchedule";
-import PatientDashboard from "./pages/PatientDashboard";
+const Login = lazy(() => import("./pages/Login"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const ClinicDetails = lazy(() => import("./pages/ClinicDetails"));
+const DentistSchedule = lazy(() => import("./pages/DentistSchedule"));
+const PatientDashboard = lazy(() => import("./pages/PatientDashboard"));
 import ProtectedRoute from "./components/ProtectedRoute";
 import HomeAccountButton from "./components/HomeAccountButton";
 import SessionManager from "./components/SessionManager";
 import AdminRoute from "./components/AdminRoute";
-import AdminDashboard from "./pages/AdminDashboard";
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 import ThemeToggle from "./components/ThemeToggle";
-import AppointmentChat from "./pages/AppointmentChat";
+const AppointmentChat = lazy(() => import("./pages/AppointmentChat"));
 import NotificationSound from "./components/NotificationSound";
-import ClinicPortal from "./pages/ClinicPortal";
-import DentistRegistration from "./pages/DentistRegistration";
-import DentistApplicationStatus from "./pages/DentistApplicationStatus";
-import { TermsOfUse, PrivacyPolicy } from "./pages/LegalPages";
+const ClinicPortal = lazy(() => import("./pages/ClinicPortal"));
+const DentistRegistration = lazy(() => import("./pages/DentistRegistration"));
+const DentistApplicationStatus = lazy(() => import("./pages/DentistApplicationStatus"));
+const TermsOfUse = lazy(() => import("./pages/LegalPages").then(module => ({ default: module.TermsOfUse })));
+const PrivacyPolicy = lazy(() => import("./pages/LegalPages").then(module => ({ default: module.PrivacyPolicy })));
 import { supabase } from "./lib/supabase";
 import { Activity, ArrowLeft, Baby, BadgeCheck, Building2, CalendarCheck, HeartPulse, Scan, Search, ShieldCheck, Smile, Sparkles, Stethoscope, MessageCircle } from "lucide-react";
 
@@ -303,6 +304,7 @@ function App() {
       <NotificationSound />
       <ThemeToggle />
 
+      <Suspense fallback={<div dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-bold text-slate-600">جارٍ تحميل الصفحة...</div>}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/legal/terms" element={<TermsOfUse />} />
@@ -337,6 +339,7 @@ function App() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }
