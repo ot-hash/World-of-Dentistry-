@@ -113,6 +113,18 @@ export default function AdminSubscriptions() {
     if (!editForm.name.trim() || Number(editForm.duration_days)<1 || Number(editForm.price_lyd)<=0) {
       setError("تحقق من اسم الباقة والمدة والسعر."); return;
     }
+    if (Number(editForm.duration_days) !== plan.duration_days) {
+      const { count, error: pendingError } = await supabase
+        .from("subscription_payment_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("plan_id", plan.id)
+        .eq("status", "pending");
+      if (pendingError) { setError("تعذر التحقق من طلبات الدفع المعلقة: " + pendingError.message); return; }
+      if ((count || 0) > 0) {
+        setError("لا يمكن تغيير مدة هذه الباقة الآن لوجود طلب دفع قيد المراجعة. انتظر اعتماد الطلب أو رفضه، أو أنشئ باقة جديدة.");
+        return;
+      }
+    }
     setBusy(plan.id); setError(""); setMessage("");
     const {error:e1}=await supabase.from("subscription_plans").update({
       name:editForm.name.trim(),duration_days:Number(editForm.duration_days),

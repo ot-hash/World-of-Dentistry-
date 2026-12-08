@@ -39,7 +39,9 @@ function readableError(error: unknown): string {
 export default function DentistRegistration() {
   const navigate = useNavigate();
   const location = useLocation();
-  const isEmailConfirmationReturn = new URLSearchParams(location.search).get("resume") === "confirmation";
+  const resumeMode = new URLSearchParams(location.search).get("resume");
+  const isEmailConfirmationReturn = resumeMode === "confirmation";
+  const shouldRestoreDraft = isEmailConfirmationReturn || resumeMode === "existing-account";
   const [userId, setUserId] = useState("");
   const [name, setName] = useState("");
   const [specialty, setSpecialty] = useState("");
@@ -74,7 +76,7 @@ export default function DentistRegistration() {
     let restoredDraft: DentistDraft | null = null;
     // A normal visit is always a brand-new, empty registration form.
     // Draft restoration is allowed only on the explicit return URL from email confirmation.
-    if (isEmailConfirmationReturn) {
+    if (shouldRestoreDraft) {
       const saved = localStorage.getItem(DRAFT_KEY);
       if (saved) {
         try {
@@ -110,7 +112,7 @@ export default function DentistRegistration() {
       const metadataDraft = isEmailConfirmationReturn
         ? user?.user_metadata?.dentist_registration_draft as DentistDraft | undefined
         : undefined;
-      const draft = isEmailConfirmationReturn ? (metadataDraft || restoredDraft) : null;
+      const draft = shouldRestoreDraft ? (restoredDraft || metadataDraft) : null;
       if (draft && user) {
         setName(draft.name || ""); setSpecialty(draft.specialty || "");
         setCustomSpecialty(draft.customSpecialty || ""); setClinicName(draft.clinicName || "");
@@ -120,7 +122,9 @@ export default function DentistRegistration() {
         setEmail(draft.email || user?.email || ""); setPhone(draft.phone || "");
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draft }));
         setConfirmationPending(!user);
-        setSuccess("استعدنا بيانات طلبك. أكمل اختيار الباقة وأعد إرفاق إيصال التحويل ثم أرسل الطلب. لن نطلب منك إعادة إدخال بياناتك، وكلمة المرور لا تُحفظ ضمن المسودة.");
+        setSuccess(isEmailConfirmationReturn
+          ? "استعدنا بيانات طلبك بعد تأكيد البريد. راجعها وأعد إرفاق إيصال التحويل ثم أرسل الطلب. كلمة المرور وملف الإيصال لا يُحفظان ضمن المسودة."
+          : "استعدنا بيانات التسجيل المحفوظة بعد تسجيل الدخول. راجعها وأعد إرفاق إيصال التحويل ثم أرسل الطلب. كلمة المرور وملف الإيصال لا يُحفظان ضمن المسودة.");
         // Keep the confirmation draft until the application is successfully submitted.
         // A plain visit never reads it, so it cannot leak into a new doctor's blank form.
       }
@@ -140,7 +144,7 @@ export default function DentistRegistration() {
       }
     });
     return () => { active = false; };
-  }, [isEmailConfirmationReturn]);
+  }, [isEmailConfirmationReturn, shouldRestoreDraft]);
 
   function saveDraft() {
     const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone, planId, paymentMethod, paymentReference };

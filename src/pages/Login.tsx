@@ -120,7 +120,7 @@ export default function Login() {
         const { data: pendingApplication, error: applicationError } = await supabase.from("dentist_applications").select("id").eq("user_id", user.id).eq("status", "pending").limit(1).maybeSingle();
         if (applicationError) throw applicationError;
         if (pendingApplication) { navigate("/", { replace: true }); return; }
-        if (returnToDentistRegistration) { navigate("/register-dentist"); return; }
+        if (returnToDentistRegistration) { navigate("/register-dentist?resume=existing-account"); return; }
         navigate("/appointments");
       }
     } catch (err) {
