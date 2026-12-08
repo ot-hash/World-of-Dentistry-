@@ -87,7 +87,7 @@ export default function DentistSchedule() {
     (item) => !item.is_read
   ).length;
   const archiveCutoff = new Date(); archiveCutoff.setDate(archiveCutoff.getDate() - 30);
-  const archiveCutoffDate = archiveCutoff.toISOString().slice(0, 10);
+  const archiveCutoffDate = `${archiveCutoff.getFullYear()}-${String(archiveCutoff.getMonth() + 1).padStart(2, "0")}-${String(archiveCutoff.getDate()).padStart(2, "0")}`;
   const oldAppointmentIds = appointments.filter(item => item.appointment_date < archiveCutoffDate && ["cancelled", "rejected", "completed"].includes(item.status || "") && !archivedAppointmentIds.includes(item.id)).map(item => item.id);
   const visibleAppointments = appointments.filter(item => showArchivedAppointments ? archivedAppointmentIds.includes(item.id) : !archivedAppointmentIds.includes(item.id));
 
