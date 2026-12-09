@@ -333,12 +333,11 @@ function DentistSignupReturnHandler() {
       }
     };
 
-    void supabase.auth.getSession().then(({ data }) => {
-      resumeDentistRegistration(data.session);
-    });
-
+    // Resume a saved dentist application only during an actual sign-in event.
+    // Do not redirect ordinary visits or page reloads from the public home page:
+    // old auth metadata/local drafts may remain after the application is complete.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" || event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") {
+      if (event === "SIGNED_IN") {
         resumeDentistRegistration(session);
       }
     });
