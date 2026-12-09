@@ -5,9 +5,18 @@ import { supabase } from "../lib/supabase";
 import LegalConsent from "../components/LegalConsent";
 import { legalSignupMetadata, persistLegalAcceptance } from "../lib/legal";
 
-// Always return dentist email confirmation to the preview origin explicitly allowlisted in Supabase.
-// This prevents legacy/old tabs from sending confirmation links back to the obsolete deployment.
-const DENTIST_CONFIRMATION_REDIRECT_URL = "https://world-of-dentistry-czhxv3r2r-otman-s-projects-5af281e5.vercel.app/register-dentist?resume=confirmation";
+function createDraftId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function getDentistConfirmationRedirectUrl(draftId: string) {
+  if (typeof window === "undefined") throw new Error("لا يمكن تحديد عنوان العودة خارج المتصفح.");
+  const url = new URL("/register-dentist", window.location.origin);
+  url.searchParams.set("resume", "confirmation");
+  url.searchParams.set("draftId", draftId);
+  return url.toString();
+}
 
 type DentistDraft = { name: string; specialty: string; customSpecialty: string; clinicName: string; clinicCity: string; bio: string; email: string; phone: string; planId?: string; paymentMethod?: string; paymentReference?: string };
 type Plan = { id: string; name: string; duration_days: number; price_lyd: number; description: string | null };
@@ -46,7 +55,10 @@ export default function DentistRegistration() {
   const resumeMode = new URLSearchParams(location.search).get("resume");
   const isEmailConfirmationReturn = resumeMode === "confirmation";
   const shouldRestoreDraft = isEmailConfirmationReturn || resumeMode === "existing-account";
+  const requestedDraftId = new URLSearchParams(location.search).get("draftId") || "";
   const [userId, setUserId] = useState("");
+  const [accountEmail, setAccountEmail] = useState("");
+  const [registrationDraftId, setRegistrationDraftId] = useState(requestedDraftId);
   const [name, setName] = useState("");
   const [specialty, setSpecialty] = useState("");
   const [customSpecialty, setCustomSpecialty] = useState("");
@@ -78,16 +90,19 @@ export default function DentistRegistration() {
   useEffect(() => {
     let active = true;
     let restoredDraft: DentistDraft | null = null;
-    // A normal visit is always a brand-new, empty registration form.
-    // Draft restoration is allowed only on the explicit return URL from email confirmation.
+    let restoredDraftId = "";
+
+    // Read only the exact pending registration referenced by the email link.
+    // A single localStorage key may contain a previous doctor's draft.
     if (shouldRestoreDraft) {
       const saved = localStorage.getItem(DRAFT_KEY);
       if (saved) {
         try {
-          const parsed = JSON.parse(saved) as { savedAt?: number; draft?: DentistDraft };
+          const parsed = JSON.parse(saved) as { savedAt?: number; draftId?: string; draft?: DentistDraft };
           if (parsed.draft && typeof parsed.savedAt === "number" &&
               Date.now() - parsed.savedAt <= 48 * 60 * 60 * 1000) {
             restoredDraft = parsed.draft;
+            restoredDraftId = parsed.draftId || "";
           } else {
             localStorage.removeItem(DRAFT_KEY);
           }
@@ -99,6 +114,7 @@ export default function DentistRegistration() {
       localStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(DRAFT_KEY);
     }
+
     Promise.all([
       supabase.from("subscription_plans").select("id,name,duration_days,price_lyd,description").eq("is_active",true).order("duration_days"),
       supabase.from("dentist_payment_settings").select("bank_name,account_name,account_number,wallet_name,wallet_number,transfer_instructions").eq("id",true).maybeSingle()
@@ -108,48 +124,70 @@ export default function DentistRegistration() {
       setPaymentSettings(settingsResult.data as PaymentSettings | null);
       setPlansLoading(false);
     });
-    supabase.auth.getUser().then(async ({ data }) => {
+
+    const restoreForAuthenticatedUser = async () => {
+      const { data, error: userError } = await supabase.auth.getUser();
       if (!active) return;
       const user = data.user;
-      // Never populate a fresh registration from an old account's metadata.
-      // Only the explicit email-confirmation return URL may restore this pending application.
+      const confirmedEmail = user?.email?.trim().toLowerCase() || "";
       const metadataDraft = isEmailConfirmationReturn
         ? user?.user_metadata?.dentist_registration_draft as DentistDraft | undefined
         : undefined;
-      const confirmedEmail = user?.email?.trim().toLowerCase() || "";
-      const localDraftMatchesUser = !!restoredDraft && !!confirmedEmail &&
-        restoredDraft.email?.trim().toLowerCase() === confirmedEmail;
-      const metadataDraftMatchesUser = !!metadataDraft && !!confirmedEmail &&
-        metadataDraft.email?.trim().toLowerCase() === confirmedEmail;
+      const metadataDraftId = isEmailConfirmationReturn
+        ? String(user?.user_metadata?.dentist_registration_draft_id || "")
+        : "";
 
-      // The browser-local draft was saved immediately before this signup attempt,
-      // so when it belongs to the confirmed email it is the freshest source.
-      // Auth metadata may belong to an earlier attempt on the same account.
-      // Use metadata only as a fallback (for confirmation on another device).
-      if (restoredDraft && confirmedEmail && !localDraftMatchesUser) {
-        localStorage.removeItem(DRAFT_KEY);
-      }
+      const localEmailMatches = !!restoredDraft && !!confirmedEmail &&
+        restoredDraft.email?.trim().toLowerCase() === confirmedEmail;
+      const localIdMatches = !requestedDraftId || restoredDraftId === requestedDraftId;
+      const localDraftMatches = localEmailMatches && localIdMatches;
+      const metadataEmailMatches = !!metadataDraft && !!confirmedEmail &&
+        metadataDraft.email?.trim().toLowerCase() === confirmedEmail;
+      const metadataIdMatches = !!requestedDraftId && metadataDraftId === requestedDraftId;
+      const metadataDraftMatches = metadataEmailMatches && metadataIdMatches;
+
+      // Never fall back to another account's metadata when this browser has a
+      // different pending local registration. A new confirmation must match
+      // both the unique draft ID carried by the email link and the account email.
       const draft = shouldRestoreDraft
-        ? (localDraftMatchesUser ? restoredDraft : metadataDraftMatchesUser ? metadataDraft : null)
+        ? (localDraftMatches ? restoredDraft : metadataDraftMatches ? metadataDraft : null)
         : null;
-      if (draft && user) {
-        setName(draft.name || ""); setSpecialty(draft.specialty || "");
-        setCustomSpecialty(draft.customSpecialty || ""); setClinicName(draft.clinicName || "");
-        setClinicCity(draft.clinicCity || ""); setBio(draft.bio || "");
-        setPlanId(draft.planId || ""); setPaymentMethod(draft.paymentMethod || "تحويل مصرفي");
-        setPaymentReference(draft.paymentReference || "");
-        setEmail(draft.email || user?.email || ""); setPhone(draft.phone || "");
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draft }));
-        setConfirmationPending(!user);
-        setSuccess(isEmailConfirmationReturn
-          ? "استعدنا بيانات طلبك بعد تأكيد البريد. راجعها وأعد إرفاق إيصال التحويل ثم أرسل الطلب. كلمة المرور وملف الإيصال لا يُحفظان ضمن المسودة."
-          : "استعدنا بيانات التسجيل المحفوظة بعد تسجيل الدخول. راجعها وأعد إرفاق إيصال التحويل ثم أرسل الطلب. كلمة المرور وملف الإيصال لا يُحفظان ضمن المسودة.");
-        // Keep the confirmation draft until the application is successfully submitted.
-        // A plain visit never reads it, so it cannot leak into a new doctor's blank form.
+
+      if (shouldRestoreDraft && !draft) {
+        setError(userError
+          ? "تعذر التحقق من الحساب بعد تأكيد البريد. افتح رابط التأكيد مرة أخرى من الرسالة الأخيرة."
+          : "لم نتمكن من مطابقة رابط التأكيد مع طلب الطبيب الحالي. لم نستخدم بيانات أي طبيب آخر؛ ارجع إلى جهاز التسجيل الأصلي أو ابدأ طلباً جديداً.");
+        return;
       }
+
+      if (draft && user) {
+        const matchedDraftId = requestedDraftId || restoredDraftId || metadataDraftId;
+        setRegistrationDraftId(matchedDraftId);
+        setName(draft.name || "");
+        setSpecialty(draft.specialty || "");
+        setCustomSpecialty(draft.customSpecialty || "");
+        setClinicName(draft.clinicName || "");
+        setClinicCity(draft.clinicCity || "");
+        setBio(draft.bio || "");
+        setPlanId(draft.planId || "");
+        setPaymentMethod(draft.paymentMethod || "تحويل مصرفي");
+        setPaymentReference(draft.paymentReference || "");
+        setEmail(draft.email || user.email || "");
+        setPhone(draft.phone || "");
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draftId: matchedDraftId, draft }));
+        setSuccess(isEmailConfirmationReturn
+          ? "تم التحقق من بريدك واستعادة طلب التسجيل المرتبط بهذا الرابط. راجع بياناتك وأعد إرفاق إيصال التحويل ثم أرسل الطلب."
+          : "استعدنا بيانات التسجيل المرتبطة بحسابك. راجعها وأعد إرفاق إيصال التحويل ثم أرسل الطلب.");
+      }
+
+      // On an email-confirmation return, do not attach an unrelated existing
+      // browser session to this registration if its draft could not be matched.
       if (user) {
-        setUserId(user.id); setConfirmationPending(false); setExistingAccount(false);
-        if (user.email) setEmail(v => v || user.email!);
+        setUserId(user.id);
+        setAccountEmail(user.email?.trim().toLowerCase() || "");
+        setConfirmationPending(false);
+        setExistingAccount(false);
+        if (user.email) setEmail(value => value || user.email!);
         const {data: application} = await supabase.from("dentist_applications")
           .select("id,status").eq("user_id",user.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
         if (!active) return;
@@ -161,9 +199,16 @@ export default function DentistRegistration() {
           setExistingPaymentStatus(payment?.status || null);
         }
       }
-    });
+    };
+
+    void restoreForAuthenticatedUser();
     return () => { active = false; };
-  }, [isEmailConfirmationReturn, shouldRestoreDraft]);
+  }, [isEmailConfirmationReturn, shouldRestoreDraft, location.search]);
+
+  function saveDraft(draftId?: string) {
+    const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone, planId, paymentMethod, paymentReference };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draftId: draftId || registrationDraftId || undefined, draft }));
+  }
 
   function saveDraft() {
     const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone, planId, paymentMethod, paymentReference };
@@ -187,6 +232,10 @@ export default function DentistRegistration() {
     if (receiptFile.size > 5 * 1024 * 1024) { setError("حجم الإيصال يجب ألا يتجاوز 5 ميغابايت."); return; }
     if (!["image/jpeg","image/png","image/webp","application/pdf"].includes(receiptFile.type)) { setError("صيغة الإيصال المسموحة: JPG أو PNG أو WEBP أو PDF."); return; }
 
+    if (userId && accountEmail && normalizedEmail !== accountEmail) {
+      setError("البريد المدخل لا يطابق الحساب الذي سجلت الدخول به. سجّل الخروج أو استخدم الحساب المرتبط بهذا البريد حتى لا يُربط الطلب بطبيب آخر.");
+      return;
+    }
     if (existingApplicationStatus === "approved") { setError("تم اعتماد طلبك بالفعل. استخدم صفحة تسجيل الدخول للوصول إلى حساب الطبيب."); return; }
     if (existingApplicationStatus === "pending" && (existingPaymentStatus === "pending" || existingPaymentStatus === "approved")) {
       setError(existingPaymentStatus === "approved" ? "تم اعتماد الدفع بالفعل، وطلب الطبيب ينتظر اعتماد الإدارة." : "إيصال الدفع قيد المراجعة حالياً. انتظر قرار الإدارة قبل إرسال إيصال جديد.");
@@ -201,13 +250,19 @@ export default function DentistRegistration() {
           name, specialty, customSpecialty, clinicName, clinicCity, bio,
           email: normalizedEmail, phone: normalizedPhone, planId, paymentMethod, paymentReference,
         };
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draft: pendingDraft }));
+        const pendingDraftId = createDraftId();
+        setRegistrationDraftId(pendingDraftId);
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draftId: pendingDraftId, draft: pendingDraft }));
         const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone, {
-          redirectTo: DENTIST_CONFIRMATION_REDIRECT_URL,
-          metadata: { ...legalSignupMetadata("dentist"), dentist_registration_draft: pendingDraft },
+          redirectTo: getDentistConfirmationRedirectUrl(pendingDraftId),
+          metadata: {
+            ...legalSignupMetadata("dentist"),
+            dentist_registration_draft: pendingDraft,
+            dentist_registration_draft_id: pendingDraftId,
+          },
         });
         if (!result.session || !result.user) {
-          saveDraft();
+          saveDraft(pendingDraftId);
           const alreadyRegistered = !!result.user && Array.isArray(result.user.identities) && result.user.identities.length === 0;
           if (alreadyRegistered) {
             setExistingAccount(true);
@@ -219,7 +274,9 @@ export default function DentistRegistration() {
           setSuccess("تم إنشاء الحساب. أكّد بريدك الإلكتروني من الرابط المرسل، وبعد العودة إلى هذه الصفحة وتفعيل جلستك اضغط «إكمال طلب الطبيب». لن يظهر حسابك كطبيب ولن تتمكن من استخدام لوحة الطبيب قبل اعتماد الإدارة.");
           setBusy(false); return;
         }
-        activeUserId = result.user.id; setUserId(activeUserId);
+        activeUserId = result.user.id;
+        setUserId(activeUserId);
+        setAccountEmail(result.user.email?.trim().toLowerCase() || normalizedEmail);
       }
       failedStep = "حفظ موافقتك على الشروط وسياسة الخصوصية";
       await persistLegalAcceptance("dentist");
@@ -275,7 +332,9 @@ export default function DentistRegistration() {
     if (!email.trim()) { setError("أدخل بريدك الإلكتروني أولاً."); return; }
     setResending(true); setError("");
     try {
-      await resendSignupConfirmation(email, DENTIST_CONFIRMATION_REDIRECT_URL);
+      const resendDraftId = registrationDraftId || requestedDraftId || createDraftId();
+      setRegistrationDraftId(resendDraftId);
+      await resendSignupConfirmation(email, getDentistConfirmationRedirectUrl(resendDraftId));
       setSuccess("قبلت خدمة التسجيل طلب إعادة إرسال رابط التأكيد. افحص الوارد والبريد غير المرغوب فيه، وانتظر قليلاً قبل طلب رابط آخر.");
     } catch (err) {
       setError("تعذرت إعادة إرسال رابط التأكيد: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
