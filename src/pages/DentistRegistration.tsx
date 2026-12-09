@@ -116,7 +116,21 @@ export default function DentistRegistration() {
       const metadataDraft = isEmailConfirmationReturn
         ? user?.user_metadata?.dentist_registration_draft as DentistDraft | undefined
         : undefined;
-      const draft = shouldRestoreDraft ? (restoredDraft || metadataDraft) : null;
+      const confirmedEmail = user?.email?.trim().toLowerCase() || "";
+      const localDraftMatchesUser = !!restoredDraft && !!confirmedEmail &&
+        restoredDraft.email?.trim().toLowerCase() === confirmedEmail;
+      const metadataDraftMatchesUser = !!metadataDraft && !!confirmedEmail &&
+        metadataDraft.email?.trim().toLowerCase() === confirmedEmail;
+
+      // The auth user's own metadata is preferred. A browser-local draft is
+      // accepted only when its email belongs to the account that just confirmed.
+      // This prevents a previous dentist's saved form from filling a new account.
+      if (restoredDraft && confirmedEmail && !localDraftMatchesUser) {
+        localStorage.removeItem(DRAFT_KEY);
+      }
+      const draft = shouldRestoreDraft
+        ? (metadataDraftMatchesUser ? metadataDraft : localDraftMatchesUser ? restoredDraft : null)
+        : null;
       if (draft && user) {
         setName(draft.name || ""); setSpecialty(draft.specialty || "");
         setCustomSpecialty(draft.customSpecialty || ""); setClinicName(draft.clinicName || "");
