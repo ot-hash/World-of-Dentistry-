@@ -305,48 +305,57 @@ function DentistSignupReturnHandler() {
   useEffect(() => {
     let active = true;
 
-    const hasPendingDentistDraft = () => {
+    const hasMatchingPendingDentistDraft = (session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"] | null) => {
+      const email = session?.user?.email?.trim().toLowerCase() || "";
+      if (!email) return false;
+      const requestedDraftId = new URLSearchParams(location.search).get("draftId") || "";
+
+      let localEnvelope: { savedAt?: number; draftId?: string; draft?: { email?: string } } | null = null;
       try {
         const saved = localStorage.getItem("dental-world-dentist-registration-draft");
-        if (!saved) return false;
-        const parsed = JSON.parse(saved) as { savedAt?: number; draft?: unknown };
-        return !!parsed.draft &&
-          typeof parsed.savedAt === "number" &&
-          Date.now() - parsed.savedAt <= 48 * 60 * 60 * 1000;
+        if (saved) localEnvelope = JSON.parse(saved);
       } catch {
         return false;
       }
+
+      const localIsFresh = !!localEnvelope?.draft && typeof localEnvelope.savedAt === "number" &&
+        Date.now() - localEnvelope.savedAt <= 48 * 60 * 60 * 1000;
+      const localMatches = !!localIsFresh &&
+        localEnvelope?.draft?.email?.trim().toLowerCase() === email &&
+        (!requestedDraftId || localEnvelope?.draftId === requestedDraftId);
+
+      // If this browser has a pending draft for a different email/registration,
+      // do not let old auth metadata trigger a redirect for the previous dentist.
+      if (localIsFresh) return localMatches;
+
+      const metadataDraft = session?.user?.user_metadata?.dentist_registration_draft as { email?: string } | undefined;
+      const metadataDraftId = String(session?.user?.user_metadata?.dentist_registration_draft_id || "");
+      return !!requestedDraftId &&
+        metadataDraftId === requestedDraftId &&
+        metadataDraft?.email?.trim().toLowerCase() === email;
     };
 
     const resumeDentistRegistration = (session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"] | null) => {
       if (!active || location.pathname === "/register-dentist") return;
-
-      // The confirmation email can land on Site URL ("/") when its template
-      // ignores redirect_to. The registration draft is saved locally before
-      // signup, so use it as the primary same-browser recovery signal; metadata
-      // remains the fallback for a different browser/device.
-      const hasDraft = hasPendingDentistDraft();
-      const hasAccountDraft = !!session?.user?.user_metadata?.dentist_registration_draft;
-      if ((hasDraft || hasAccountDraft) &&
+      if (hasMatchingPendingDentistDraft(session) &&
           (location.pathname === "/" || location.pathname === "/appointments")) {
-        navigate("/register-dentist?resume=confirmation", { replace: true });
+        navigate("/register-dentist?resume=confirmation" + (new URLSearchParams(location.search).get("draftId")
+          ? "&draftId=" + encodeURIComponent(new URLSearchParams(location.search).get("draftId")!)
+          : ""), { replace: true });
       }
     };
 
-    // Resume a saved dentist application only during an actual sign-in event.
-    // Do not redirect ordinary visits or page reloads from the public home page:
-    // old auth metadata/local drafts may remain after the application is complete.
+    // Redirect only when the signed-in account matches the exact pending dentist
+    // registration. A stale local draft or metadata must never redirect another user.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN") {
-        resumeDentistRegistration(session);
-      }
+      if (event === "SIGNED_IN") resumeDentistRegistration(session);
     });
 
     return () => {
       active = false;
       subscription.unsubscribe();
     };
-  }, [location.pathname, navigate]);
+  }, [location.pathname, location.search, navigate]);
 
   return null;
 }
