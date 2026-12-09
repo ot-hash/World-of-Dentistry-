@@ -210,11 +210,6 @@ export default function DentistRegistration() {
     localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draftId: draftId || registrationDraftId || undefined, draft }));
   }
 
-  function saveDraft() {
-    const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone, planId, paymentMethod, paymentReference };
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draft }));
-  }
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setSuccess("");
     const normalizedEmail = email.trim().toLowerCase();
