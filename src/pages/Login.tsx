@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getPasswordStrengthError, requestPasswordReset, signIn, signUp } from "../lib/auth";
 import { supabase } from "../lib/supabase";
@@ -231,7 +232,7 @@ export default function Login() {
                 required
                 className="w-full rounded-xl border border-slate-200 p-3 pl-12 outline-none focus:border-teal-600"
               />
-              <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-teal-700">{showPassword ? "◉" : "◉"}</button>
+              <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-teal-700">{showPassword ? <EyeOff size={19}/> : <Eye size={19}/>}</button>
               </div>
               {mode === "register" && <p className="mt-2 text-xs leading-6 text-slate-500">12 حرفاً على الأقل، حرف إنجليزي كبير وصغير، رقم، ورمز خاص.</p>}
             </div>
