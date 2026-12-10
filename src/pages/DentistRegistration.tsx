@@ -70,6 +70,8 @@ export default function DentistRegistration() {
   const [password, setPassword] = useState("");
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [confirmationPending, setConfirmationPending] = useState(false);
   const [existingAccount, setExistingAccount] = useState(false);
   const [resending, setResending] = useState(false);
@@ -355,11 +357,11 @@ export default function DentistRegistration() {
             </label>
             {!userId && <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-bold">كلمة المرور
-                <input required type="password" minLength={12} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-left outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100" dir="ltr" placeholder="12 حرفاً مع رقم ورمز"/>
+                <div className="relative mt-2"><input required type={showPassword ? "text" : "password"} minLength={12} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 pl-12 text-left outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100" dir="ltr" placeholder="12 حرفاً مع رقم ورمز"/><button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-teal-700">{showPassword ? "◉" : "◉"}</button></div>
                 <span className="mt-1 block text-xs font-normal text-slate-500">12 حرفاً على الأقل، حرف كبير وصغير، رقم، ورمز خاص.</span>
               </label>
               <label className="block text-sm font-bold">تأكيد كلمة المرور
-                <input required type="password" minLength={12} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-left outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100" dir="ltr" placeholder="أعد كتابة كلمة المرور"/>
+                <div className="relative mt-2"><input required type={showConfirmPassword ? "text" : "password"} minLength={12} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 pl-12 text-left outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100" dir="ltr" placeholder="أعد كتابة كلمة المرور"/><button type="button" onClick={() => setShowConfirmPassword((visible) => !visible)} aria-label={showConfirmPassword ? "إخفاء تأكيد كلمة المرور" : "إظهار تأكيد كلمة المرور"} className="absolute left-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-teal-700">{showConfirmPassword ? "◉" : "◉"}</button></div>
                 {confirmPassword && <span className={`mt-1 block text-xs font-semibold ${password === confirmPassword ? "text-emerald-700" : "text-rose-600"}`}>{password === confirmPassword ? "كلمتا المرور متطابقتان" : "كلمتا المرور غير متطابقتين"}</span>}
               </label>
             </div>}
