@@ -77,6 +77,7 @@ export default function DentistApplicationStatus() {
             <h2 className="mt-5 text-xl font-black text-rose-800">لم تتم الموافقة على طلب الانضمام</h2>
             <p className="mt-3 leading-7 text-slate-600">د. {application?.full_name}، تمت مراجعة طلبك ولم تتم الموافقة عليه حالياً.</p>
             {application?.admin_note && <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm leading-7 text-rose-800">ملاحظة الإدارة: {application.admin_note}</p>}
+            <p className="mt-4 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm leading-7 text-teal-900">يمكنك تصحيح بياناتك وإعادة تقديم طلب انضمام جديد وإرفاق إيصال دفع جديد باستخدام الحساب نفسه. لن تحتاج إلى إنشاء حساب جديد.</p>
           </> : <>
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-3xl">⏳</div>
             <h2 className="mt-5 text-xl font-black text-amber-800">طلب انضمامك قيد المعالجة</h2>
@@ -86,6 +87,7 @@ export default function DentistApplicationStatus() {
           </>}
           {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm leading-6 text-rose-700">{error}</p>}
           <div className="mt-7 grid gap-3 sm:grid-cols-2">
+            {rejected && <button type="button" onClick={() => navigate("/register-dentist", { replace: true })} className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3.5 font-black text-white transition hover:bg-teal-800">إعادة تقديم طلب الانضمام</button>}
             <button type="button" onClick={() => navigate("/", { replace: true })} className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3.5 font-black text-white transition hover:bg-teal-800"><Home size={17}/>العودة للرئيسية</button>
             <button type="button" onClick={() => void logout()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 py-3.5 font-black text-rose-700 transition hover:bg-rose-100"><LogOut size={17}/>تسجيل الخروج</button>
           </div>
