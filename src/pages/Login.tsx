@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { requestPasswordReset, signIn, signUp } from "../lib/auth";
+import { getPasswordStrengthError, requestPasswordReset, signIn, signUp } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import LegalConsent from "../components/LegalConsent";
 import { legalSignupMetadata } from "../lib/legal";
@@ -64,8 +64,11 @@ export default function Login() {
       return;
     }
 
-    if (mode !== "forgot" && password.length < (mode === "register" ? 8 : 6)) {
-      setError(mode === "register" ? "كلمة المرور يجب ألا تقل عن 8 أحرف." : "كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+    if (mode === "register") {
+      const passwordError = getPasswordStrengthError(password);
+      if (passwordError) { setError(passwordError); return; }
+    } else if (mode === "login" && password.length < 6) {
+      setError("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
       return;
     }
 
