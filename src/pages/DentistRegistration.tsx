@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { signUp, resendSignupConfirmation } from "../lib/auth";
+import { getPasswordStrengthError, signUp, resendSignupConfirmation } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import LegalConsent from "../components/LegalConsent";
 import { legalSignupMetadata, persistLegalAcceptance } from "../lib/legal";
@@ -18,7 +18,7 @@ function getDentistConfirmationRedirectUrl(draftId: string) {
   return url.toString();
 }
 
-type DentistDraft = { name: string; specialty: string; customSpecialty: string; clinicName: string; clinicCity: string; bio: string; email: string; phone: string; planId?: string; paymentMethod?: string; paymentReference?: string };
+type DentistDraft = { name: string; specialty: string; customSpecialty: string; clinicName: string; clinicCity: string; bio: string; email: string; phone: string; planId?: string; paymentMethod?: string };
 type Plan = { id: string; name: string; duration_days: number; price_lyd: number; description: string | null };
 type PaymentSettings = { bank_name: string | null; account_name: string | null; account_number: string | null; wallet_name: string | null; wallet_number: string | null; transfer_instructions: string | null };
 const DRAFT_KEY = "dental-world-dentist-registration-draft";
@@ -82,7 +82,6 @@ export default function DentistRegistration() {
   const [plansLoading, setPlansLoading] = useState(true);
   const [planId, setPlanId] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("تحويل مصرفي");
-  const [paymentReference, setPaymentReference] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [existingApplicationStatus, setExistingApplicationStatus] = useState<string | null>(null);
   const [existingPaymentStatus, setExistingPaymentStatus] = useState<string | null>(null);
@@ -171,7 +170,6 @@ export default function DentistRegistration() {
         setBio(draft.bio || "");
         setPlanId(draft.planId || "");
         setPaymentMethod(draft.paymentMethod || "تحويل مصرفي");
-        setPaymentReference(draft.paymentReference || "");
         setEmail(draft.email || user.email || "");
         setPhone(draft.phone || "");
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draftId: matchedDraftId, draft }));
@@ -206,7 +204,7 @@ export default function DentistRegistration() {
   }, [isEmailConfirmationReturn, shouldRestoreDraft, location.search]);
 
   function saveDraft(draftId?: string) {
-    const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone, planId, paymentMethod, paymentReference };
+    const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone, planId, paymentMethod };
     localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draftId: draftId || registrationDraftId || undefined, draft }));
   }
 
@@ -217,7 +215,7 @@ export default function DentistRegistration() {
     if (!legalAccepted) { setError("يجب الموافقة على شروط الاستخدام وسياسة الخصوصية قبل إرسال طلب التسجيل."); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) { setError("يرجى إدخال بريد إلكتروني صحيح."); return; }
     if (!/^\+2189\d{8}$/.test(normalizedPhone)) { setError("يرجى إدخال رقم هاتف ليبي صحيح، مثل 0912345678."); return; }
-    if (!userId && password.length < 8) { setError("كلمة المرور يجب ألا تقل عن 8 أحرف."); return; }
+    if (!userId) { const passwordError = getPasswordStrengthError(password); if (passwordError) { setError(passwordError); return; } }
     if (!userId && password !== confirmPassword) { setError("كلمتا المرور غير متطابقتين. يرجى التأكد منهما."); return; }
     if (!name.trim() || !specialty) { setError("يرجى إدخال الاسم الكامل واختيار التخصص."); return; }
     if (specialty === "تخصص آخر" && !customSpecialty.trim()) { setError("يرجى كتابة اسم التخصص."); return; }
@@ -243,7 +241,7 @@ export default function DentistRegistration() {
       if (!activeUserId) {
         const pendingDraft: DentistDraft = {
           name, specialty, customSpecialty, clinicName, clinicCity, bio,
-          email: normalizedEmail, phone: normalizedPhone, planId, paymentMethod, paymentReference,
+          email: normalizedEmail, phone: normalizedPhone, planId, paymentMethod,
         };
         const pendingDraftId = createDraftId();
         setRegistrationDraftId(pendingDraftId);
@@ -296,7 +294,7 @@ export default function DentistRegistration() {
             specialty: (specialty === "تخصص آخر" ? customSpecialty : specialty).trim(),
             clinic_name: clinicName.trim(), clinic_city: clinicCity.trim(), bio: bio.trim() || null,
             contact_email: normalizedEmail, contact_phone: normalizedPhone,
-            payment_method: paymentMethod, payment_reference: paymentReference.trim() || null
+            payment_method: paymentMethod, payment_reference: null
           }
         }
       });
@@ -357,7 +355,8 @@ export default function DentistRegistration() {
             </label>
             {!userId && <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-bold">كلمة المرور
-                <input required type="password" minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-left outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100" dir="ltr" placeholder="8 أحرف على الأقل"/>
+                <input required type="password" minLength={12} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-left outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100" dir="ltr" placeholder="12 حرفاً مع رقم ورمز"/>
+                <span className="mt-1 block text-xs font-normal text-slate-500">12 حرفاً على الأقل، حرف كبير وصغير، رقم، ورمز خاص.</span>
               </label>
               <label className="block text-sm font-bold">تأكيد كلمة المرور
                 <input required type="password" minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-left outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100" dir="ltr" placeholder="أعد كتابة كلمة المرور"/>
@@ -416,9 +415,6 @@ export default function DentistRegistration() {
               {existingApplicationStatus==="approved"&&<p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">تم اعتماد حساب الطبيب. انتقل إلى تسجيل الدخول للوصول إلى لوحة الطبيب.</p>}
               <label className="mt-4 block text-sm font-bold">طريقة الدفع
                 <select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)} className="mt-2 w-full rounded-xl border bg-white p-3"><option>تحويل مصرفي</option><option>إيداع نقدي</option><option>محفظة إلكترونية</option><option>طريقة أخرى</option></select>
-              </label>
-              <label className="mt-4 block text-sm font-bold">رقم الحوالة أو مرجع العملية (اختياري)
-                <input maxLength={120} value={paymentReference} onChange={e=>setPaymentReference(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="رقم الإيصال أو مرجع التحويل"/>
               </label>
               <label className="mt-4 block text-sm font-bold">إرفاق إثبات الدفع
                 <input required type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setReceiptFile(e.target.files?.[0]||null)} className="mt-2 w-full rounded-xl border bg-white p-3 text-sm"/>
