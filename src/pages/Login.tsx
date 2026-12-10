@@ -31,6 +31,7 @@ export default function Login() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -219,16 +220,19 @@ export default function Login() {
           {mode !== "forgot" && (
             <div>
               <label className="block text-sm font-semibold mb-2">كلمة المرور</label>
+              <div className="relative">
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={mode === "register" ? "12 حرفاً مع أحرف كبيرة وصغيرة ورقم ورمز" : "أدخل كلمة المرور"}
                 autoComplete={mode === "register" ? "new-password" : "current-password"}
                 minLength={mode === "register" ? 12 : 6}
                 required
-                className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
+                className="w-full rounded-xl border border-slate-200 p-3 pl-12 outline-none focus:border-teal-600"
               />
+              <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"} className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-teal-700">{showPassword ? "◉" : "◉"}</button>
+              </div>
               {mode === "register" && <p className="mt-2 text-xs leading-6 text-slate-500">12 حرفاً على الأقل، حرف إنجليزي كبير وصغير، رقم، ورمز خاص.</p>}
             </div>
           )}
