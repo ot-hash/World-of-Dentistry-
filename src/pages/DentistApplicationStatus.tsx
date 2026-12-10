@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, Home } from "lucide-react";
+import { LogOut, Home, RefreshCw, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Application = { id: string; full_name: string; status: string; admin_note: string | null };
@@ -10,6 +10,7 @@ export default function DentistApplicationStatus() {
   const [application, setApplication] = useState<Application | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -59,8 +60,9 @@ export default function DentistApplicationStatus() {
   }, [navigate]);
 
   async function logout() {
+    setBusy(true);
     const { error: signOutError } = await supabase.auth.signOut();
-    if (signOutError) { setError("تعذر تسجيل الخروج: " + signOutError.message); return; }
+    if (signOutError) { setError("تعذر تسجيل الخروج: " + signOutError.message); setBusy(false); return; }
     navigate("/login", { replace: true });
   }
 
@@ -74,9 +76,12 @@ export default function DentistApplicationStatus() {
         <div className="p-7 text-center sm:p-9">
           {loading ? <p className="py-8 text-sm font-semibold text-slate-500">جارٍ التحقق من حالة طلبك...</p> : rejected ? <>
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-3xl">!</div>
-            <h2 className="mt-5 text-xl font-black text-rose-800">لم تتم الموافقة على طلب الانضمام</h2>
-            <p className="mt-3 leading-7 text-slate-600">د. {application?.full_name}، تمت مراجعة طلبك ولم تتم الموافقة عليه حالياً.</p>
+            <h2 className="mt-5 text-xl font-black text-rose-800">تم رفض طلبك</h2>
+            <p className="mt-3 leading-7 text-slate-600">د. {application?.full_name}، تم رفض طلب انضمامك بعد المراجعة. يرجى مراجعة بياناتك واشتراكك وإثبات الدفع قبل إعادة تقديم الطلب.</p>
             {application?.admin_note && <p className="mt-4 rounded-xl bg-rose-50 p-4 text-sm leading-7 text-rose-800">ملاحظة الإدارة: {application.admin_note}</p>}
+            <div className="mt-5 rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm leading-7 text-teal-900">
+              يمكنك إعادة التسجيل باستخدام حسابك الحالي بعد تصحيح البيانات وإرفاق إثبات دفع جديد. لا تحتاج إلى إنشاء بريد إلكتروني أو حساب جديد.
+            </div>
           </> : <>
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-3xl">⏳</div>
             <h2 className="mt-5 text-xl font-black text-amber-800">طلب انضمامك قيد المعالجة</h2>
@@ -86,9 +91,11 @@ export default function DentistApplicationStatus() {
           </>}
           {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm leading-6 text-rose-700">{error}</p>}
           <div className="mt-7 grid gap-3 sm:grid-cols-2">
-            <button type="button" onClick={() => navigate("/", { replace: true })} className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3.5 font-black text-white transition hover:bg-teal-800"><Home size={17}/>العودة للرئيسية</button>
-            <button type="button" onClick={() => void logout()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 py-3.5 font-black text-rose-700 transition hover:bg-rose-100"><LogOut size={17}/>تسجيل الخروج</button>
+            {rejected && <button type="button" disabled={busy} onClick={() => navigate("/register-dentist")} className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3.5 font-black text-white transition hover:bg-teal-800 disabled:opacity-50"><RefreshCw size={17}/>مراجعة البيانات وإعادة التسجيل</button>}
+            <button type="button" onClick={() => navigate("/", { replace: true })} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3.5 font-black text-slate-700 transition hover:bg-slate-50"><Home size={17}/>العودة للرئيسية</button>
+            <button type="button" disabled={busy} onClick={() => void logout()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 py-3.5 font-black text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"><LogOut size={17}/>تسجيل الخروج</button>
           </div>
+          {rejected && <p className="mt-4 text-xs leading-6 text-slate-400">نحتفظ بسجل الطلب السابق لأغراض المراجعة الإدارية، ولا يؤثر ذلك على حقك في تقديم طلب جديد.</p>}
         </div>
       </section>
     </main>
