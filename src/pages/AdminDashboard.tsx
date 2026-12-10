@@ -216,7 +216,7 @@ export default function AdminDashboard() {
     });
     if (reviewError) {
       setError(reviewError.message.includes("approved_subscription_payment_required")
-        ? "يجب اعتماد إيصال الدفع أولاً من بطاقة الطلب، ثم اعتماد الطبيب."
+        ? "تعذر إكمال اعتماد الطبيب لأن تأكيد الدفع لم يكتمل. تحقق من حالة الطلب ثم أعد المحاولة."
         : "تعذر مراجعة طلب الطبيب: " + reviewError.message);
     } else {
       const applicationCheck = await supabase.from("dentist_applications").select("status,clinic_id").eq("id", item.id).maybeSingle();
@@ -311,14 +311,14 @@ export default function AdminDashboard() {
                     {clinics.filter(c=>c.is_active&&!c.is_registration_draft&&c.id!==item.clinic_id).map(c=><option key={c.id} value={c.id}>{c.name} — {c.city}</option>)}
                   </select>
                 </label>
-                <p className="mt-2 text-[11px] leading-5 text-slate-500">يمكنك ربط الطبيب بعيادة موجودة بدلاً من إنشاء صفحة مكررة. سيتم تثبيت هذا الربط عند اعتماد إيصال الدفع.</p>
+                <p className="mt-2 text-[11px] leading-5 text-slate-500">يمكنك ربط الطبيب بعيادة موجودة بدلاً من إنشاء صفحة مكررة. سيتم تثبيت هذا الربط عند قبول الطبيب.</p>
               </div>}
               <p className={`text-xs font-black ${status==="approved"?"text-emerald-700":status==="rejected"?"text-rose-700":"text-amber-700"}`}>{status==="approved"?"✓ تم اعتماد الدفع وتفعيل الاشتراك":status==="pending"?"إيصال الدفع بانتظار المراجعة":status==="rejected"?"إيصال الدفع مرفوض — يلزم إيصال جديد":"لم يرسل الطبيب إثبات الدفع بعد"}</p>
               {payment&&<><p className="mt-2 text-xs text-slate-600">الباقة: <b>{plan?.name||"باقة غير معروفة"}</b> · المدة: <b>{plan?.duration_days ? `${plan.duration_days} يوم` : "—"}</b></p><p className="mt-1 text-xs text-slate-600">المبلغ: <b>{Number(payment.amount_lyd).toLocaleString("ar-LY")} د.ل</b> · طريقة الدفع: <b>{payment.payment_method}</b></p>
                 {payment.payment_reference&&<p className="mt-1 text-xs text-slate-600">مرجع التحويل: <b>{payment.payment_reference}</b></p>}
                 <p className="mt-1 text-[11px] text-slate-400">تاريخ الإرسال: {new Date(payment.created_at).toLocaleString("ar-LY")}</p>
                 {receiptUrls[payment.receipt_path]?<a href={receiptUrls[payment.receipt_path]} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-white px-3 py-2 text-xs font-black text-teal-800"><Eye size={14}/>فتح إيصال الدفع</a>:<p className="mt-2 text-xs text-rose-600">تعذر إنشاء رابط الإيصال؛ حدّث الصفحة أو راجع تبويب الاشتراكات.</p>}
-                {</>}
+                </>}
             </div>;
           })()}
           <p className="mt-2 text-sm text-slate-600">البريد: <span dir="ltr">{item.contact_email||"—"}</span></p><p className="mt-1 text-sm text-slate-600">هاتف الطبيب: <span dir="ltr">{item.contact_phone||"—"}</span></p><p className="mt-1 text-sm text-slate-600">العيادة: <b>{item.clinic_name}</b> · {item.clinic_city}{clinics.find(x=>x.id===item.clinic_id)?.address ? ` · ${clinics.find(x=>x.id===item.clinic_id)?.address}` : ""}</p>{clinics.find(x=>x.id===item.clinic_id)?.phone&&<p className="mt-1 text-sm text-slate-600">هاتف العيادة: <span dir="ltr">{clinics.find(x=>x.id===item.clinic_id)?.phone}</span></p>}{item.bio&&<p className="mt-2 text-sm leading-6 text-slate-500">النبذة المهنية: {item.bio}</p>}
