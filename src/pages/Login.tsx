@@ -223,12 +223,13 @@ export default function Login() {
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="أدخل كلمة المرور"
+                placeholder={mode === "register" ? "12 حرفاً مع أحرف كبيرة وصغيرة ورقم ورمز" : "أدخل كلمة المرور"}
                 autoComplete={mode === "register" ? "new-password" : "current-password"}
-                minLength={mode === "register" ? 8 : 6}
+                minLength={mode === "register" ? 12 : 6}
                 required
                 className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
               />
+              {mode === "register" && <p className="mt-2 text-xs leading-6 text-slate-500">12 حرفاً على الأقل، حرف إنجليزي كبير وصغير، رقم، ورمز خاص.</p>}
             </div>
           )}
 
