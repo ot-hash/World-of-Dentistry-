@@ -62,6 +62,8 @@ function formatAppointmentDate(value: string) {
 
 function appointmentIsPast(item: Appointment) {
   const scheduled = new Date(item.appointment_date + "T" + item.appointment_time.slice(0, 5) + ":00");
+  // Allow completion only after a reasonable visit window, not as soon as the slot starts.
+  scheduled.setMinutes(scheduled.getMinutes() + 60);
   return scheduled.getTime() < Date.now();
 }
 
