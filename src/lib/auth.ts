@@ -7,6 +7,15 @@ export function getAppAuthUrl() {
   return window.location.origin;
 }
 
+export function getPasswordStrengthError(password: string): string | null {
+  if (password.length < 12) return "كلمة المرور يجب أن تتكون من 12 حرفاً على الأقل.";
+  if (!/[a-z]/.test(password)) return "أضف حرفاً إنجليزياً صغيراً واحداً على الأقل.";
+  if (!/[A-Z]/.test(password)) return "أضف حرفاً إنجليزياً كبيراً واحداً على الأقل.";
+  if (!/[0-9]/.test(password)) return "أضف رقماً واحداً على الأقل.";
+  if (!/[^A-Za-z0-9]/.test(password)) return "أضف رمزاً خاصاً واحداً على الأقل مثل @ أو #.";
+  return null;
+}
+
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
 }
@@ -18,7 +27,7 @@ export async function signUp(
   phone: string,
   options?: { redirectTo?: string; metadata?: Record<string, unknown> }
 ) {
-  const { data, error } = await supabase.auth.signUp({
+  const passwordError = getPasswordStrengthError(password);\n  if (passwordError) throw new Error(passwordError);\n\n  const { data, error } = await supabase.auth.signUp({
     email: normalizeEmail(email),
     password,
     options: {
