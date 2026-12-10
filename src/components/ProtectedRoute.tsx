@@ -25,9 +25,9 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 
       const { data: application, error } = await supabase
         .from("dentist_applications")
-        .select("id")
+        .select("id,status")
         .eq("user_id", auth.user.id)
-        .eq("status", "pending")
+        .in("status", ["pending", "rejected"])
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
