@@ -786,7 +786,7 @@ export default function DentistSchedule() {
                     <span className="mb-2 block">نهاية الدوام</span>
                     <span className="dw-picker-field">
                       <Clock3 className="dw-picker-icon text-teal-700" size={20}/>
-                      <select aria-label="نهاية الدوام" value={end} onChange={(e) => setEnd(e.target.value)} className="w-full bg-transparent py-3 text-sm font-extrabold text-slate-800 outline-none">{timeOptions.filter(time => time > start).map(time => <option key={time} value={time}>{formatScheduleTime(time)}</option>)}</select>
+                      <select aria-label="نهاية الدوام" value={end} onChange={(e) => setEnd(e.target.value)} className="w-full bg-transparent py-3 text-sm font-extrabold text-slate-800 outline-none">{timeOptions.map(time => <option key={time} value={time}>{formatScheduleTime(time)}</option>)}</select>
                     </span>
                   </label>
                 </div>
