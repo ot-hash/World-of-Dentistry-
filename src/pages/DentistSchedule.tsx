@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import ConfirmationDialog from "../components/ConfirmationDialog";
-import { Bell, X, CalendarDays, Clock3, Trash2, Plus, Timer, CheckCircle2, XCircle, CalendarClock, Archive, RotateCcw } from "lucide-react";
+import { Bell, X, CalendarDays, Clock3, Trash2, Plus, Timer, CheckCircle2, XCircle, CalendarClock, Archive, RotateCcw, Pencil, Save } from "lucide-react";
 
 type Schedule = {
   id: string;
@@ -120,6 +120,7 @@ export default function DentistSchedule() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [scheduleBusyId, setScheduleBusyId] = useState<string | null>(null);
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -422,6 +423,7 @@ export default function DentistSchedule() {
 
     const overlaps = schedules.some(
       (item) =>
+        item.id !== editingScheduleId &&
         item.day_of_week === selectedDay &&
         start < item.end_time &&
         end > item.start_time
@@ -434,25 +436,48 @@ export default function DentistSchedule() {
 
     setSaving(true);
 
-    const { error: insertError } = await supabase
-      .from("dentist_working_hours")
-      .insert({
-        dentist_id: dentistId,
-        day_of_week: selectedDay,
-        start_time: start,
-        end_time: end,
-        slot_duration_minutes: Number(duration),
-        is_active: true,
-      });
-
-    if (insertError) {
-      setError("تعذرت إضافة الفترة: " + insertError.message);
+    const scheduleValues = {
+      dentist_id: dentistId,
+      day_of_week: selectedDay,
+      start_time: start,
+      end_time: end,
+      slot_duration_minutes: Number(duration),
+      is_active: true,
+    };
+    const result = editingScheduleId
+      ? await supabase.from("dentist_working_hours").update(scheduleValues).eq("id", editingScheduleId).eq("dentist_id", dentistId).select("id").maybeSingle()
+      : await supabase.from("dentist_working_hours").insert(scheduleValues).select("id").maybeSingle();
+    if (result.error) {
+      setError((editingScheduleId ? "تعذر تعديل الفترة: " : "تعذرت إضافة الفترة: ") + result.error.message);
+    } else if (!result.data) {
+      setError("لم يتم حفظ الفترة. يرجى تحديث الصفحة والمحاولة مرة أخرى.");
     } else {
-      setMessage("تمت إضافة فترة العمل بنجاح.");
+      setMessage(editingScheduleId ? "تم تحديث فترة العمل بنجاح." : "تمت إضافة فترة العمل بنجاح.");
+      setEditingScheduleId(null);
       await loadData();
     }
-
     setSaving(false);
+  }
+
+  function editSchedule(item: Schedule) {
+    setError("");
+    setMessage("");
+    setEditingScheduleId(item.id);
+    setDay(String(item.day_of_week));
+    setStart(item.start_time.slice(0, 5));
+    setEnd(item.end_time.slice(0, 5));
+    setDuration(String(item.slot_duration_minutes));
+    document.getElementById("schedule-editor")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function cancelScheduleEdit() {
+    setEditingScheduleId(null);
+    setDay("0");
+    setStart("09:00");
+    setEnd("17:00");
+    setDuration("30");
+    setError("");
+    setMessage("");
   }
 
   async function deleteSchedule(id: string) {
@@ -669,11 +694,12 @@ export default function DentistSchedule() {
                           </div>
                         )}
 
-                        {item.status === "confirmed" && !appointmentIsPast(item) && (
+                        {item.status === "confirmed" && (
                           <div className="mt-4">
-                            <button type="button" disabled={appointmentBusy === item.id} onClick={() => { setRescheduleTarget(rescheduleTarget === item.id ? null : item.id); setNewDate(""); setNewTime("10:00"); }} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-extrabold text-blue-800 hover:bg-blue-100 disabled:opacity-50">
-                              <CalendarClock size={17}/> اقتراح موعد بديل
-                            </button>
+                            <div className="flex flex-wrap gap-2">
+                              {!appointmentIsPast(item) && <button type="button" disabled={appointmentBusy === item.id} onClick={() => { setRescheduleTarget(rescheduleTarget === item.id ? null : item.id); setNewDate(""); setNewTime("10:00"); }} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-extrabold text-blue-800 hover:bg-blue-100 disabled:opacity-50"><CalendarClock size={17}/> اقتراح موعد بديل</button>}
+                              <button type="button" title={appointmentIsPast(item) ? "تأكيد أن الزيارة تمت" : "سيصبح متاحاً بعد حلول موعد الزيارة وانتهائه"} disabled={appointmentBusy === item.id || !appointmentIsPast(item)} onClick={() => setConfirmation({ title: "تسجيل الموعد كمكتمل", message: "هل تؤكد أن الزيارة تمت بالفعل؟ سيصبح بإمكان المريض تقييم الطبيب بعد إكمال الموعد.", confirmLabel: "نعم، تم إكمال الزيارة", tone: "success", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "completed"); } })} className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-extrabold text-emerald-800 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 size={17}/> تأكيد إكمال الزيارة</button>
+                            </div>
                             {rescheduleTarget === item.id && (
                               <div className="mt-3 grid gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
                                 <label className="block text-xs font-extrabold text-slate-700">
@@ -693,12 +719,6 @@ export default function DentistSchedule() {
                               </div>
                             )}
                           </div>
-                        )}
-
-                        {item.status === "confirmed" && appointmentIsPast(item) && (
-                          <button type="button" disabled={appointmentBusy === item.id} onClick={() => setConfirmation({ title: "تسجيل الموعد كمكتمل", message: "هل تؤكد أن الزيارة تمت بالفعل؟ سيصبح بإمكان المريض تقييم الطبيب بعد إكمال الموعد.", confirmLabel: "نعم، تم إكمال الزيارة", tone: "success", action: () => { setConfirmation(null); void updateAppointmentStatus(item.id, "completed"); } })} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-800 disabled:opacity-50">
-                            <CheckCircle2 size={17}/> تأكيد إكمال الزيارة
-                          </button>
                         )}
 
                         {item.status === "rescheduled" && (
@@ -722,13 +742,13 @@ export default function DentistSchedule() {
                   <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10"><CalendarDays size={24}/></span>
                   <div>
                     <p className="text-xs font-extrabold tracking-wide text-teal-100">إعداد جدولك الأسبوعي</p>
-                    <h2 className="mt-1 text-2xl font-black">إضافة فترة عمل جديدة</h2>
+                    <h2 className="mt-1 text-2xl font-black">{editingScheduleId ? "تعديل فترة العمل" : "إضافة فترة عمل جديدة"}</h2>
                   </div>
                 </div>
                 <p className="mt-3 max-w-2xl text-sm leading-6 text-teal-50">حدد اليوم ووقت استقبال المرضى ومدة الموعد. ستظهر الأوقات المتاحة للمريض تلقائياً بعد الحفظ.</p>
               </div>
 
-              <div className="p-5 md:p-8">
+              <div id="schedule-editor" className="p-5 md:p-8">
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   <label className="block text-sm font-extrabold text-slate-700">
                     <span className="mb-2 block">يوم العمل</span>
@@ -778,9 +798,13 @@ export default function DentistSchedule() {
                   </div>
                 </div>
 
-                <button onClick={() => void addSchedule()} disabled={saving || !!scheduleBusyId} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-teal-800 to-teal-600 py-3.5 font-black text-white shadow-lg shadow-teal-900/10 transition hover:-translate-y-0.5 hover:from-teal-900 hover:to-teal-700 disabled:cursor-not-allowed disabled:opacity-50">
-                  <Plus size={19}/>{saving ? "جارٍ حفظ فترة العمل..." : "إضافة فترة العمل"}
-                </button>
+                <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+                  <button onClick={() => void addSchedule()} disabled={saving || !!scheduleBusyId} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-teal-800 to-teal-600 py-3.5 font-black text-white shadow-lg shadow-teal-900/10 transition hover:-translate-y-0.5 hover:from-teal-900 hover:to-teal-700 disabled:cursor-not-allowed disabled:opacity-50">
+                    {editingScheduleId ? <Save size={18}/> : <Plus size={19}/>}
+                    {saving ? "جارٍ حفظ الفترة..." : editingScheduleId ? "حفظ التعديلات" : "إضافة فترة العمل"}
+                  </button>
+                  {editingScheduleId && <button type="button" onClick={cancelScheduleEdit} disabled={saving} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 font-extrabold text-slate-600 hover:bg-slate-50 disabled:opacity-50"><X size={17}/> إلغاء التعديل</button>}
+                </div>
               </div>
             </section>
 
@@ -803,15 +827,16 @@ export default function DentistSchedule() {
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {schedules.map((item) => (
-                    <article key={item.id} className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-gradient-to-l from-white to-teal-50/60 p-4 transition hover:border-teal-200 hover:shadow-sm">
+                    <article key={item.id} className={`flex min-w-0 items-center justify-between gap-3 rounded-2xl border p-4 transition hover:shadow-sm ${editingScheduleId === item.id ? "border-teal-400 bg-teal-50 ring-2 ring-teal-100" : "border-slate-200 bg-gradient-to-l from-white to-teal-50/60 hover:border-teal-200"}`}>
                       <div className="min-w-0">
                         <h3 className="font-black text-slate-900">{days[item.day_of_week]}</h3>
                         <p className="mt-2 flex items-center gap-2 text-sm font-extrabold text-teal-800"><Clock3 size={16}/><span dir="ltr">{formatScheduleTime(item.start_time)} – {formatScheduleTime(item.end_time)}</span></p>
                         <p className="mt-2 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-slate-600"><Timer size={13}/> موعد كل {item.slot_duration_minutes} دقيقة</p>
                       </div>
-                      <button type="button" onClick={() => setConfirmation({ title: "حذف فترة العمل", message: "هل أنت متأكد من حذف فترة " + days[item.day_of_week] + "؟ لن تتأثر الحجوزات السابقة، لكن لن تظهر أوقات جديدة من هذه الفترة.", confirmLabel: "نعم، حذف الفترة", tone: "danger", action: () => { setConfirmation(null); void deleteSchedule(item.id); } })} disabled={!!scheduleBusyId} aria-label={"حذف فترة " + days[item.day_of_week]} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-extrabold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50">
-                        <Trash2 size={15}/>{scheduleBusyId === item.id ? "جارٍ الحذف" : "حذف الفترة"}
-                      </button>
+                      <div className="flex shrink-0 flex-col gap-2">
+                        <button type="button" onClick={() => editSchedule(item)} disabled={!!scheduleBusyId || saving} aria-label={"تعديل فترة " + days[item.day_of_week]} className="inline-flex items-center justify-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 text-xs font-extrabold text-teal-800 transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-50"><Pencil size={14}/> تعديل</button>
+                        <button type="button" onClick={() => setConfirmation({ title: "حذف فترة العمل", message: "هل أنت متأكد من حذف فترة " + days[item.day_of_week] + "؟ لن تتأثر الحجوزات السابقة، لكن لن تظهر أوقات جديدة من هذه الفترة.", confirmLabel: "نعم، حذف الفترة", tone: "danger", action: () => { setConfirmation(null); void deleteSchedule(item.id); } })} disabled={!!scheduleBusyId || saving} aria-label={"حذف فترة " + days[item.day_of_week]} className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-extrabold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 size={14}/>{scheduleBusyId === item.id ? "جارٍ الحذف" : "حذف"}</button>
+                      </div>
                     </article>
                   ))}
                 </div>
