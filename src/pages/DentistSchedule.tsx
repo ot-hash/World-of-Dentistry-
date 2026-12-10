@@ -34,6 +34,8 @@ type Notification = {
   appointment_id: string | null;
 };
 
+const timeOptions = Array.from({ length: 96 }, (_, index) => `${String(Math.floor(index / 4)).padStart(2, "0")}:${String((index % 4) * 15).padStart(2, "0")}`);
+
 const days = [
   "الأحد",
   "الإثنين",
@@ -708,7 +710,7 @@ export default function DentistSchedule() {
                                 </label>
                                 <label className="block text-xs font-extrabold text-slate-700">
                                   الوقت الجديد
-                                  <input type="time" value={newTime} onChange={event => setNewTime(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold"/>
+                                  <select value={newTime} onChange={event => setNewTime(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold">{timeOptions.map(time => <option key={time} value={time}>{formatScheduleTime(time)}</option>)}</select>
                                 </label>
                                 <button type="button" disabled={appointmentBusy === item.id || !newDate || !newTime} onClick={() => void rescheduleAppointment(item.id)} className="min-h-11 rounded-xl bg-blue-700 px-4 py-2 text-sm font-extrabold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
                                   إرسال الاقتراح
@@ -776,7 +778,7 @@ export default function DentistSchedule() {
                     <span className="mb-2 block">بداية الدوام</span>
                     <span className="dw-picker-field">
                       <Clock3 className="dw-picker-icon text-teal-700" size={20}/>
-                      <input aria-label="بداية الدوام" type="time" value={start} onChange={(e) => setStart(e.target.value)} className="dw-native-picker" />
+                      <select aria-label="بداية الدوام" value={start} onChange={(e) => setStart(e.target.value)} className="w-full bg-transparent py-3 text-sm font-extrabold text-slate-800 outline-none">{timeOptions.map(time => <option key={time} value={time}>{formatScheduleTime(time)}</option>)}</select>
                     </span>
                   </label>
 
@@ -784,7 +786,7 @@ export default function DentistSchedule() {
                     <span className="mb-2 block">نهاية الدوام</span>
                     <span className="dw-picker-field">
                       <Clock3 className="dw-picker-icon text-teal-700" size={20}/>
-                      <input aria-label="نهاية الدوام" type="time" min={start} value={end} onChange={(e) => setEnd(e.target.value)} className="dw-native-picker" />
+                      <select aria-label="نهاية الدوام" value={end} onChange={(e) => setEnd(e.target.value)} className="w-full bg-transparent py-3 text-sm font-extrabold text-slate-800 outline-none">{timeOptions.filter(time => time > start).map(time => <option key={time} value={time}>{formatScheduleTime(time)}</option>)}</select>
                     </span>
                   </label>
                 </div>
