@@ -27,7 +27,10 @@ export async function signUp(
   phone: string,
   options?: { redirectTo?: string; metadata?: Record<string, unknown> }
 ) {
-  const passwordError = getPasswordStrengthError(password);\n  if (passwordError) throw new Error(passwordError);\n\n  const { data, error } = await supabase.auth.signUp({
+  const passwordError = getPasswordStrengthError(password);
+  if (passwordError) throw new Error(passwordError);
+
+  const { data, error } = await supabase.auth.signUp({
     email: normalizeEmail(email),
     password,
     options: {
@@ -86,6 +89,8 @@ export async function requestPasswordReset(email: string) {
 }
 
 export async function updatePassword(password: string) {
+  const passwordError = getPasswordStrengthError(password);
+  if (passwordError) throw new Error(passwordError);
   const { data, error } = await supabase.auth.updateUser({ password });
   if (error) throw error;
   return data;
