@@ -364,6 +364,7 @@ export default function DentistRegistration() {
               </label>
             </div>}
             {userId && <p className="rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-6 text-teal-900">تم العثور على جلسة حسابك. سيُربط طلب الطبيب بهذا الحساب، ولن نطلب كلمة المرور مرة أخرى.</p>}
+            {existingApplicationStatus === "rejected" && <p role="status" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm leading-7 text-rose-800"><b className="block">تم رفض طلبك السابق.</b>راجع بياناتك واشتراكك، ثم أعد تقديم الطلب باستخدام الحساب نفسه مع إرفاق إثبات دفع جديد. سيبقى سجل الطلب السابق محفوظاً لدى الإدارة للمراجعة.</p>}
             <div className="border-t pt-5">
               <h2 className="mb-4 text-lg font-black text-teal-900">البيانات المهنية</h2>
               <label className="block text-sm font-bold">الاسم الكامل
