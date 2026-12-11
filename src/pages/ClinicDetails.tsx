@@ -119,6 +119,7 @@ export default function ClinicDetails() {
       if (reason.includes("duplicate")) setBookingError("هذا الموعد تم حجزه للتو. اختر موعداً آخر.");
       else if (reason.includes("outside the dentist working schedule")) setBookingError("الوقت المختار خارج ساعات عمل الطبيب. يرجى اختيار وقت متاح من الجدول.");
       else if (reason.includes("must be in the future")) setBookingError("لا يمكن حجز موعد في وقت مضى. اختر تاريخاً ووقتاً قادمين.");
+      else if (reason.includes("dentists cannot book appointments with themselves")) setBookingError("لا يمكنك حجز موعد مع نفسك من حساب الطبيب.");
       else if (reason.includes("not available for booking")) setBookingError("الطبيب أو العيادة غير متاحين للحجز حالياً.");
       else setBookingError("تعذر إرسال طلب الحجز: " + insertError.message);
     }
