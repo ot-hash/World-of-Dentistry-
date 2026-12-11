@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { Camera, LogOut, MoreVertical, UserRound, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
-type Props = { role: "patient" | "dentist"; userId: string; fullName: string; avatarUrl?: string | null };
+type Props = { role: "patient" | "dentist" | "admin"; userId: string; fullName: string; avatarUrl?: string | null; onCleanup?: () => void };
 
-export default function ProfileSettingsMenu({ role, userId, fullName, avatarUrl }: Props) {
+export default function ProfileSettingsMenu({ role, userId, fullName, avatarUrl, onCleanup }: Props) {
   const navigate = useNavigate();
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -77,6 +77,7 @@ export default function ProfileSettingsMenu({ role, userId, fullName, avatarUrl 
     {open && <div className="absolute left-0 top-12 z-[80] w-52 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
       <button onClick={() => { setMode("view"); setOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-700 hover:bg-teal-50"><UserRound size={17}/> الملف الشخصي</button>
       <button onClick={() => { setMode("edit"); setOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-700 hover:bg-teal-50"><Camera size={17}/> تعديل الاسم والصورة</button>
+      {role === "admin" && onCleanup && <button onClick={() => { setOpen(false); onCleanup(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-amber-800 hover:bg-amber-50"><UserRound size={17}/> تنظيف سجلات الرفض</button>}
       <button onClick={() => void logout()} disabled={busy} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-rose-700 hover:bg-rose-50"><LogOut size={17}/> تسجيل الخروج</button>
     </div>}
     {mode && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true">
@@ -84,7 +85,7 @@ export default function ProfileSettingsMenu({ role, userId, fullName, avatarUrl 
         <div className="mb-5 flex items-center justify-between"><h2 className="text-xl font-black text-slate-900">{mode === "view" ? "الملف الشخصي" : "تعديل الملف الشخصي"}</h2><button onClick={() => { setMode(null); setError(""); }} aria-label="إغلاق" className="rounded-xl p-2 hover:bg-slate-100"><X size={19}/></button></div>
         {mode === "view" ? <div className="text-center">
           {preview ? <img src={preview} alt="الصورة الشخصية" className="mx-auto h-24 w-24 rounded-full object-cover ring-4 ring-teal-50"/> : <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-teal-50 text-3xl font-black text-teal-800">{(fullName || "م").trim().charAt(0)}</div>}
-          <h3 className="mt-4 text-lg font-black">{fullName || "لم يحدد الاسم"}</h3><p className="mt-1 text-sm text-slate-500">{role === "dentist" ? "حساب طبيب" : "حساب مريض"}</p>
+          <h3 className="mt-4 text-lg font-black">{fullName || "لم يحدد الاسم"}</h3><p className="mt-1 text-sm text-slate-500">{role === "dentist" ? "حساب طبيب" : role === "admin" ? "مدير المنصة" : "حساب مريض"}</p>
           <button onClick={() => setMode("edit")} className="mt-5 w-full rounded-xl bg-teal-700 py-3 font-bold text-white">تعديل الملف الشخصي</button>
         </div> : <form onSubmit={save} className="space-y-4">
           <div className="flex flex-col items-center gap-3">
