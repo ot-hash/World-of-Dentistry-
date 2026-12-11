@@ -290,6 +290,13 @@ export default function DentistRegistration() {
         contentType: receiptFile.type, upsert: false
       });
       if (uploadError) throw uploadError;
+      let profilePhotoPath: string | null = null;
+      if (profilePhoto) {
+        const photoExt = profilePhoto.type === "image/png" ? "png" : profilePhoto.type === "image/webp" ? "webp" : "jpg";
+        profilePhotoPath = `${activeUserId}/${createReceiptId()}.${photoExt}`;
+        const { error: photoUploadError } = await supabase.storage.from("profile-photos").upload(profilePhotoPath, profilePhoto, { contentType: profilePhoto.type, upsert: false });
+        if (photoUploadError) throw photoUploadError;
+      }
       failedStep = "التحقق الآمن من إيصال الدفع وإرسال طلب الطبيب";
       const { data: receiptResult, error: receiptError } = await supabase.functions.invoke("submit-payment-receipt", {
         body: {
@@ -300,7 +307,8 @@ export default function DentistRegistration() {
             specialty: (specialty === "تخصص آخر" ? customSpecialty : specialty).trim(),
             clinic_name: clinicName.trim(), clinic_city: clinicCity.trim(), bio: bio.trim() || null,
             contact_email: normalizedEmail, contact_phone: normalizedPhone,
-            payment_method: paymentMethod, payment_reference: paymentReference.trim() || null
+            payment_method: paymentMethod, payment_reference: paymentReference.trim() || null,
+            profile_photo_path: profilePhotoPath
           }
         }
       });
@@ -314,18 +322,6 @@ export default function DentistRegistration() {
           message = "انقطع الاتصال قبل تأكيد نتيجة الطلب. احتفظنا بالإيصال لتجنب حذف ملف ربما تم ربطه بطلب. سجل الدخول وتحقق من حالة الطلب قبل إعادة الإرسال.";
         }
         throw new Error(message);
-      }
-      if (profilePhoto && receiptResult?.application_id) {
-        const photoExt = profilePhoto.type === "image/png" ? "png" : profilePhoto.type === "image/webp" ? "webp" : "jpg";
-        const photoPath = `${activeUserId}/${createReceiptId()}.${photoExt}`;
-        const { error: photoUploadError } = await supabase.storage.from("profile-photos").upload(photoPath, profilePhoto, { contentType: profilePhoto.type, upsert: false });
-        if (photoUploadError) throw photoUploadError;
-        const { data: photoUrl } = supabase.storage.from("profile-photos").getPublicUrl(photoPath);
-        const [{ error: applicationPhotoError }, { error: profilePhotoError }] = await Promise.all([
-          supabase.from("dentist_applications").update({ image_url: photoUrl.publicUrl }).eq("id", receiptResult.application_id).eq("user_id", activeUserId),
-          supabase.from("profiles").update({ avatar_url: photoUrl.publicUrl }).eq("id", activeUserId),
-        ]);
-        if (applicationPhotoError || profilePhotoError) throw applicationPhotoError || profilePhotoError;
       }
       localStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(DRAFT_KEY);
