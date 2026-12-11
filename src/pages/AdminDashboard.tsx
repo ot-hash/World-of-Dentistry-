@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import {
   Activity, Building2, CalendarDays, CheckCircle2, ChevronRight, Clock3, CreditCard,
-  LogOut, Search, ShieldCheck, Stethoscope, Users, RefreshCw,
+  Search, ShieldCheck, Stethoscope, Users, RefreshCw,
   LayoutDashboard, Bell, Eye, UserRound, MapPin
 } from "lucide-react";
 import ConfirmationDialog from "../components/ConfirmationDialog";
@@ -297,10 +297,6 @@ export default function AdminDashboard() {
       setBusyId("");
     }
     await reviewDentistApplication(item, true);
-  }
-  async function logout() {
-    const { error: e } = await supabase.auth.signOut();
-    if (e) setError(e.message); else navigate("/login",{replace:true});
   }
 
   const tabs: {id:Tab;label:string;icon:typeof LayoutDashboard}[] = [
