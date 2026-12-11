@@ -210,29 +210,38 @@ export default function AdminDashboard() {
   }
   async function reviewDentistApplication(item: DentistApplication, approve: boolean) {
     setBusyId(item.id); setError(""); setSuccess("");
-    const { error: reviewError } = await supabase.rpc("review_dentist_application", {
-      p_application_id: item.id,
-      p_approve: approve
+    const { data: reviewResult, error: reviewError } = await supabase.functions.invoke("review-dentist-application", {
+      body: { application_id: item.id, approve }
     });
-    if (reviewError) {
-      setError(reviewError.message.includes("approved_subscription_payment_required")
-        ? "تعذر إكمال اعتماد الطبيب لأن تأكيد الدفع لم يكتمل. تحقق من حالة الطلب ثم أعد المحاولة."
-        : "تعذر مراجعة طلب الطبيب: " + reviewError.message);
-    } else {
+    if (reviewError || !reviewResult?.success) {
+      setError("تعذر مراجعة طلب الطبيب: " + (reviewResult?.message || reviewError?.message || "حدث خطأ غير متوقع."));
+    } else if (approve) {
       const applicationCheck = await supabase.from("dentist_applications").select("status,clinic_id").eq("id", item.id).maybeSingle();
       const [dentistCheck, clinicCheck] = await Promise.all([
         supabase.from("dentists").select("id,is_approved,is_active,clinic_id").eq("user_id", item.user_id).maybeSingle(),
-        supabase.from("clinics").select("id,is_active").eq("id", applicationCheck.data?.clinic_id || item.clinic_id || "00000000-0000-0000-0000-000000000000").maybeSingle()
+        supabase.from("clinics").select("id,is_active,is_registration_draft,owner_user_id").eq("id", applicationCheck.data?.clinic_id || item.clinic_id || "00000000-0000-0000-0000-000000000000").maybeSingle()
       ]);
-      const expectedStatus = approve ? "approved" : "rejected";
-      if (applicationCheck.error || applicationCheck.data?.status !== expectedStatus) {
-        setError("أعاد النظام نتيجة غير مؤكدة: حالة طلب الطبيب لم تُحفظ كما ينبغي. راجع قاعدة البيانات قبل إعادة الضغط.");
-      } else if (approve && (!dentistCheck.data?.is_approved || !dentistCheck.data?.is_active || dentistCheck.data?.clinic_id !== applicationCheck.data?.clinic_id || clinicCheck.error || !clinicCheck.data)) {
-        setError("تم تحديث الطلب، لكن تعذر التحقق من ملف الطبيب أو ربطه بالعيادة. أوقفنا رسالة النجاح حتى تتم مراجعة البيانات.");
-      } else if (approve && clinicCheck.data && !clinicCheck.data.is_active) {
-        setSuccess("تم اعتماد الطبيب وربطه بالعيادة، مع إبقاء العيادة مخفية حسب إعدادات المدير. لن يكون الحجز متاحاً حتى إعادة تفعيلها.");
+      if (applicationCheck.error || applicationCheck.data?.status !== "approved" ||
+          !dentistCheck.data?.is_approved || !dentistCheck.data?.is_active ||
+          dentistCheck.data?.clinic_id !== applicationCheck.data?.clinic_id ||
+          clinicCheck.error || !clinicCheck.data || clinicCheck.data.is_registration_draft ||
+          clinicCheck.data.owner_user_id !== item.user_id) {
+        setError("تم تنفيذ المراجعة لكن تعذر التحقق من اكتمال اعتماد الطبيب وربطه بالعيادة. راجع البيانات قبل المتابعة.");
       } else {
-        setSuccess(approve ? "تم اعتماد الطبيب والتحقق من حفظ الطلب وتفعيل ملفه وربطه بالعيادة." : "تم رفض طلب انضمام الطبيب وتثبيت القرار.");
+        setSuccess("تم اعتماد الطبيب والتحقق من حفظ ملفه وربطه بالعيادة.");
+      }
+    } else {
+      const [applicationCheck, paymentsCheck, profileCheck] = await Promise.all([
+        supabase.from("dentist_applications").select("id").eq("user_id", item.user_id),
+        supabase.from("subscription_payment_requests").select("id").eq("submitted_by", item.user_id),
+        supabase.from("profiles").select("role,full_name,phone,avatar_url").eq("id", item.user_id).maybeSingle()
+      ]);
+      if (applicationCheck.error || paymentsCheck.error || profileCheck.error ||
+          (applicationCheck.data || []).length > 0 || (paymentsCheck.data || []).length > 0 ||
+          profileCheck.data?.role !== "dentist" || profileCheck.data.full_name || profileCheck.data.phone || profileCheck.data.avatar_url) {
+        setError("لم يكتمل تنظيف بيانات طلب الرفض كما ينبغي. أوقفنا رسالة النجاح حتى تتم مراجعة الحساب.");
+      } else {
+        setSuccess("تم رفض الطلب وحذف بيانات الطبيب والعيادة والإيصالات والصور. احتفظ النظام بحساب الدخول فقط.");
       }
     }
     await load(); setBusyId("");
