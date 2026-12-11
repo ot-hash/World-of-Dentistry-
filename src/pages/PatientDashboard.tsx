@@ -7,8 +7,9 @@ import {
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import ConfirmationDialog from "../components/ConfirmationDialog";
+import ProfileSettingsMenu from "../components/ProfileSettingsMenu";
 
-type Profile = { id: string; full_name: string | null; phone: string | null; role: string };
+type Profile = { id: string; full_name: string | null; phone: string | null; role: string; avatar_url?: string | null };
 type Appointment = {
   id: string; patient_id: string; dentist_id: string; clinic_id: string;
   appointment_date: string; appointment_time: string; status: string | null;
@@ -87,7 +88,7 @@ export default function PatientDashboard() {
     const id = auth.user.id;
     setUserId(id);
     const [profileResult, appointmentResult, archiveResult] = await Promise.all([
-      supabase.from("profiles").select("id,full_name,phone,role").eq("id", id).maybeSingle(),
+      supabase.from("profiles").select("id,full_name,phone,role,avatar_url").eq("id", id).maybeSingle(),
       supabase.from("appointments")
         .select("id,patient_id,dentist_id,clinic_id,appointment_date,appointment_time,status,notes,created_at")
         .eq("patient_id", id).order("appointment_date", { ascending: false }).order("appointment_time", { ascending: false }).limit(100),
@@ -284,7 +285,7 @@ export default function PatientDashboard() {
                   </div></div>)}</div>
               </div>}
             </div>
-            <button onClick={() => void logout()} disabled={loggingOut} className="flex h-10 items-center gap-2 rounded-xl border border-rose-100 bg-rose-50 px-3 text-sm font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"><LogOut size={16} /><span className="hidden sm:inline">{loggingOut ? "..." : "خروج"}</span></button>
+            <ProfileSettingsMenu role="patient" userId={userId} fullName={profile?.full_name || ""} avatarUrl={profile?.avatar_url} />
           </div>
         </div>
       </header>
