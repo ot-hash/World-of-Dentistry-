@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import ConfirmationDialog from "../components/ConfirmationDialog";
+import ProfileSettingsMenu from "../components/ProfileSettingsMenu";
 import { Bell, X, CalendarDays, Clock3, Trash2, Plus, Timer, CheckCircle2, XCircle, CalendarClock, Archive, RotateCcw } from "lucide-react";
 
 type Schedule = {
@@ -98,6 +99,7 @@ export default function DentistSchedule() {
   const [userId, setUserId] = useState("");
   const [dentistId, setDentistId] = useState("");
   const [dentistName, setDentistName] = useState("");
+  const [dentistAvatar, setDentistAvatar] = useState<string | null>(null);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -163,7 +165,7 @@ export default function DentistSchedule() {
 
     const { data: dentist, error: dentistError } = await supabase
       .from("dentists")
-      .select("id,full_name")
+      .select("id,full_name,image_url")
       .eq("user_id", authData.user.id)
       .eq("is_approved", true)
       .maybeSingle();
@@ -176,6 +178,7 @@ export default function DentistSchedule() {
 
     setDentistId(dentist.id);
     setDentistName(dentist.full_name);
+    setDentistAvatar(dentist.image_url || null);
 
     const { data: appointmentRows, error: appointmentError } = await supabase
       .from("appointments")
@@ -528,13 +531,7 @@ export default function DentistSchedule() {
               )}
             </div>
 
-            <button
-              onClick={() => setConfirmation({ title: "تسجيل الخروج", message: "هل أنت متأكد من تسجيل الخروج من حساب الطبيب؟", confirmLabel: "نعم، تسجيل الخروج", tone: "danger", action: () => { setConfirmation(null); void handleLogout(); } })}
-              disabled={loggingOut}
-              className="rounded-xl bg-red-50 border border-red-100 text-red-700 px-3 py-2 text-sm font-bold hover:bg-red-100 disabled:opacity-50"
-            >
-              {loggingOut ? "..." : "تسجيل الخروج"}
-            </button>
+            <ProfileSettingsMenu role="dentist" userId={userId} fullName={dentistName} avatarUrl={dentistAvatar} />
           </div>
         </div>
       </header>
