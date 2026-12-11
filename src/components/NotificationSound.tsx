@@ -1,13 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Volume2, VolumeX } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase";
 
 export default function NotificationSound() {
-  const [enabled,setEnabled] = useState(() => {
-    try { return localStorage.getItem("dw-notification-sound") === "on"; } catch { return false; }
-  });
-  const audioRef = useRef<AudioContext | null>(null);
-
   function ensureAudio() {
     if (typeof window === "undefined") return null;
     const Ctx = window.AudioContext;
@@ -61,16 +55,5 @@ export default function NotificationSound() {
     };
   }, []);
 
-  function toggle() {
-    const next = !enabled;
-    setEnabled(next);
-    try { localStorage.setItem("dw-notification-sound",next?"on":"off"); } catch { /* no-op */ }
-    if (next) playTone();
-  }
-
-  return <button type="button" onClick={toggle} aria-label={enabled?"كتم صوت الإشعارات":"تفعيل صوت الإشعارات"} title={enabled?"صوت الإشعارات يعمل":"تفعيل صوت الإشعارات"}
-    className="fixed bottom-4 left-4 z-[80] inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/95 px-3 py-2 text-xs font-extrabold text-slate-700 shadow-lg backdrop-blur hover:border-teal-300">
-    {enabled?<Volume2 size={17} className="text-teal-700"/>:<VolumeX size={17} className="text-slate-500"/>}
-    {enabled?"الصوت يعمل":"تفعيل الصوت"}
-  </button>;
+  return null;
 }
