@@ -55,7 +55,9 @@ export default function DentistRegistration() {
   const location = useLocation();
   const resumeMode = new URLSearchParams(location.search).get("resume");
   const isEmailConfirmationReturn = resumeMode === "confirmation";
-  const shouldRestoreDraft = isEmailConfirmationReturn || resumeMode === "existing-account";
+  // Restore saved form data only for the exact email-confirmation flow.
+  // A rejected applicant starting over must receive a clean form.
+  const shouldRestoreDraft = isEmailConfirmationReturn;
   const requestedDraftId = new URLSearchParams(location.search).get("draftId") || "";
   const [userId, setUserId] = useState("");
   const [accountEmail, setAccountEmail] = useState("");
@@ -178,9 +180,7 @@ export default function DentistRegistration() {
         setEmail(draft.email || user.email || "");
         setPhone(draft.phone || "");
         localStorage.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now(), draftId: matchedDraftId, draft }));
-        setSuccess(isEmailConfirmationReturn
-          ? "تم التحقق من بريدك واستعادة طلب التسجيل المرتبط بهذا الرابط. راجع بياناتك وأعد إرفاق إيصال التحويل ثم أرسل الطلب."
-          : "استعدنا بيانات التسجيل المرتبطة بحسابك. راجعها وأعد إرفاق إيصال التحويل ثم أرسل الطلب.");
+        setSuccess("تم التحقق من بريدك واستعادة طلب التسجيل المرتبط بهذا الرابط. راجع بياناتك وأعد إرفاق إيصال التحويل ثم أرسل الطلب.");
       }
 
       // On an email-confirmation return, do not attach an unrelated existing
