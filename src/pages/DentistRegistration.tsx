@@ -284,19 +284,35 @@ export default function DentistRegistration() {
         p_clinic_name: clinicName.trim(), p_city: clinicCity.trim(), p_phone: normalizedPhone
       });
       if (clinicError || !clinicId) throw clinicError || new Error("تعذر تجهيز ملف العيادة.");
+
+      // The clinic RPC reuses this user's existing draft clinic, so retries do not
+      // create duplicate clinics after a later upload/network failure.
+      failedStep = "رفع إيصال الدفع";
       const extension = receiptFile.type === "application/pdf" ? "pdf" : receiptFile.type === "image/png" ? "png" : receiptFile.type === "image/webp" ? "webp" : "jpg";
       const receiptPath = `${clinicId}/${activeUserId}/${createReceiptId()}.${extension}`;
       const { error: uploadError } = await supabase.storage.from("subscription-receipts").upload(receiptPath, receiptFile, {
         contentType: receiptFile.type, upsert: false
       });
       if (uploadError) throw uploadError;
+
+      // A profile photo is optional: a transient network/storage failure must
+      // never block the dentist application or the required payment receipt.
       let profilePhotoPath: string | null = null;
       if (profilePhoto) {
-        const photoExt = profilePhoto.type === "image/png" ? "png" : profilePhoto.type === "image/webp" ? "webp" : "jpg";
-        profilePhotoPath = `${activeUserId}/${createReceiptId()}.${photoExt}`;
-        const { error: photoUploadError } = await supabase.storage.from("profile-photos").upload(profilePhotoPath, profilePhoto, { contentType: profilePhoto.type, upsert: false });
-        if (photoUploadError) throw photoUploadError;
+        failedStep = "رفع الصورة الشخصية الاختيارية";
+        try {
+          const photoExt = profilePhoto.type === "image/png" ? "png" : profilePhoto.type === "image/webp" ? "webp" : "jpg";
+          const candidatePhotoPath = `${activeUserId}/${createReceiptId()}.${photoExt}`;
+          const { error: photoUploadError } = await supabase.storage.from("profile-photos").upload(candidatePhotoPath, profilePhoto, {
+            contentType: profilePhoto.type, upsert: false
+          });
+          if (!photoUploadError) profilePhotoPath = candidatePhotoPath;
+          // Ignore an optional photo upload error and continue without the photo.
+        } catch {
+          profilePhotoPath = null;
+        }
       }
+
       failedStep = "التحقق الآمن من إيصال الدفع وإرسال طلب الطبيب";
       const { data: receiptResult, error: receiptError } = await supabase.functions.invoke("submit-payment-receipt", {
         body: {
