@@ -14,8 +14,8 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   useEffect(() => {
     let active = true;
 
-    async function verify() {
-      setState("loading");
+    async function verify(showLoading = false) {
+      if (showLoading) setState("loading");
       const { data: auth, error: authError } = await supabase.auth.getUser();
       if (!active) return;
       if (authError || !auth.user) {
@@ -27,7 +27,6 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
         .from("dentist_applications")
         .select("id,status")
         .eq("user_id", auth.user.id)
-        .in("status", ["pending", "rejected"])
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -37,12 +36,18 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
         setState("error");
         return;
       }
-      setState(application ? "pending" : "allowed");
+      setState(application && ["pending", "rejected"].includes(application.status) ? "pending" : "allowed");
     }
 
-    void verify();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      void verify();
+    void verify(true);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      // Token refreshes are routine and must not restart route loading or
+      // create a redirect loop for an already approved dentist.
+      if (event === "SIGNED_OUT") {
+        if (active) setState("denied");
+      } else if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+        void verify(false);
+      }
     });
 
     return () => {
