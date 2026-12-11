@@ -32,6 +32,19 @@ export default function ClinicDetails() {
   const [booking, setBooking] = useState(false);
   const [bookingMessage, setBookingMessage] = useState("");
   const [bookingError, setBookingError] = useState("");
+  const [ownDentistId, setOwnDentistId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    async function loadOwnDentist() {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      const { data } = await supabase.from("dentists").select("id").eq("user_id", auth.user.id).eq("is_approved", true).maybeSingle();
+      if (active) setOwnDentistId(data?.id || null);
+    }
+    void loadOwnDentist();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     async function loadClinic() {
@@ -90,6 +103,7 @@ export default function ClinicDetails() {
   async function submitBooking(event: FormEvent) {
     event.preventDefault(); setBookingError(""); setBookingMessage("");
     if (!bookingDentist || !clinic || !selectedTime) { setBookingError("اختر الطبيب والموعد أولاً."); return; }
+    if (ownDentistId && bookingDentist === ownDentistId) { setBookingError("لا يمكنك حجز موعد مع نفسك من حساب الطبيب."); return; }
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || !authData.user) {
       navigate("/login", { state: { from: `/clinic/${clinic.id}` } });
@@ -133,8 +147,8 @@ export default function ClinicDetails() {
           {dentists.length === 0 ? <div className="bg-white border rounded-2xl p-8 text-center text-slate-500">لا يوجد أطباء معتمدون مسجلون في هذه العيادة حالياً.</div> : <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">{dentists.map((dentist) => <article key={dentist.id} className="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
             <div className="flex gap-4 items-center">{dentist.image_url ? <img src={dentist.image_url} alt={dentist.full_name} className="w-20 h-20 rounded-2xl object-cover" /> : <div className="w-20 h-20 rounded-2xl bg-teal-50 flex items-center justify-center text-4xl">👨‍⚕️</div>}<div className="min-w-0"><h3 className="font-black text-lg">{dentist.full_name}</h3><p className="text-teal-700 font-semibold mt-1">{dentist.specialty || "طبيب أسنان"}</p></div></div>
             {dentist.bio && <p className="text-sm text-slate-500 mt-4 leading-7">{dentist.bio}</p>}
-            <button onClick={() => { setBookingDentist(bookingDentist === dentist.id ? null : dentist.id); setBookingMessage(""); setBookingError(""); }} className="w-full mt-5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white py-3 font-extrabold shadow-sm">{bookingDentist === dentist.id ? "إغلاق الحجز" : "احجز موعدك مع الطبيب"}</button>
-            {bookingDentist === dentist.id && <form onSubmit={(event) => void submitBooking(event)} className="mt-5 border-t pt-5 space-y-4">
+            <button disabled={!!ownDentistId && ownDentistId === dentist.id} onClick={() => { setBookingDentist(bookingDentist === dentist.id ? null : dentist.id); setBookingMessage(""); setBookingError(""); }} className="w-full mt-5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white py-3 font-extrabold shadow-sm disabled:cursor-not-allowed disabled:bg-slate-300">{ownDentistId === dentist.id ? "هذه عيادتك — الحجز الذاتي غير متاح" : bookingDentist === dentist.id ? "إغلاق الحجز" : "احجز موعدك مع الطبيب"}</button>
+            {bookingDentist === dentist.id && ownDentistId !== dentist.id && <form onSubmit={(event) => void submitBooking(event)} className="mt-5 border-t pt-5 space-y-4">
               <div className="rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50 to-cyan-50 p-4"><div className="flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-teal-700 shadow-sm"><CalendarDays size={18}/></span><div><p className="text-xs font-extrabold text-teal-700">موعد زيارتك</p><p className="mt-1 text-base font-black text-teal-950">{formatArabicDate(date)}</p></div></div><label className="mt-4 block text-sm font-extrabold text-slate-700">اختر تاريخ الزيارة<span className="dw-picker-field mt-2"><CalendarDays className="dw-picker-icon text-teal-700" size={20}/><input aria-label="تاريخ الزيارة" type="date" min={todayString()} value={date} onChange={(e) => setDate(e.target.value)} className="dw-native-picker" required /></span></label><p className="mt-2 text-xs leading-5 text-teal-800">ستظهر لك الأوقات المتاحة حسب جدول الطبيب في اليوم الذي تختاره.</p></div>
               {slotsLoading ? <p className="text-sm text-slate-500 py-4">جاري البحث عن الأوقات المتاحة...</p> : schedules.length === 0 ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">لا توجد ساعات عمل مسجلة لهذا الطبيب في اليوم المختار. جرّب يوماً آخر.</p> : slots.length === 0 ? <p className="text-sm text-slate-500">لا توجد مواعيد متاحة في هذا اليوم.</p> : <div><p className="text-sm font-bold mb-1">الأوقات المتاحة ليوم {days[new Date(date + "T12:00:00").getDay()]}</p><p className="text-xs text-slate-500 mb-3">{formatArabicDate(date)}</p><div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{slots.map((slot) => <button type="button" key={slot.time} disabled={!slot.available} onClick={() => setSelectedTime(slot.time)} className={`rounded-xl border px-2 py-3 text-sm font-bold transition ${selectedTime === slot.time ? "border-teal-700 bg-teal-700 text-white" : slot.available ? "border-teal-100 bg-teal-50 text-teal-800 hover:border-teal-500" : "border-slate-100 bg-slate-100 text-slate-300 line-through cursor-not-allowed"}`}>{formatArabicTime(slot.time)}</button>)}</div></div>}
               <label className="block text-sm font-bold">ملاحظات للطبيب (اختياري)<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={500} placeholder="اكتب أي تفاصيل تساعد الطبيب..." className="mt-2 block w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-teal-600" /></label>
