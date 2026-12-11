@@ -47,6 +47,28 @@ export default function DentistApplicationStatus() {
           return;
         }
         if (!data) {
+          // Rejected applications are intentionally purged after review, while the
+          // Auth account remains reusable. role=dentist marks this account as a
+          // previously rejected dentist, so restore the rejection guidance instead
+          // of showing the misleading "account not linked" state.
+          const { data: profile, error: profileError } = await supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", auth.user.id)
+            .maybeSingle();
+
+          if (!active) return;
+          if (profileError) {
+            setError("تعذر التحقق من حالة حسابك: " + profileError.message);
+            setLoading(false);
+            return;
+          }
+          if (profile?.role === "dentist") {
+            setApplication({ id: "", full_name: "", status: "rejected", admin_note: null });
+            setError("");
+            setLoading(false);
+            return;
+          }
           redirecting.current = true;
           navigate("/register-dentist", { replace: true });
           return;
