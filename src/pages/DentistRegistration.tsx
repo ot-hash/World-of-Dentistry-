@@ -89,6 +89,7 @@ export default function DentistRegistration() {
   const [paymentMethod, setPaymentMethod] = useState("تحويل مصرفي");
   const [paymentReference, setPaymentReference] = useState("");
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
   const [existingApplicationStatus, setExistingApplicationStatus] = useState<string | null>(null);
   const [existingPaymentStatus, setExistingPaymentStatus] = useState<string | null>(null);
 
@@ -314,6 +315,18 @@ export default function DentistRegistration() {
         }
         throw new Error(message);
       }
+      if (profilePhoto && receiptResult?.application_id) {
+        const photoExt = profilePhoto.type === "image/png" ? "png" : profilePhoto.type === "image/webp" ? "webp" : "jpg";
+        const photoPath = `${activeUserId}/${createReceiptId()}.${photoExt}`;
+        const { error: photoUploadError } = await supabase.storage.from("profile-photos").upload(photoPath, profilePhoto, { contentType: profilePhoto.type, upsert: false });
+        if (photoUploadError) throw photoUploadError;
+        const { data: photoUrl } = supabase.storage.from("profile-photos").getPublicUrl(photoPath);
+        const [{ error: applicationPhotoError }, { error: profilePhotoError }] = await Promise.all([
+          supabase.from("dentist_applications").update({ image_url: photoUrl.publicUrl }).eq("id", receiptResult.application_id).eq("user_id", activeUserId),
+          supabase.from("profiles").update({ avatar_url: photoUrl.publicUrl }).eq("id", activeUserId),
+        ]);
+        if (applicationPhotoError || profilePhotoError) throw applicationPhotoError || profilePhotoError;
+      }
       localStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(DRAFT_KEY);
       // Clear the temporary auth metadata only after the application is safely saved.
@@ -400,6 +413,10 @@ export default function DentistRegistration() {
                 </label>
               </div>
               <p className="mt-4 rounded-xl border border-teal-100 bg-teal-50 p-3 text-xs leading-6 text-teal-900">إذا كانت العيادة مسجلة بالفعل فستربط الإدارة طلبك بها. وإذا لم تكن موجودة، ستنشئها الإدارة وتراجعها قبل إظهارها للمرضى.</p>
+              <label className="mt-4 block text-sm font-bold">الصورة الشخصية (اختياري)
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file=e.target.files?.[0]||null; if(file && (!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>5*1024*1024)){setError("الصورة الشخصية يجب أن تكون JPG أو PNG أو WEBP وبحجم لا يتجاوز 5 ميغابايت.");setProfilePhoto(null);return;} setError("");setProfilePhoto(file); }} className="mt-2 w-full rounded-xl border bg-white p-3 text-sm"/>
+                <span className="mt-1 block text-xs font-normal text-slate-500">يمكنك إضافة صورتك الآن أو لاحقاً من إعدادات الملف الشخصي.</span>
+              </label>
               <label className="mt-4 block text-sm font-bold">نبذة مهنية
                 <textarea rows={4} maxLength={1000} value={bio} onChange={(e) => setBio(e.target.value)} className="mt-2 w-full rounded-xl border p-3" placeholder="الخبرة والخدمات التي تقدمها (اختياري)"/>
               </label>
