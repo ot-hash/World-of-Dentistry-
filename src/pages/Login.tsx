@@ -128,7 +128,8 @@ export default function Login() {
         if (applicationError) throw applicationError;
         // Keep pending and rejected dentist accounts in the dentist application flow.
         if (latestApplication) { navigate("/dentist/status", { replace: true }); return; }
-        if (returnToDentistRegistration) { navigate("/register-dentist?resume=existing-account"); return; }
+        // A rejected dentist keeps the same Auth account; after the rejection data is purged, role=dentist lets them restart with the same email/password.
+        if (profile?.role === "dentist" || returnToDentistRegistration) { navigate("/register-dentist?resume=existing-account"); return; }
         navigate("/appointments");
       }
     } catch (err) {
