@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase";
 
 export default function NotificationSound() {
+  const audioRef = useRef<AudioContext | null>(null);
+
   function ensureAudio() {
     if (typeof window === "undefined") return null;
     const Ctx = window.AudioContext;
