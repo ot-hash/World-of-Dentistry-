@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity, Bell, CalendarDays, CheckCircle2, Clock3, Heart,
   LogOut, MapPin, Search, Settings2, ShieldCheck, Sparkles,
@@ -18,7 +18,7 @@ type Appointment = {
 };
 type Clinic = { id: string; name: string; city: string; address: string | null };
 type Dentist = { id: string; full_name: string; specialty: string | null; clinic_id: string | null };
-type Notification = { id: string; title: string; message: string; type: string; appointment_id: string | null; is_read: boolean; created_at: string };
+type Notification = { id: string; title: string; message: string; type: string; appointment_id: string | null; metadata?: Record<string, unknown> | null; is_read: boolean; created_at: string };
 
 const statusInfo: Record<string, { label: string; className: string; icon: typeof Clock3 }> = {
   pending: { label: "بانتظار التأكيد", className: "bg-amber-50 text-amber-700 ring-amber-200", icon: Clock3 },
@@ -45,6 +45,7 @@ const formatTime = (value: string) => {
 
 export default function PatientDashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [userId, setUserId] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -72,7 +73,7 @@ export default function PatientDashboard() {
 
   const loadNotifications = useCallback(async (id: string) => {
     const { data, error: loadError } = await supabase.from("notifications")
-      .select("id,title,message,type,appointment_id,is_read,created_at")
+      .select("id,title,message,type,appointment_id,metadata,is_read,created_at")
       .eq("user_id", id).order("created_at", { ascending: false }).limit(30);
     if (!loadError) { setNotifications((data || []) as Notification[]); setSelectedNotifications(current => current.filter(id => (data || []).some((item: any) => item.id === id))); }
   }, []);
@@ -205,6 +206,11 @@ export default function PatientDashboard() {
     if (!item.is_read) await markRead(item);
     setShowNotifications(false);
     if (item.type.startsWith("subscription_")) { navigate("/clinic-portal"); return; }
+    if (item.type.startsWith("support_ticket")) {
+      const ticketId = String(item.metadata?.ticket_id || "");
+      navigate("/appointments?section=support" + (ticketId ? "&ticket_id=" + encodeURIComponent(ticketId) : ""));
+      return;
+    }
     if (item.type === "chat_message" && item.appointment_id) { navigate("/chat/" + item.appointment_id); return; }
     if (item.appointment_id) { navigate("/appointments#appointment-" + item.appointment_id); return; }
     navigate("/appointments");
@@ -341,7 +347,7 @@ export default function PatientDashboard() {
           </aside>
         </div>
       </div>
-      <SupportCenter role="patient" />
+      <SupportCenter role="patient" initialTicketId={new URLSearchParams(location.search).get("ticket_id")} />
       <ConfirmationDialog open={!!notificationConfirmation} title={notificationConfirmation?.title || ""} message={notificationConfirmation?.message || ""} confirmLabel={notificationConfirmation?.confirmLabel} tone="danger" busy={notificationBusy} onConfirm={() => notificationConfirmation?.action()} onCancel={() => setNotificationConfirmation(null)} />
       <ConfirmationDialog open={!!cancelAppointmentTarget} title="تأكيد إلغاء الحجز" message="هل تريد إلغاء هذا الموعد؟ سيتم إشعار الطبيب بتغيير الحالة." confirmLabel="نعم، إلغاء الموعد" tone="danger" busy={!!appointmentActionBusy} onConfirm={() => { if (cancelAppointmentTarget) void updatePatientAppointment(cancelAppointmentTarget, "cancelled"); }} onCancel={() => setCancelAppointmentTarget(null)} />
       <ConfirmationDialog open={showLogoutConfirmation} title="تسجيل الخروج" message="هل أنت متأكد من تسجيل الخروج من حسابك؟" confirmLabel="نعم، تسجيل الخروج" tone="danger" busy={loggingOut} onConfirm={() => { setShowLogoutConfirmation(false); void logout(); }} onCancel={() => setShowLogoutConfirmation(false)} />
