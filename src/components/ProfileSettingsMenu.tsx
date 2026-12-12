@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { useNavigate } from "react-router-dom";
 import { Camera, LogOut, MoreVertical, UserRound, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import PushNotificationManager from "./PushNotificationManager";
 
 type Props = { role: "patient" | "dentist" | "admin"; userId: string; fullName: string; avatarUrl?: string | null; onCleanup?: () => void };
 
@@ -77,6 +78,7 @@ export default function ProfileSettingsMenu({ role, userId, fullName, avatarUrl,
     {open && <div className="absolute left-0 top-12 z-[80] w-52 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
       <button onClick={() => { setMode("view"); setOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-700 hover:bg-teal-50"><UserRound size={17}/> الملف الشخصي</button>
       <button onClick={() => { setMode("edit"); setOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-slate-700 hover:bg-teal-50"><Camera size={17}/> تعديل الاسم والصورة</button>
+      <PushNotificationManager inMenu />
       {role === "admin" && onCleanup && <button onClick={() => { setOpen(false); onCleanup(); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-amber-800 hover:bg-amber-50"><UserRound size={17}/> تنظيف سجلات الرفض</button>}
       <button onClick={() => void logout()} disabled={busy} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-rose-700 hover:bg-rose-50"><LogOut size={17}/> تسجيل الخروج</button>
     </div>}
