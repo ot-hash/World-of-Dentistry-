@@ -115,6 +115,12 @@ export default function Login() {
         });
 
         if (!result.session) {
+          const alreadyRegistered = !!result.user && Array.isArray(result.user.identities) && result.user.identities.length === 0;
+          if (alreadyRegistered) {
+            setConfirmationPending(false);
+            setSuccess("هذا البريد مرتبط بحساب موجود بالفعل؛ لم يتم إنشاء حساب جديد ولم نرسل رسالة تأكيد جديدة. سجّل الدخول أو استخدم «نسيت كلمة المرور؟» إذا كان الحساب لك.");
+            return;
+          }
           setConfirmationPending(true);
           setResendCountdown(60);
           setSuccess("تم إنشاء الحساب. أرسلنا طلب تأكيد البريد الإلكتروني؛ افحص الوارد والرسائل غير المرغوب فيها. يمكنك طلب رسالة أخرى بعد انتهاء المؤقت.");
