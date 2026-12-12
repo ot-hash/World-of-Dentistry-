@@ -120,12 +120,14 @@ Deno.serve(async (req: Request) => {
         sent += 1;
       } catch (error) {
         const statusCode = Number((error as { statusCode?: number })?.statusCode || 0);
-        if (statusCode === 404 || statusCode === 410) {
+        if (statusCode === 404 || statusCode === 410 || statusCode === 403) {
           const { error: deleteError } = await admin.from("push_subscriptions").delete().eq("id", row.id);
           if (!deleteError) removed += 1;
+          console.warn("Removed expired or incompatible push subscription", statusCode);
         } else {
           failed += 1;
-          console.error("Push delivery failed", statusCode, String(error));
+          const responseBody = (error as { body?: string })?.body || "";
+          console.error("Push delivery failed", statusCode, String(error), responseBody);
         }
       }
     }));
