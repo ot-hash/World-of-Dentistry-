@@ -24,18 +24,40 @@ export default function PushNotificationManager({ inMenu = false }: Props) {
 
   const refreshSubscription = useCallback(async (currentUserId: string) => {
     if (!currentUserId || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    if (localStorage.getItem("dw-push-disabled-" + currentUserId) === "1") { setActive(false); return; }
     try {
-      const registration = await navigator.serviceWorker.getRegistration("/");
-      const subscription = await registration?.pushManager.getSubscription();
+      const registration = await navigator.serviceWorker.getRegistration("/") ||
+        await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
+      let subscription = await registration.pushManager.getSubscription();
       if (!subscription) { setActive(false); return; }
-      const currentKey = subscription.options.applicationServerKey;
+
       const expectedKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
-      const keyMatches = currentKey && new Uint8Array(currentKey).length === expectedKey.length &&
+      const currentKey = subscription.options.applicationServerKey;
+      const keyMatches = !!currentKey && new Uint8Array(currentKey).length === expectedKey.length &&
         new Uint8Array(currentKey).every((value, index) => value === expectedKey[index]);
-      if (!keyMatches) { setActive(false); return; }
-      const { data, error } = await supabase.from("push_subscriptions").select("id")
-        .eq("user_id", currentUserId).eq("endpoint", subscription.endpoint).maybeSingle();
-      setActive(!error && !!data);
+
+      if (!keyMatches) {
+        const oldEndpoint = subscription.endpoint;
+        const { error: deleteError } = await supabase.from("push_subscriptions").delete()
+          .eq("user_id", currentUserId).eq("endpoint", oldEndpoint);
+        if (deleteError) throw deleteError;
+        await subscription.unsubscribe();
+        if (Notification.permission !== "granted") { setActive(false); return; }
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: expectedKey,
+        });
+      }
+
+      const { error: saveError } = await supabase.from("push_subscriptions").upsert({
+        user_id: currentUserId,
+        endpoint: subscription.endpoint,
+        subscription: subscription.toJSON(),
+        user_agent: navigator.userAgent,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id,endpoint" });
+      if (saveError) throw saveError;
+      setActive(true);
     } catch { setActive(false); }
   }, []);
 
@@ -88,10 +110,11 @@ export default function PushNotificationManager({ inMenu = false }: Props) {
       if (!subscription) subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
       });
+      localStorage.removeItem("dw-push-disabled-" + userId);
       const { error } = await supabase.from("push_subscriptions").upsert({
         user_id: userId, endpoint: subscription.endpoint, subscription: subscription.toJSON(),
         user_agent: navigator.userAgent, updated_at: new Date().toISOString(),
-      }, { onConflict: "endpoint" });
+      }, { onConflict: "user_id,endpoint" });
       if (error) throw error;
       setActive(true);
       setNotice("تم تفعيل إشعارات الهاتف لهذا الحساب والجهاز. سيبقى الخيار متاحاً هنا لتغيير الإعداد لاحقاً.");
@@ -110,8 +133,8 @@ export default function PushNotificationManager({ inMenu = false }: Props) {
         const { error } = await supabase.from("push_subscriptions").delete()
           .eq("user_id", userId).eq("endpoint", subscription.endpoint);
         if (error) throw error;
-        await subscription.unsubscribe();
       }
+      localStorage.setItem("dw-push-disabled-" + userId, "1");
       setActive(false);
       setNotice("تم إيقاف إشعارات هذا الجهاز.");
     } catch (error) {
