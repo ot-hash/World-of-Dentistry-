@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import {
   Activity, Building2, CalendarDays, CheckCircle2, ChevronRight, Clock3, CreditCard,
-  Search, ShieldCheck, Stethoscope, Users, RefreshCw,
+  Search, ShieldCheck, Stethoscope, Users, RefreshCw, Trash2, CheckSquare,
   LayoutDashboard, Bell, Eye, UserRound, MapPin, MessageSquare
 } from "lucide-react";
 import ConfirmationDialog from "../components/ConfirmationDialog";
@@ -48,13 +48,15 @@ export default function AdminDashboard() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [selectedNotifications, setSelectedNotifications] = useState<string[]>([]);
+  const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
+  const [selectedAppointmentIds, setSelectedAppointmentIds] = useState<string[]>([]);
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [confirm, setConfirm] = useState<{title:string;message:string;label:string;action:()=>Promise<void>}|null>(null);
+  const [confirm, setConfirm] = useState<{title:string;message:string;label:string;tone?:"danger"|"success";action:()=>Promise<void>}|null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -199,6 +201,33 @@ export default function AdminDashboard() {
     const { error: e } = await supabase.from("dentists").update({is_active: !item.is_active}).eq("id",item.id);
     if (e) setError(e.message); else { setSuccess(item.is_active ? "تم إيقاف الطبيب وإخفاؤه من الدليل." : "تم تفعيل الطبيب وإظهاره إذا كانت عيادته نشطة."); await load(); }
     setBusyId("");
+  }
+  async function bulkDeleteRecords(userIds: string[], appointmentIds: string[]) {
+    if (busyId) return;
+    setBusyId("bulk-delete"); setError(""); setSuccess("");
+    const { data, error: deleteError } = await supabase.rpc("admin_bulk_delete_records", {
+      p_user_ids: userIds,
+      p_appointment_ids: appointmentIds
+    });
+    if (deleteError || !(data as {success?:boolean}|null)?.success) {
+      setError("تعذر الحذف الآمن: " + (deleteError?.message || "لم يؤكد النظام العملية."));
+    } else {
+      const result = data as {deleted_accounts?:number;deleted_appointments?:number};
+      setSuccess("اكتمل الحذف: " + (result.deleted_accounts||0) + " حساب، و" + (result.deleted_appointments||0) + " حجز. تم الاحتفاظ بحساب المدير وإعدادات المنصة.");
+      setSelectedAccountIds([]); setSelectedAppointmentIds([]);
+      await load();
+    }
+    setBusyId("");
+  }
+  function requestBulkDelete(userIds: string[], appointmentIds: string[], title: string) {
+    if (!userIds.length && !appointmentIds.length) { setError("حدد عنصراً واحداً على الأقل للحذف."); return; }
+    setConfirm({
+      title,
+      message: "هذا الحذف نهائي. سيتم حذف الحسابات المحددة وبياناتها المرتبطة والحجوزات التابعة لها، أو الحجوزات المحددة فقط. لن يتم حذف حساب المدير أو باقات المنصة.",
+      label: "نعم، حذف نهائياً",
+      tone: "danger",
+      action: async () => { setConfirm(null); await bulkDeleteRecords(userIds, appointmentIds); }
+    });
   }
   async function changeAppointment(item: Appointment, status: string) {
     setBusyId(item.id); setError(""); setSuccess("");
@@ -400,13 +429,58 @@ export default function AdminDashboard() {
           {tab==="subscriptions"&&<AdminSubscriptions/>}
           {tab==="support"&&<AdminSupportTickets/>}
           {tab==="clinics"&&<div className="grid gap-4 xl:grid-cols-2">{filteredClinics.map(c=><article key={c.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-3">{c.image_url?<img src={c.image_url} alt={c.name} className="h-14 w-14 rounded-xl object-cover"/>:<span className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700"><Building2/></span>}<span className={"rounded-full px-3 py-1 text-xs font-bold "+(c.is_active?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500")}>{c.is_active?"ظاهرة للمرضى":"غير ظاهرة"}</span></div><h3 className="mt-4 text-lg font-black">{c.name}</h3><p className="mt-1 flex items-center gap-1 text-sm text-slate-500"><MapPin size={14}/>{c.city} · {c.address||"لم يحدد العنوان"}</p>{c.phone&&<p className="mt-2 text-xs text-slate-500">{c.phone}</p>}<label className="mt-3 block text-xs font-bold text-slate-600">مالك العيادة / حساب الاشتراك<select disabled={busyId===c.id} value={c.owner_user_id||""} onChange={e=>void assignClinicOwner(c,e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs"><option value="">بدون مالك مرتبط</option>{profiles.map(p=><option key={p.id} value={p.id}>{p.full_name||p.id} · {p.role}</option>)}</select></label><button disabled={busyId===c.id} onClick={()=>setConfirm({title:c.is_active?"إيقاف العيادة":"تفعيل العيادة",message:c.is_active?"لن تظهر هذه العيادة للمرضى حتى إعادة تفعيلها. هل تريد المتابعة؟":"ستصبح العيادة متاحة للمرضى في الموقع. هل تريد المتابعة؟",label:c.is_active?"نعم، إيقاف":"نعم، تفعيل",action:async()=>{setConfirm(null);await toggleClinic(c);}})} className="mt-5 w-full rounded-xl border border-teal-200 bg-teal-50 py-2.5 text-sm font-extrabold text-teal-800 disabled:opacity-50">{busyId===c.id?"جارٍ التحديث...":c.is_active?"إيقاف ظهور العيادة":"تفعيل العيادة"}</button></article>)}{filteredClinics.length===0&&<p className="col-span-full rounded-2xl bg-white p-10 text-center text-slate-400">لا توجد نتائج.</p>}</div>}
-          {tab==="dentists"&&<div className="space-y-3">{filteredDentists.map(d=><article key={d.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-white p-4 shadow-sm"><span className="flex min-w-0 items-center gap-3">{d.image_url?<img src={d.image_url} alt={d.full_name} className="h-12 w-12 shrink-0 rounded-xl object-cover"/>:<span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Stethoscope/></span>}<span className="min-w-0"><b className="block truncate">{d.full_name}</b><small className="text-slate-500">{d.specialty||"طبيب أسنان"} · {clinics.find(c=>c.id===d.clinic_id)?.name||"لا توجد عيادة مرتبطة"}</small></span></span><span className="flex items-center gap-2"><span className={"rounded-full px-3 py-1 text-xs font-bold "+(d.is_active?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700")}>{d.is_active?"نشط":"موقوف"}{!d.is_approved?" · غير معتمد":""}</span><button disabled={busyId===d.id} onClick={()=>setConfirm({title:d.is_active?"إيقاف الطبيب":"تفعيل الطبيب",message:d.is_active?"سيختفي هذا الطبيب من دليل الأطباء ولن يستقبل حجوزات جديدة، وستبقى العيادة وبقية أطبائها ظاهرة. هل تريد المتابعة؟":"سيظهر الطبيب مجدداً إذا كان معتمداً وكانت عيادته نشطة. هل تريد المتابعة؟",label:d.is_active?"إيقاف الطبيب":"تفعيل الطبيب",action:async()=>{setConfirm(null);await toggleDentist(d);}})} className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{d.is_active?"إيقاف الطبيب":"تفعيل الطبيب"}</button></span></article>)}{filteredDentists.length===0&&<p className="rounded-2xl bg-white p-10 text-center text-slate-400">لا توجد نتائج.</p>}</div>}
-          {tab==="appointments"&&<div className="space-y-3">{filteredAppointments.map(a=><article key={a.id} className="rounded-2xl border bg-white p-4 shadow-sm"><div className="flex flex-wrap items-start justify-between gap-3"><span><b className="block text-sm">{a.appointment_date} · {a.appointment_time.slice(0,5)}</b><small className="mt-1 block text-slate-500">رقم الحجز: {a.id.slice(0,8)} · {statusLabel[a.status||"pending"]||a.status}</small></span><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{a.status||"pending"}</span></div><div className="mt-4 flex flex-wrap gap-2">{["pending","confirmed","rejected","cancelled","completed"].map(s=><button key={s} disabled={busyId===a.id||(a.status||"pending")===s} onClick={()=>setConfirm({title:"تغيير حالة الحجز",message:"هل تريد تغيير حالة هذا الحجز إلى: "+(statusLabel[s]||s)+"؟",label:"تأكيد التغيير",action:async()=>{setConfirm(null);await changeAppointment(a,s);}})} className={"rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-40 "+((a.status||"pending")===s?"bg-teal-100 text-teal-800":"border border-slate-200 text-slate-600 hover:border-teal-300")}>{statusLabel[s]}</button>)}</div></article>)}{filteredAppointments.length===0&&<p className="rounded-2xl bg-white p-10 text-center text-slate-400">لا توجد حجوزات مطابقة.</p>}</div>}
-          {tab==="users"&&<div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="grid grid-cols-[1fr_1fr_auto] gap-3 border-b bg-slate-50 px-4 py-3 text-xs font-black text-slate-500"><span>المستخدم</span><span>الهاتف</span><span>الدور</span></div>{filteredProfiles.map(p=><div key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b px-4 py-4 text-sm last:border-0"><span className="flex min-w-0 items-center gap-2"><UserRound size={17} className="shrink-0 text-teal-700"/><span className="min-w-0"><b className="block truncate">{p.full_name||"بدون اسم"}</b><small className="block truncate text-[10px] text-slate-400">{p.id.slice(0,8)} · {p.phone||"بدون هاتف"}</small><small className="block text-[10px] text-slate-500">{p.role==="dentist"?"طبيب":p.role==="patient"?"مريض":"مدير"}{p.is_suspended?" · محظور":""}</small></span></span><button disabled={busyId===p.id||p.role==="admin"||p.id===adminUserId} onClick={()=>void toggleUserSuspension(p)} className={"rounded-lg px-3 py-2 text-xs font-black disabled:opacity-30 "+(p.is_suspended?"border border-emerald-200 bg-emerald-50 text-emerald-700":"border border-rose-200 bg-rose-50 text-rose-700")}>{busyId===p.id?"جارٍ...":p.is_suspended?"فك الحظر":"حظر الحساب"}</button></div>)}{filteredProfiles.length===0&&<p className="p-10 text-center text-slate-400">لا توجد نتائج.</p>}</div>}
+          {tab==="dentists"&&<div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-100 bg-white p-3">
+              <label className="flex items-center gap-2 text-sm font-bold text-slate-700"><input type="checkbox" checked={filteredDentists.length>0&&filteredDentists.every(d=>!!d.user_id&&selectedAccountIds.includes(d.user_id))} onChange={e=>setSelectedAccountIds(e.target.checked?filteredDentists.map(d=>d.user_id).filter((id):id is string=>!!id):[])} /> تحديد كل الأطباء ({filteredDentists.length})</label>
+              <button disabled={busyId!==""||selectedAccountIds.length===0} onClick={()=>requestBulkDelete(selectedAccountIds.filter(id=>dentists.some(d=>d.user_id===id)) ,[],"حذف الأطباء المحددين")} className="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-black text-white disabled:opacity-40"><Trash2 size={15}/> حذف المحدد</button>
+            </div>
+            {filteredDentists.map(d=><article key={d.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-white p-4 shadow-sm">
+              <span className="flex min-w-0 items-center gap-3">
+                <input type="checkbox" checked={!!d.user_id&&selectedAccountIds.includes(d.user_id)} onChange={e=>setSelectedAccountIds(v=>e.target.checked?(d.user_id?[...new Set([...v,d.user_id])]:v):v.filter(id=>id!==d.user_id))} aria-label={"تحديد الطبيب "+d.full_name}/>
+                {d.image_url?<img src={d.image_url} alt={d.full_name} className="h-12 w-12 shrink-0 rounded-xl object-cover"/>:<span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Stethoscope/></span>}
+                <span className="min-w-0"><b className="block truncate">{d.full_name}</b><small className="text-slate-500">{d.specialty||"طبيب أسنان"} · {clinics.find(c=>c.id===d.clinic_id)?.name||"لا توجد عيادة مرتبطة"}</small></span>
+              </span>
+              <span className="flex items-center gap-2"><span className={"rounded-full px-3 py-1 text-xs font-bold "+(d.is_active?"bg-emerald-50 text-emerald-700":"bg-rose-50 text-rose-700")}>{d.is_active?"نشط":"موقوف"}{!d.is_approved?" · غير معتمد":""}</span>
+                <button disabled={busyId!==""} onClick={()=>requestBulkDelete(d.user_id?[d.user_id]:[],[],"حذف حساب الطبيب")} className="flex items-center gap-1 rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 size={14}/> حذف</button>
+                <button disabled={busyId===d.id} onClick={()=>setConfirm({title:d.is_active?"إيقاف الطبيب":"تفعيل الطبيب",message:d.is_active?"سيختفي هذا الطبيب من دليل الأطباء ولن يستقبل حجوزات جديدة، وستبقى العيادة وبقية أطبائها ظاهرة. هل تريد المتابعة؟":"سيظهر الطبيب مجدداً إذا كان معتمداً وكانت عيادته نشطة. هل تريد المتابعة؟",label:d.is_active?"إيقاف الطبيب":"تفعيل الطبيب",action:async()=>{setConfirm(null);await toggleDentist(d);}})} className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{d.is_active?"إيقاف الطبيب":"تفعيل الطبيب"}</button>
+              </span>
+            </article>)}
+            {filteredDentists.length===0&&<p className="rounded-2xl bg-white p-10 text-center text-slate-400">لا توجد نتائج.</p>}
+          </div>}
+          {tab==="appointments"&&<div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-100 bg-white p-3">
+              <label className="flex items-center gap-2 text-sm font-bold text-slate-700"><input type="checkbox" checked={filteredAppointments.length>0&&filteredAppointments.every(a=>selectedAppointmentIds.includes(a.id))} onChange={e=>setSelectedAppointmentIds(e.target.checked?filteredAppointments.map(a=>a.id):[])} /> تحديد كل الحجوزات ({filteredAppointments.length})</label>
+              <button disabled={busyId!==""||selectedAppointmentIds.length===0} onClick={()=>requestBulkDelete([],selectedAppointmentIds,"حذف الحجوزات المحددة")} className="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-black text-white disabled:opacity-40"><Trash2 size={15}/> حذف المحدد</button>
+            </div>
+            {filteredAppointments.map(a=><article key={a.id} className="rounded-2xl border bg-white p-4 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3"><label className="flex items-center gap-2"><input type="checkbox" checked={selectedAppointmentIds.includes(a.id)} onChange={e=>setSelectedAppointmentIds(v=>e.target.checked?[...new Set([...v,a.id])]:v.filter(id=>id!==a.id))}/><span><b className="block text-sm">{a.appointment_date} · {a.appointment_time.slice(0,5)}</b><small className="mt-1 block text-slate-500">رقم الحجز: {a.id.slice(0,8)} · {statusLabel[a.status||"pending"]||a.status}</small></span></label><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{a.status||"pending"}</span></div>
+              <div className="mt-4 flex flex-wrap gap-2">{["pending","confirmed","rejected","cancelled","completed"].map(s=><button key={s} disabled={busyId===a.id||(a.status||"pending")===s} onClick={()=>setConfirm({title:"تغيير حالة الحجز",message:"هل تريد تغيير حالة هذا الحجز إلى: "+(statusLabel[s]||s)+"؟",label:"تأكيد التغيير",action:async()=>{setConfirm(null);await changeAppointment(a,s);}})} className={"rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-40 "+((a.status||"pending")===s?"bg-teal-100 text-teal-800":"border border-slate-200 text-slate-600 hover:border-teal-300")}>{statusLabel[s]}</button>)}</div>
+            </article>)}
+            {filteredAppointments.length===0&&<p className="rounded-2xl bg-white p-10 text-center text-slate-400">لا توجد حجوزات مطابقة.</p>}
+          </div>}
+          {tab==="users"&&<div className="overflow-hidden rounded-2xl rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50 px-4 py-3">
+              <label className="flex items-center gap-2 text-xs font-black text-slate-600"><input type="checkbox" checked={filteredProfiles.filter(p=>p.role!=="admin"&&p.id!==adminUserId).length>0&&filteredProfiles.filter(p=>p.role!=="admin"&&p.id!==adminUserId).every(p=>selectedAccountIds.includes(p.id))} onChange={e=>setSelectedAccountIds(e.target.checked?filteredProfiles.filter(p=>p.role!=="admin"&&p.id!==adminUserId).map(p=>p.id):[])} /> تحديد كل الأطباء والمرضى ({filteredProfiles.filter(p=>p.role!=="admin"&&p.id!==adminUserId).length})</label>
+              <button disabled={busyId!==""||selectedAccountIds.length===0} onClick={()=>requestBulkDelete(selectedAccountIds.filter(id=>profiles.some(p=>p.id===id&&p.role!=="admin")),[],"حذف الحسابات المحددة")} className="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-black text-white disabled:opacity-40"><Trash2 size={14}/> حذف المحدد</button>
+            </div>
+            <div className="grid grid-cols-[1fr_auto] gap-3 border-b bg-white px-4 py-3 text-xs font-black text-slate-500"><span>المستخدم</span><span>الإجراءات</span></div>
+            {filteredProfiles.map(p=><div key={p.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b px-4 py-4 text-sm last:border-0">
+              <span className="flex min-w-0 items-center gap-2">
+                {p.role!=="admin"&&p.id!==adminUserId&&<input type="checkbox" checked={selectedAccountIds.includes(p.id)} onChange={e=>setSelectedAccountIds(v=>e.target.checked?[...new Set([...v,p.id])]:v.filter(id=>id!==p.id))} aria-label={"تحديد "+(p.full_name||p.role)}/>}
+                <UserRound size={17} className="shrink-0 text-teal-700"/>
+                <span className="min-w-0"><b className="block truncate">{p.full_name||"بدون اسم"}</b><small className="block truncate text-[10px] text-slate-400">{p.id.slice(0,8)} · {p.phone||"بدون هاتف"}</small><small className="block text-[10px] text-slate-500">{p.role==="dentist"?"طبيب":p.role==="patient"?"مريض":"مدير"}{p.is_suspended?" · محظور":""}</small></span>
+              </span>
+              <span className="flex items-center gap-2">
+                {p.role!=="admin"&&p.id!==adminUserId&&<button disabled={busyId!==""} onClick={()=>requestBulkDelete([p.id],[],"حذف حساب المستخدم")} className="flex items-center gap-1 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 size={13}/> حذف</button>}
+                <button disabled={busyId===p.id||p.role==="admin"||p.id===adminUserId} onClick={()=>void toggleUserSuspension(p)} className={"rounded-lg px-3 py-2 text-xs font-black disabled:opacity-30 "+(p.is_suspended?"border border-emerald-200 bg-emerald-50 text-emerald-700":"border border-rose-200 bg-rose-50 text-rose-700")}>{busyId===p.id?"جارٍ...":p.is_suspended?"فك الحظر":"حظر الحساب"}</button>
+              </span>
+            </div>)}
+            {filteredProfiles.length===0&&<p className="p-10 text-center text-slate-400">لا توجد نتائج.</p>}
+          </div>}
         </>}
       </section>
     </div>
     <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-400">Dental World · لوحة الإدارة · © {new Date().getFullYear()}</footer>
-    <ConfirmationDialog open={!!confirm} title={confirm?.title||""} message={confirm?.message||""} confirmLabel={confirm?.label||"تأكيد"} tone="success" busy={!!busyId} onConfirm={()=>{if(confirm)void confirm.action();}} onCancel={()=>setConfirm(null)}/>
+    <ConfirmationDialog open={!!confirm} title={confirm?.title||""} message={confirm?.message||""} confirmLabel={confirm?.label||"تأكيد"} tone={confirm?.tone||"success"} busy={!!busyId} onConfirm={()=>{if(confirm)void confirm.action();}} onCancel={()=>setConfirm(null)}/>
   </main>;
 }
