@@ -25,6 +25,12 @@ export default function SupportCenter({ role }:{role:"patient"|"dentist"}) {
     if(e)setError("تعذر تحميل تذاكر الدعم: "+e.message); else setTickets((data||[]) as Ticket[]);
   },[]);
   useEffect(()=>{if(opened)void load();},[opened,load]);
+  useEffect(()=>{if(!opened)return;let active=true;let channel:ReturnType<typeof supabase.channel>|null=null;
+    void supabase.auth.getUser().then(({data})=>{if(!active||!data.user)return;channel=supabase.channel("my-support-tickets-"+data.user.id)
+      .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets",filter:"created_by=eq."+data.user.id},()=>{void load();})
+      .subscribe();});
+    return()=>{active=false;if(channel)void supabase.removeChannel(channel);};
+  },[opened,load]);
   useEffect(()=>{if(!selected){setReplies([]);return;}
     let active=true;
     void supabase.from("support_ticket_replies").select("id,ticket_id,sender_id,sender_role,body,created_at").eq("ticket_id",selected.id).order("created_at").then(({data,error:e})=>{if(!active)return;if(e)setError("تعذر تحميل الردود: "+e.message);else setReplies((data||[]) as Reply[]);});
