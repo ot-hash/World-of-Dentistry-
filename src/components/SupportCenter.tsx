@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { LifeBuoy, Send, X, MessageCircle, ChevronDown } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { useLocation } from "react-router-dom";
 
 type Ticket = { id:string; subject:string; category:string; description:string; status:string; created_at:string };
 type Reply = { id:string; ticket_id:string; sender_id:string; sender_role:string; body:string; created_at:string };
 
 const statusText:Record<string,string>={open:"مفتوحة",in_progress:"قيد المراجعة",resolved:"تم الحل",closed:"مغلقة"};
 
-export default function SupportCenter({ role }:{role:"patient"|"dentist"}) {
-  const [opened,setOpened]=useState(false);
+export default function SupportCenter({ role, initialTicketId }:{role:"patient"|"dentist"; initialTicketId?: string | null}) {
+  const location=useLocation();
+  const [opened,setOpened]=useState(Boolean(initialTicketId));
   const [tickets,setTickets]=useState<Ticket[]>([]);
   const [selected,setSelected]=useState<Ticket|null>(null);
   const [replies,setReplies]=useState<Reply[]>([]);
@@ -22,8 +24,9 @@ export default function SupportCenter({ role }:{role:"patient"|"dentist"}) {
 
   const load=useCallback(async()=>{
     const {data,error:e}=await supabase.from("support_tickets").select("id,subject,category,description,status,created_at").order("created_at",{ascending:false}).limit(30);
-    if(e)setError("تعذر تحميل تذاكر الدعم: "+e.message); else { const rows=(data||[]) as Ticket[]; setTickets(rows); setSelected(current=>current?rows.find(row=>row.id===current.id)||current:null); }
-  },[]);
+    if(e)setError("تعذر تحميل تذاكر الدعم: "+e.message); else { const rows=(data||[]) as Ticket[]; setTickets(rows); setSelected(current=>current?rows.find(row=>row.id===current.id)||current:(initialTicketId?rows.find(row=>row.id===initialTicketId)||null:null)); }
+  },[initialTicketId]);
+  useEffect(()=>{if(initialTicketId){setOpened(true);void load();}},[initialTicketId,load]);
   useEffect(()=>{if(opened)void load();},[opened,load]);
   useEffect(()=>{if(!opened)return;let active=true;let channel:ReturnType<typeof supabase.channel>|null=null;
     void supabase.auth.getUser().then(({data})=>{if(!active||!data.user)return;channel=supabase.channel("my-support-tickets-"+data.user.id)
