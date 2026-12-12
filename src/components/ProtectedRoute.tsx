@@ -39,11 +39,19 @@ export default function ProtectedRoute({ children, requiredRole }: ProtectedRout
       setState("allowed");
     }
     void verify(true);
+    let profileChannel: ReturnType<typeof supabase.channel> | null = null;
+    void supabase.auth.getUser().then(({ data }) => {
+      const currentId = data.user?.id;
+      if (!active || !currentId) return;
+      profileChannel = supabase.channel("protected-account-status-" + currentId)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles", filter: "id=eq." + currentId }, () => { void verify(false); })
+        .subscribe();
+    });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") { if (active) setState("denied"); }
       else if (event === "SIGNED_IN" || event === "USER_UPDATED") void verify(false);
     });
-    return () => { active = false; subscription.unsubscribe(); };
+    return () => { active = false; subscription.unsubscribe(); if (profileChannel) void supabase.removeChannel(profileChannel); };
   }, [requiredRole]);
 
   if (state === "loading") return <div className="min-h-screen flex items-center justify-center text-slate-500">جارٍ التحقق من صلاحية الدخول...</div>;
