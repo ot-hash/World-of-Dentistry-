@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { requestPasswordReset, signIn, signUp } from "../lib/auth";
+import { requestPasswordReset, resendSignupConfirmation, signIn, signUp } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import LegalConsent from "../components/LegalConsent";
 import { legalSignupMetadata } from "../lib/legal";
@@ -36,6 +36,15 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [confirmationPending, setConfirmationPending] = useState(false);
+  const [resendingConfirmation, setResendingConfirmation] = useState(false);
+  const [resendCountdown, setResendCountdown] = useState(0);
+
+  useEffect(() => {
+    if (resendCountdown <= 0) return;
+    const timer = window.setTimeout(() => setResendCountdown(value => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCountdown]);
 
   const normalizedEmail = email.trim().toLowerCase();
   const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail);
@@ -47,6 +56,23 @@ export default function Login() {
     setSuccess("");
     setPassword("");
     setLegalAccepted(false);
+    setConfirmationPending(false);
+    setResendCountdown(0);
+  }
+
+  async function resendConfirmation() {
+    if (!emailLooksValid || resendCountdown > 0 || resendingConfirmation) return;
+    setResendingConfirmation(true);
+    setError("");
+    try {
+      await resendSignupConfirmation(normalizedEmail);
+      setResendCountdown(60);
+      setSuccess("تم قبول طلب إعادة إرسال رسالة التأكيد. افحص الوارد والرسائل غير المرغوب فيها.");
+    } catch (err) {
+      setError(readableAuthError(err));
+    } finally {
+      setResendingConfirmation(false);
+    }
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -89,7 +115,9 @@ export default function Login() {
         });
 
         if (!result.session) {
-          setSuccess("تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل.");
+          setConfirmationPending(true);
+          setResendCountdown(60);
+          setSuccess("تم إنشاء الحساب. أرسلنا طلب تأكيد البريد الإلكتروني؛ افحص الوارد والرسائل غير المرغوب فيها. يمكنك طلب رسالة أخرى بعد انتهاء المؤقت.");
         } else {
           navigate(returnToDentistRegistration ? "/register-dentist" : "/appointments");
         }
@@ -272,6 +300,20 @@ export default function Login() {
             <p role="status" className="text-sm text-green-700 bg-green-50 p-3 rounded-xl">
               {success}
             </p>
+          )}
+
+          {mode === "register" && confirmationPending && (
+            <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-3">
+              <button
+                type="button"
+                onClick={() => void resendConfirmation()}
+                disabled={resendingConfirmation || resendCountdown > 0 || !emailLooksValid}
+                className="w-full rounded-lg border border-teal-300 bg-white px-4 py-3 text-sm font-extrabold text-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {resendingConfirmation ? "جارٍ إرسال طلب التأكيد..." : resendCountdown > 0 ? `إعادة إرسال رسالة التأكيد بعد ${resendCountdown} ثانية` : "إعادة إرسال رسالة تأكيد البريد"}
+              </button>
+              <p className="text-center text-xs leading-5 text-teal-800">يمكن إعادة الإرسال بعد دقيقة، وبحد أقصى 3 طلبات خلال 24 ساعة لهذا البريد.</p>
+            </div>
           )}
 
           <button
