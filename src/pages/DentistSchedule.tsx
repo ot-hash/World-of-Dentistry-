@@ -298,6 +298,8 @@ export default function DentistSchedule() {
   async function openNotification(item: Notification) {
     if (!item.is_read) await markAsRead(item.id);
     setShowNotifications(false);
+    if (item.type.startsWith("subscription_")) { navigate("/clinic-portal"); return; }
+    if (item.type.startsWith("dentist_application_")) { navigate("/dentist/schedule"); return; }
     if (item.type === "chat_message" && item.appointment_id) { navigate("/chat/" + item.appointment_id); return; }
     if (item.type.startsWith("support_ticket")) {
       const ticketId = String(item.metadata?.ticket_id || "");
