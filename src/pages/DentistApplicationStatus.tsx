@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LogOut, Home } from "lucide-react";
+import ProfileSettingsMenu from "../components/ProfileSettingsMenu";
 import { supabase } from "../lib/supabase";
 
 type Application = { id: string; full_name: string; status: string; admin_note: string | null };
@@ -8,6 +9,7 @@ type Application = { id: string; full_name: string; status: string; admin_note: 
 export default function DentistApplicationStatus() {
   const navigate = useNavigate();
   const [application, setApplication] = useState<Application | null>(null);
+  const [userId, setUserId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const refreshInFlight = useRef(false);
@@ -31,6 +33,7 @@ export default function DentistApplicationStatus() {
           navigate("/login", { replace: true });
           return;
         }
+        setUserId(auth.user.id);
 
         const { data, error: appError } = await supabase
           .from("dentist_applications")
@@ -144,7 +147,8 @@ export default function DentistApplicationStatus() {
 
   const rejected = application?.status === "rejected";
   return (
-    <main dir="rtl" className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 via-teal-50 to-cyan-50 px-4 py-10 text-slate-800">
+    <main dir="rtl" className="relative flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 via-teal-50 to-cyan-50 px-4 py-10 text-slate-800">
+      {userId && <div className="fixed left-5 top-5 z-[90]"><ProfileSettingsMenu role="dentist" userId={userId} fullName={application?.full_name || "حساب الطبيب"} /></div>}
       <section className="w-full max-w-xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
         <div className="bg-gradient-to-l from-[#073b3b] to-[#0e9189] px-7 py-7 text-center text-white">
           <div className="text-4xl">🦷</div><h1 className="mt-2 text-2xl font-black">Dental World</h1><p className="mt-1 text-sm text-teal-50">بوابة طلب انضمام الطبيب</p>
