@@ -126,9 +126,9 @@ Deno.serve(async (req: Request) => {
       } catch (error) {
         const statusCode = Number((error as { statusCode?: number })?.statusCode || 0);
         if (statusCode === 404 || statusCode === 410 || statusCode === 403) {
-          const { error: deleteError } = await admin.from("push_subscriptions").delete().eq("id", row.id);
+          const { error: deleteError } = await admin.from("push_subscriptions").delete().eq("endpoint", row.endpoint);
           if (!deleteError) removed += 1;
-          console.warn("Removed expired or incompatible push subscription", statusCode);
+          console.warn("Removed expired or incompatible device endpoint", statusCode);
         } else {
           failed += 1;
           const responseBody = (error as { body?: string })?.body || "";
