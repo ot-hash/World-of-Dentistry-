@@ -132,7 +132,7 @@ export default function PushNotificationManager() {
   if (!userId || !supported || hidden) return null;
 
   return (
-    <aside dir="rtl" className="fixed bottom-4 left-3 z-[70] w-[min( calc(100vw - 24px), 340px)] rounded-2xl border border-teal-100 bg-white p-3 shadow-2xl shadow-slate-900/15">
+    <aside dir="rtl" className="fixed bottom-4 left-3 z-[70] w-[min(100vw-24px,340px)] rounded-2xl border border-teal-100 bg-white p-3 shadow-2xl shadow-slate-900/15">
       <div className="flex items-start gap-3">
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${active ? "bg-emerald-50 text-emerald-700" : "bg-teal-50 text-teal-700"}`}>
           {active ? <CheckCircle2 size={21} /> : <Bell size={21} />}
