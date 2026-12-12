@@ -29,6 +29,16 @@ export default function PushNotificationManager() {
         setActive(false);
         return;
       }
+      const currentKey = subscription.options.applicationServerKey;
+      const expectedKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+      const keyMatches = currentKey
+        ? new Uint8Array(currentKey).length === expectedKey.length &&
+          new Uint8Array(currentKey).every((value, index) => value === expectedKey[index])
+        : false;
+      if (!keyMatches) {
+        setActive(false);
+        return;
+      }
       const { data, error } = await supabase
         .from("push_subscriptions")
         .select("id")
@@ -91,6 +101,8 @@ export default function PushNotificationManager() {
             new Uint8Array(existingKey).length === expectedKey.length
           : false;
         if (!matches) {
+          await supabase.from("push_subscriptions")
+            .delete().eq("user_id", userId).eq("endpoint", subscription.endpoint);
           await subscription.unsubscribe();
           subscription = null;
         }
