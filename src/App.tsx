@@ -21,6 +21,7 @@ const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 import ThemeToggle from "./components/ThemeToggle";
 const AppointmentChat = lazy(() => import("./pages/AppointmentChat"));
 import NotificationSound from "./components/NotificationSound";
+import PushNotificationManager from "./components/PushNotificationManager";
 const ClinicPortal = lazy(() => import("./pages/ClinicPortal"));
 const DentistRegistration = lazy(() => import("./pages/DentistRegistration"));
 const DentistApplicationStatus = lazy(() => import("./pages/DentistApplicationStatus"));
@@ -366,6 +367,7 @@ function App() {
       <DentistSignupReturnHandler />
       <SessionManager />
       <NotificationSound />
+      <PushNotificationManager />
       <ThemeToggle />
 
       <Suspense fallback={<div dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-bold text-slate-600">جارٍ تحميل الصفحة...</div>}>
