@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import ConfirmationDialog from "../components/ConfirmationDialog";
 import ProfileSettingsMenu from "../components/ProfileSettingsMenu";
+import SupportCenter from "../components/SupportCenter";
 import { Bell, X, CalendarDays, Clock3, Trash2, Plus, Timer, CheckCircle2, XCircle, CalendarClock, Archive, RotateCcw } from "lucide-react";
 
 type Schedule = {
@@ -818,6 +819,7 @@ export default function DentistSchedule() {
         )}
       </div>
 
+      <SupportCenter role="dentist" />
       <ConfirmationDialog open={!!confirmation} title={confirmation?.title || ""} message={confirmation?.message || ""} confirmLabel={confirmation?.confirmLabel} tone={confirmation?.tone} busy={loggingOut || !!appointmentBusy || !!scheduleBusyId} onConfirm={() => confirmation?.action()} onCancel={() => setConfirmation(null)} />
 
       <footer className="text-center text-slate-400 text-sm py-8">
