@@ -22,7 +22,7 @@ export default function SupportCenter({ role }:{role:"patient"|"dentist"}) {
 
   const load=useCallback(async()=>{
     const {data,error:e}=await supabase.from("support_tickets").select("id,subject,category,description,status,created_at").order("created_at",{ascending:false}).limit(30);
-    if(e)setError("تعذر تحميل تذاكر الدعم: "+e.message); else setTickets((data||[]) as Ticket[]);
+    if(e)setError("تعذر تحميل تذاكر الدعم: "+e.message); else { const rows=(data||[]) as Ticket[]; setTickets(rows); setSelected(current=>current?rows.find(row=>row.id===current.id)||current:null); }
   },[]);
   useEffect(()=>{if(opened)void load();},[opened,load]);
   useEffect(()=>{if(!opened)return;let active=true;let channel:ReturnType<typeof supabase.channel>|null=null;
