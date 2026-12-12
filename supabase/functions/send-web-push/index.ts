@@ -128,7 +128,8 @@ Deno.serve(async (req: Request) => {
         if (statusCode === 404 || statusCode === 410 || statusCode === 403) {
           const { error: deleteError } = await admin.from("push_subscriptions").delete().eq("endpoint", row.endpoint);
           if (!deleteError) removed += 1;
-          console.warn("Removed expired or incompatible device endpoint", statusCode);
+          const responseBody = (error as { body?: string })?.body || "";
+          console.warn("Removed expired or incompatible device endpoint", statusCode, responseBody);
         } else {
           failed += 1;
           const responseBody = (error as { body?: string })?.body || "";
