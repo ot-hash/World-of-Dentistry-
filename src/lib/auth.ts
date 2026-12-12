@@ -11,6 +11,31 @@ function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
 }
 
+async function guardAuthEmail(email: string, action: "signup" | "resend" | "recovery") {
+  const { data, error } = await supabase.functions.invoke("guard-auth-email", {
+    body: { email: normalizeEmail(email), action },
+  });
+
+  if (error) {
+    let message = "تعذر الاتصال بخدمة حماية البريد. حاول بعد قليل.";
+    const context = (error as { context?: unknown }).context;
+    if (context && typeof context === "object" && "json" in context &&
+        typeof (context as { json?: unknown }).json === "function") {
+      try {
+        const payload = await (context as Response).json();
+        if (typeof payload?.message === "string") message = payload.message;
+      } catch { /* keep the safe fallback */ }
+    }
+    throw new Error(message);
+  }
+
+  if (!data?.allowed) {
+    throw new Error(typeof data?.message === "string"
+      ? data.message
+      : "تم إيقاف طلبات البريد مؤقتاً بسبب تجاوز الحد المسموح.");
+  }
+}
+
 export async function signUp(
   email: string,
   password: string,
@@ -18,12 +43,12 @@ export async function signUp(
   phone: string,
   options?: { redirectTo?: string; metadata?: Record<string, unknown> }
 ) {
+  await guardAuthEmail(email, "signup");
+
   const { data, error } = await supabase.auth.signUp({
     email: normalizeEmail(email),
     password,
     options: {
-      // Patient sign-ups return to the patient area by default.
-      // DentistRegistration explicitly overrides this with /register-dentist.
       emailRedirectTo: options?.redirectTo || `${getAppAuthUrl()}/appointments`,
       data: {
         full_name: fullName.trim(),
@@ -39,6 +64,8 @@ export async function signUp(
 }
 
 export async function resendSignupConfirmation(email: string, redirectTo?: string) {
+  await guardAuthEmail(email, "resend");
+
   const { data, error } = await supabase.auth.resend({
     type: "signup",
     email: normalizeEmail(email),
@@ -65,6 +92,8 @@ export async function signIn(
 }
 
 export async function requestPasswordReset(email: string) {
+  await guardAuthEmail(email, "recovery");
+
   const { data, error } = await supabase.auth.resetPasswordForEmail(
     normalizeEmail(email),
     {
