@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import {
   Activity, Building2, CalendarDays, CheckCircle2, ChevronRight, Clock3, CreditCard,
@@ -21,7 +21,7 @@ type PaymentStatus = { id: string; application_id: string | null; clinic_id: str
 type SubscriptionPlan = { id: string; name: string; duration_days: number; price_lyd: number };
 type DentistApplication = { id: string; user_id: string; full_name: string; specialty: string | null; clinic_id: string | null; clinic_name: string; clinic_city: string; bio: string | null; contact_email: string | null; contact_phone: string | null; status: string; created_at: string };
 type Tab = "overview" | "applications" | "clinics" | "dentists" | "appointments" | "users" | "subscriptions" | "support";
-type Notification = { id: string; title: string; message: string; type: string; appointment_id: string | null; is_read: boolean; created_at: string };
+type Notification = { id: string; title: string; message: string; type: string; appointment_id: string | null; metadata?: Record<string, unknown> | null; is_read: boolean; created_at: string };
 
 const statusLabel: Record<string, string> = {
   pending: "بانتظار التأكيد", confirmed: "مؤكد", rejected: "مرفوض",
@@ -30,6 +30,7 @@ const statusLabel: Record<string, string> = {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [tab, setTab] = useState<Tab>("overview");
   const [adminName, setAdminName] = useState("مدير المنصة");
   const [adminAvatar, setAdminAvatar] = useState<string | null>(null);
@@ -54,6 +55,15 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [confirm, setConfirm] = useState<{title:string;message:string;label:string;action:()=>Promise<void>}|null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const section = params.get("section");
+    const validSections: Tab[] = ["overview", "applications", "clinics", "dentists", "appointments", "users", "subscriptions", "support"];
+    if (section && validSections.includes(section as Tab)) setTab(section as Tab);
+    const targetId = params.get("ticket_id") || params.get("appointment_id") || params.get("application_id");
+    if (targetId) setSearch(targetId);
+  }, [location.search]);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -91,7 +101,7 @@ export default function AdminDashboard() {
     setAdminName(me.full_name || "مدير المنصة");
     setAdminAvatar(me.avatar_url || null);
     setAdminUserId(auth.user.id);
-    const { data: noticeRows, error: noticeError } = await supabase.from("notifications").select("id,title,message,type,appointment_id,is_read,created_at").eq("user_id", auth.user.id).order("created_at", { ascending: false }).limit(30);
+    const { data: noticeRows, error: noticeError } = await supabase.from("notifications").select("id,title,message,type,appointment_id,metadata,is_read,created_at").eq("user_id", auth.user.id).order("created_at", { ascending: false }).limit(30);
     if (noticeError) setError("تعذر تحميل إشعارات المدير: " + noticeError.message);
     setNotifications((noticeRows || []) as Notification[]);
     setLoading(false);
@@ -130,10 +140,18 @@ export default function AdminDashboard() {
   }
   async function openNotification(item: Notification) {
     await markNotificationRead(item); setShowNotifications(false);
-    if (item.type.startsWith("subscription_")) { setTab("subscriptions"); setSearch(""); return; }
-    if (item.type.startsWith("support_ticket")) { setTab("support"); setSearch(""); return; }
-    if (item.type === "dentist_application_new") { setTab("applications"); setSearch(""); return; }
-    setTab("appointments"); setSearch(item.appointment_id ? item.appointment_id.slice(0, 8) : "");
+    const params = new URLSearchParams();
+    if (item.type.startsWith("subscription_")) params.set("section", "subscriptions");
+    else if (item.type.startsWith("support_ticket")) {
+      params.set("section", "support");
+      const ticketId = String(item.metadata?.ticket_id || "");
+      if (ticketId) params.set("ticket_id", ticketId);
+    } else if (item.type === "dentist_application_new") params.set("section", "applications");
+    else {
+      params.set("section", "appointments");
+      if (item.appointment_id) params.set("appointment_id", item.appointment_id);
+    }
+    navigate("/admin?" + params.toString());
   }
   async function deleteAdminNotifications(ids: string[] | null) {
     if (notificationBusy) return; setNotificationBusy(true);
