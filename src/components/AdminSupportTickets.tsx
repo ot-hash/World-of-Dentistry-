@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { MessageSquare, Send, RefreshCw, CheckCircle2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { useLocation } from "react-router-dom";
 
 type Ticket={id:string;created_by:string;created_role:string;subject:string;category:string;description:string;status:string;created_at:string};
 type Reply={id:string;ticket_id:string;sender_id:string;sender_role:string;body:string;created_at:string};
 const labels:Record<string,string>={open:"مفتوحة",in_progress:"قيد المراجعة",resolved:"تم الحل",closed:"مغلقة"};
 export default function AdminSupportTickets(){
+ const location=useLocation();
+ const initialTicketId=new URLSearchParams(location.search).get("ticket_id");
  const [tickets,setTickets]=useState<Ticket[]>([]);const [selected,setSelected]=useState<Ticket|null>(null);const [replies,setReplies]=useState<Reply[]>([]);
  const [reply,setReply]=useState("");const [status,setStatus]=useState("open");const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [success,setSuccess]=useState("");
- const load=useCallback(async()=>{const {data,error:e}=await supabase.from("support_tickets").select("id,created_by,created_role,subject,category,description,status,created_at").order("created_at",{ascending:false}).limit(100);if(e)setError("تعذر تحميل البلاغات: "+e.message);else{setTickets((data||[]) as Ticket[]);if(selected){const next=(data||[]).find((x:Ticket)=>x.id===selected.id);if(next){setSelected(next);setStatus(next.status);}}}},[selected]);
+ const load=useCallback(async()=>{const {data,error:e}=await supabase.from("support_tickets").select("id,created_by,created_role,subject,category,description,status,created_at").order("created_at",{ascending:false}).limit(100);if(e)setError("تعذر تحميل البلاغات: "+e.message);else{const rows=(data||[]) as Ticket[];setTickets(rows);if(selected){const next=rows.find((x:Ticket)=>x.id===selected.id);if(next){setSelected(next);setStatus(next.status);}}else if(initialTicketId){const target=rows.find((x:Ticket)=>x.id===initialTicketId);if(target){setSelected(target);setStatus(target.status);}}}},[selected,initialTicketId]);
  useEffect(()=>{void load();},[]);
  useEffect(()=>{const ch=supabase.channel("admin-support-ticket-inbox")
    .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets"},()=>{void load();})
