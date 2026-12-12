@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { LifeBuoy, Send, X, MessageCircle, ChevronDown } from "lucide-react";
 import { supabase } from "../lib/supabase";
-import { useLocation } from "react-router-dom";
 
 type Ticket = { id:string; subject:string; category:string; description:string; status:string; created_at:string };
 type Reply = { id:string; ticket_id:string; sender_id:string; sender_role:string; body:string; created_at:string };
@@ -9,7 +8,6 @@ type Reply = { id:string; ticket_id:string; sender_id:string; sender_role:string
 const statusText:Record<string,string>={open:"مفتوحة",in_progress:"قيد المراجعة",resolved:"تم الحل",closed:"مغلقة"};
 
 export default function SupportCenter({ role, initialTicketId }:{role:"patient"|"dentist"; initialTicketId?: string | null}) {
-  const location=useLocation();
   const [opened,setOpened]=useState(Boolean(initialTicketId));
   const [tickets,setTickets]=useState<Ticket[]>([]);
   const [selected,setSelected]=useState<Ticket|null>(null);
