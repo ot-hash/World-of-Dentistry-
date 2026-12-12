@@ -11,8 +11,9 @@ export default function AdminSupportTickets(){
  const initialTicketId=new URLSearchParams(location.search).get("ticket_id");
  const [tickets,setTickets]=useState<Ticket[]>([]);const [selected,setSelected]=useState<Ticket|null>(null);const [replies,setReplies]=useState<Reply[]>([]);
  const [reply,setReply]=useState("");const [status,setStatus]=useState("open");const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [success,setSuccess]=useState("");
- const load=useCallback(async()=>{const {data,error:e}=await supabase.from("support_tickets").select("id,created_by,created_role,subject,category,description,status,created_at").order("created_at",{ascending:false}).limit(100);if(e)setError("تعذر تحميل البلاغات: "+e.message);else{const rows=(data||[]) as Ticket[];setTickets(rows);if(selected){const next=rows.find((x:Ticket)=>x.id===selected.id);if(next){setSelected(next);setStatus(next.status);}}else if(initialTicketId){const target=rows.find((x:Ticket)=>x.id===initialTicketId);if(target){setSelected(target);setStatus(target.status);}}}},[selected,initialTicketId]);
- useEffect(()=>{void load();},[]);
+ const load=useCallback(async()=>{const {data,error:e}=await supabase.from("support_tickets").select("id,created_by,created_role,subject,category,description,status,created_at").order("created_at",{ascending:false}).limit(100);if(e)setError("تعذر تحميل البلاغات: "+e.message);else setTickets((data||[]) as Ticket[]);},[]);
+ useEffect(()=>{void load();},[load]);
+ useEffect(()=>{if(!tickets.length)return;const next=selected?tickets.find(x=>x.id===selected.id):initialTicketId?tickets.find(x=>x.id===initialTicketId):null;if(next&&next.id!==selected?.id){setSelected(next);setStatus(next.status);}else if(next&&next.status!==status)setStatus(next.status);},[tickets,initialTicketId,selected,status]);
  useEffect(()=>{const ch=supabase.channel("admin-support-ticket-inbox")
    .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets"},()=>{void load();})
    .on("postgres_changes",{event:"*",schema:"public",table:"support_ticket_replies"},()=>{void load();})
