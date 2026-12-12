@@ -32,9 +32,9 @@ Deno.serve(async (req: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const vapidPublic = Deno.env.get("VAPID_PUBLIC_KEY");
+  const vapidPublic = "BKSuT4IgE6cK-gyGpD19DKsJmyvZO4j72l4L04j9vXQcYGBbv8VXHywTux0wHssVlb_YlEro3T0ChM6pS0vFIUo";
   const vapidPrivate = Deno.env.get("VAPID_PRIVATE_KEY");
-  const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "mailto:support@dentalworld.ly";
+  const vapidSubject = Deno.env.get("VAPID_SUBJECT") || "https://world-of-dentistry.vercel.app";
   if (!supabaseUrl || !serviceKey || !vapidPublic || !vapidPrivate) {
     return json({ error: "Push service is not configured" }, 503);
   }
