@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Bell, BellOff, CheckCircle2, Loader2, X } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
-const VAPID_PUBLIC_KEY = "BKSuT4IgE6cK-gyGpD19DKsJmyvZO4j72l4L04j9vXQcYGBbv8VXHywTux0wHssVlb_YlEro3T0ChM6pS0vFIUo";
+const VAPID_PUBLIC_KEY = "BH-tEQNAisTimEA2jDMxQu5mQmA1UrAn3sd67P0PdYrdp8T7GoKJBvIww8x5oxRaZsq40qMfwNHE1ICwAiRizd4";
 
 function urlBase64ToUint8Array(value: string) {
   const padding = "=".repeat((4 - (value.length % 4)) % 4);
@@ -82,6 +82,19 @@ export default function PushNotificationManager() {
       const registration = await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
       await navigator.serviceWorker.ready;
       let subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        // Replace subscriptions created with an older VAPID public key.
+        const existingKey = subscription.options.applicationServerKey;
+        const expectedKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
+        const matches = existingKey
+          ? new Uint8Array(existingKey).every((value, index) => value === expectedKey[index]) &&
+            new Uint8Array(existingKey).length === expectedKey.length
+          : false;
+        if (!matches) {
+          await subscription.unsubscribe();
+          subscription = null;
+        }
+      }
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
