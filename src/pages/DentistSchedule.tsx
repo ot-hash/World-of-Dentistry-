@@ -104,6 +104,7 @@ export default function DentistSchedule() {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [blockedPatientIds, setBlockedPatientIds] = useState<string[]>([]);
   const [rescheduleTarget, setRescheduleTarget] = useState<string | null>(null);
   const [newDate, setNewDate] = useState("");
   const [newTime, setNewTime] = useState("10:00");
@@ -180,6 +181,11 @@ export default function DentistSchedule() {
     setDentistId(dentist.id);
     setDentistName(dentist.full_name);
     setDentistAvatar(dentist.image_url || null);
+    const { data: blockRows, error: blockError } = await supabase.from("user_blocks")
+      .select("blocked_user_id").eq("scope", "dentist_patient").eq("dentist_id", dentist.id).is("revoked_at", null);
+    if (blockError) setError("تعذر تحميل قائمة الحظر: " + blockError.message);
+    else setBlockedPatientIds((blockRows || []).map((row: { blocked_user_id: string }) => row.blocked_user_id));
+
 
     const { data: appointmentRows, error: appointmentError } = await supabase
       .from("appointments")
@@ -253,6 +259,22 @@ export default function DentistSchedule() {
       supabase.removeChannel(channel);
     };
   }, [userId, dentistId, loadNotifications, loadData]);
+
+  async function togglePatientBlock(item: Appointment) {
+    const blocked = blockedPatientIds.includes(item.patient_id);
+    if (blocked) {
+      const { data, error: updateError } = await supabase.from("user_blocks").update({ revoked_at: new Date().toISOString(), revoked_by: userId })
+        .eq("scope", "dentist_patient").eq("dentist_id", dentistId).eq("blocked_user_id", item.patient_id).is("revoked_at", null).select("id");
+      if (updateError || !data?.length) setError("تعذر فك الحظر: " + (updateError?.message || "لم يتم تحديث السجل."));
+      else { setBlockedPatientIds(current => current.filter(id => id !== item.patient_id)); setMessage("تم فك حظر هذا المريض عن عيادتك."); }
+      return;
+    }
+    const reason = window.prompt("سبب حظر هذا المريض (مثلاً: طلبات وهمية أو إساءة متكررة):");
+    if (!reason || reason.trim().length < 3) return;
+    const { error: insertError } = await supabase.from("user_blocks").insert({ blocker_user_id: userId, blocked_user_id: item.patient_id, dentist_id: dentistId, scope: "dentist_patient", reason: reason.trim() });
+    if (insertError) setError("تعذر حظر المريض: " + insertError.message);
+    else { setBlockedPatientIds(current => [...current, item.patient_id]); setMessage("تم حظر هذا المريض من الحجز والتواصل معك فقط."); }
+  }
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -707,6 +729,9 @@ export default function DentistSchedule() {
                         <Link to={"/chat/" + item.id} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-700 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800">
                           فتح محادثة الحجز
                         </Link>
+                        <button type="button" onClick={() => void togglePatientBlock(item)} className={"mr-2 mt-4 inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-extrabold "+(blockedPatientIds.includes(item.patient_id)?"border-emerald-200 bg-emerald-50 text-emerald-700":"border-rose-200 bg-rose-50 text-rose-700")}>
+                          {blockedPatientIds.includes(item.patient_id) ? "فك حظر المريض" : "حظر المريض"}
+                        </button>
                       </>
                     )}
                   </article>
