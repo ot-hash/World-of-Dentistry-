@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 
-type AccessState = "loading" | "allowed" | "denied" | "pending" | "error" | "wrong-role-patient" | "wrong-role-dentist" | "wrong-role-admin";
+type AccessState = "loading" | "allowed" | "denied" | "pending" | "error" | "wrong-role-patient" | "wrong-role-dentist" | "wrong-role-admin" | "suspended";
 type ProtectedRouteProps = { children: ReactNode; requiredRole?: "patient" | "dentist" };
 
 export default function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) {
@@ -18,12 +18,16 @@ export default function ProtectedRoute({ children, requiredRole }: ProtectedRout
 
       const [applicationResult, profileResult] = await Promise.all([
         supabase.from("dentist_applications").select("id,status").eq("user_id", auth.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-        supabase.from("profiles").select("role").eq("id", auth.user.id).maybeSingle(),
+        supabase.from("profiles").select("role,is_suspended,suspended_reason,suspended_until").eq("id", auth.user.id).maybeSingle(),
       ]);
       if (!active) return;
       if (applicationResult.error || profileResult.error) { setState("error"); return; }
       const application = applicationResult.data;
       const role = profileResult.data?.role || "patient";
+      const profile = profileResult.data;
+      if (profile?.is_suspended && (!profile.suspended_until || new Date(profile.suspended_until).getTime() > Date.now())) {
+        setState("suspended"); return;
+      }
       if (application && ["pending", "rejected"].includes(application.status)) { setState("pending"); return; }
 
       if (requiredRole === "dentist" && role !== "dentist") {
@@ -43,6 +47,7 @@ export default function ProtectedRoute({ children, requiredRole }: ProtectedRout
   }, [requiredRole]);
 
   if (state === "loading") return <div className="min-h-screen flex items-center justify-center text-slate-500">جارٍ التحقق من صلاحية الدخول...</div>;
+  if (state === "suspended") return <main dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 p-5"><section className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-7 text-center shadow-sm"><div className="text-4xl">⛔</div><h1 className="mt-3 text-xl font-black text-slate-900">الحساب موقوف مؤقتاً أو حتى مراجعة الإدارة</h1><p className="mt-3 text-sm leading-7 text-slate-600">تم تقييد الوصول إلى خدمات Dental World. إذا كنت ترى أن هذا القرار غير صحيح، تواصل مع إدارة المنصة لطلب المراجعة.</p><button type="button" onClick={async()=>{await supabase.auth.signOut();window.location.assign("/login");}} className="mt-5 rounded-xl bg-teal-800 px-6 py-3 font-bold text-white">تسجيل الخروج</button></section></main>;
   if (state === "denied") return <Navigate to="/login" replace />;
   if (state === "pending") return <Navigate to="/dentist/status" replace />;
   if (state === "wrong-role-dentist") return <Navigate to="/dentist/schedule" replace />;
