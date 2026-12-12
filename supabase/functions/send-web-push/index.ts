@@ -26,6 +26,11 @@ function notificationDestination(role: string, notification: any): string {
     return "/admin";
   }
 
+  if (type.startsWith("subscription_")) return "/clinic-portal";
+  if (type.startsWith("dentist_application_")) {
+    return role === "dentist" ? "/dentist/schedule" : "/dentist/status";
+  }
+
   if (type === "chat_message" && appointmentId) {
     return "/chat/" + encodeURIComponent(appointmentId);
   }
