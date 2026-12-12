@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import ConfirmationDialog from "../components/ConfirmationDialog";
 import ProfileSettingsMenu from "../components/ProfileSettingsMenu";
@@ -34,6 +34,7 @@ type Notification = {
   is_read: boolean;
   created_at: string;
   appointment_id: string | null;
+  metadata?: Record<string, unknown> | null;
 };
 
 const days = [
@@ -96,6 +97,7 @@ function appointmentStatusClass(status: string | null) {
 
 export default function DentistSchedule() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [userId, setUserId] = useState("");
   const [dentistId, setDentistId] = useState("");
@@ -297,6 +299,11 @@ export default function DentistSchedule() {
     if (!item.is_read) await markAsRead(item.id);
     setShowNotifications(false);
     if (item.type === "chat_message" && item.appointment_id) { navigate("/chat/" + item.appointment_id); return; }
+    if (item.type.startsWith("support_ticket")) {
+      const ticketId = String(item.metadata?.ticket_id || "");
+      navigate("/dentist/schedule?section=support" + (ticketId ? "&ticket_id=" + encodeURIComponent(ticketId) : ""));
+      return;
+    }
     navigate("/dentist/schedule" + (item.appointment_id ? "#appointment-" + item.appointment_id : ""));
   }
 
@@ -844,7 +851,7 @@ export default function DentistSchedule() {
         )}
       </div>
 
-      <SupportCenter role="dentist" />
+      <SupportCenter role="dentist" initialTicketId={new URLSearchParams(location.search).get("ticket_id")} />
       <ConfirmationDialog open={!!confirmation} title={confirmation?.title || ""} message={confirmation?.message || ""} confirmLabel={confirmation?.confirmLabel} tone={confirmation?.tone} busy={loggingOut || !!appointmentBusy || !!scheduleBusyId} onConfirm={() => confirmation?.action()} onCancel={() => setConfirmation(null)} />
 
       <footer className="text-center text-slate-400 text-sm py-8">
