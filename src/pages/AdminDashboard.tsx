@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import {
   Activity, Building2, CalendarDays, CheckCircle2, ChevronRight, Clock3, CreditCard,
-  Search, ShieldCheck, Stethoscope, Users, RefreshCw, Trash2, CheckSquare,
+  Search, ShieldCheck, Stethoscope, Users, RefreshCw, Trash2,
   LayoutDashboard, Bell, Eye, UserRound, MapPin, MessageSquare
 } from "lucide-react";
 import ConfirmationDialog from "../components/ConfirmationDialog";
@@ -458,7 +458,7 @@ export default function AdminDashboard() {
             </article>)}
             {filteredAppointments.length===0&&<p className="rounded-2xl bg-white p-10 text-center text-slate-400">لا توجد حجوزات مطابقة.</p>}
           </div>}
-          {tab==="users"&&<div className="overflow-hidden rounded-2xl rounded-2xl border border-slate-200 bg-white shadow-sm">
+          {tab==="users"&&<div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-slate-50 px-4 py-3">
               <label className="flex items-center gap-2 text-xs font-black text-slate-600"><input type="checkbox" checked={filteredProfiles.filter(p=>p.role!=="admin"&&p.id!==adminUserId).length>0&&filteredProfiles.filter(p=>p.role!=="admin"&&p.id!==adminUserId).every(p=>selectedAccountIds.includes(p.id))} onChange={e=>setSelectedAccountIds(e.target.checked?filteredProfiles.filter(p=>p.role!=="admin"&&p.id!==adminUserId).map(p=>p.id):[])} /> تحديد كل الأطباء والمرضى ({filteredProfiles.filter(p=>p.role!=="admin"&&p.id!==adminUserId).length})</label>
               <button disabled={busyId!==""||selectedAccountIds.length===0} onClick={()=>requestBulkDelete(selectedAccountIds.filter(id=>profiles.some(p=>p.id===id&&p.role!=="admin")),[],"حذف الحسابات المحددة")} className="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-black text-white disabled:opacity-40"><Trash2 size={14}/> حذف المحدد</button>
