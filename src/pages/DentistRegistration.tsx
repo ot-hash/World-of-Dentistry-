@@ -78,6 +78,7 @@ export default function DentistRegistration() {
   const [confirmationPending, setConfirmationPending] = useState(false);
   const [existingAccount, setExistingAccount] = useState(false);
   const [resending, setResending] = useState(false);
+  const [resendCountdown, setResendCountdown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -92,6 +93,12 @@ export default function DentistRegistration() {
   const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
   const [existingApplicationStatus, setExistingApplicationStatus] = useState<string | null>(null);
   const [existingPaymentStatus, setExistingPaymentStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resendCountdown <= 0) return;
+    const timer = window.setTimeout(() => setResendCountdown(value => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCountdown]);
 
   useEffect(() => {
     let active = true;
@@ -270,7 +277,8 @@ export default function DentistRegistration() {
             setBusy(false); return;
           }
           setConfirmationPending(true);
-          setSuccess("تم إنشاء الحساب. أكّد بريدك الإلكتروني من الرابط المرسل، وبعد العودة إلى هذه الصفحة وتفعيل جلستك اضغط «إكمال طلب الطبيب». لن يظهر حسابك كطبيب ولن تتمكن من استخدام لوحة الطبيب قبل اعتماد الإدارة.");
+          setResendCountdown(60);
+          setSuccess("تم إنشاء الحساب. أرسلنا طلب تأكيد البريد الإلكتروني؛ افحص الوارد والرسائل غير المرغوب فيها. يمكنك إعادة إرسال الرابط بعد انتهاء المؤقت. بعد تأكيد البريد ارجع إلى هذه الصفحة لإكمال طلب الطبيب.");
           setBusy(false); return;
         }
         activeUserId = result.user.id;
@@ -353,12 +361,14 @@ export default function DentistRegistration() {
 
   async function resendConfirmation() {
     if (!email.trim()) { setError("أدخل بريدك الإلكتروني أولاً."); return; }
+    if (resendCountdown > 0 || resending) return;
     setResending(true); setError("");
     try {
       const resendDraftId = registrationDraftId || requestedDraftId || createDraftId();
       setRegistrationDraftId(resendDraftId);
       await resendSignupConfirmation(email, getDentistConfirmationRedirectUrl(resendDraftId));
-      setSuccess("قبلت خدمة التسجيل طلب إعادة إرسال رابط التأكيد. افحص الوارد والبريد غير المرغوب فيه، وانتظر قليلاً قبل طلب رابط آخر.");
+      setResendCountdown(60);
+      setSuccess("تم قبول طلب إعادة إرسال رسالة التأكيد. افحص الوارد والرسائل غير المرغوب فيها.");
     } catch (err) {
       setError("تعذرت إعادة إرسال رابط التأكيد: " + (err instanceof Error ? err.message : "حدث خطأ غير متوقع."));
     } finally { setResending(false); }
@@ -471,7 +481,7 @@ export default function DentistRegistration() {
             {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
             {success && <p role="status" className={`rounded-xl border p-3 text-sm leading-7 ${applicationSubmitted ? "border-orange-300 bg-orange-50 text-orange-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}><span className="mb-1 block font-black">{applicationSubmitted ? "🟠 طلبك قيد المراجعة" : "تنبيه بخصوص التسجيل"}</span>{success}</p>}
             {existingAccount && <Link to="/login" state={{ from: "/register-dentist" }} className="block w-full rounded-xl bg-teal-700 py-3 text-center font-extrabold text-white shadow-sm transition hover:bg-teal-800">تسجيل الدخول بالحساب الموجود</Link>}
-            {confirmationPending && <button type="button" disabled={resending} onClick={() => void resendConfirmation()} className="w-full rounded-xl border border-teal-300 bg-white py-3 font-extrabold text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:opacity-50">{resending ? "جارٍ طلب إعادة الإرسال..." : "إعادة إرسال رابط تأكيد البريد"}</button>}
+            {confirmationPending && <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-3"><button type="button" disabled={resending || resendCountdown > 0} onClick={() => void resendConfirmation()} className="w-full rounded-xl border border-teal-300 bg-white py-3 font-extrabold text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50">{resending ? "جارٍ إرسال طلب التأكيد..." : resendCountdown > 0 ? `إعادة إرسال رسالة التأكيد بعد ${resendCountdown} ثانية` : "إعادة إرسال رابط تأكيد البريد"}</button><p className="text-center text-xs leading-5 text-teal-800">يمكن إعادة الإرسال بعد دقيقة، وبحد أقصى 3 طلبات خلال 24 ساعة لهذا البريد.</p></div>}
             <button disabled={!legalAccepted || busy || applicationSubmitted || existingApplicationStatus==="approved" || (existingApplicationStatus==="pending" && (existingPaymentStatus==="pending" || existingPaymentStatus==="approved")) || plansLoading || plans.length===0 || !planId || !receiptFile || !paymentSettings || (!paymentSettings.account_number && !paymentSettings.wallet_number)} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ الطلب وإثبات الدفع..." : applicationSubmitted ? "تم إرسال الطلب" : userId ? "إرسال طلب الطبيب وإثبات الدفع" : "إنشاء الحساب والمتابعة"}</button>
             {!userId && <p className="text-center text-xs text-slate-500">لديك حساب بالفعل؟ <Link to="/login" state={{ from: "/register-dentist" }} className="font-bold text-teal-700">سجّل الدخول لإكمال الطلب</Link></p>}
           </form>
