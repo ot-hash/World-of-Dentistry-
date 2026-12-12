@@ -35,6 +35,7 @@ export default function PushNotificationManager({ inMenu = false }: Props) {
       const currentKey = subscription.options.applicationServerKey;
       const keyMatches = !!currentKey && new Uint8Array(currentKey).length === expectedKey.length &&
         new Uint8Array(currentKey).every((value, index) => value === expectedKey[index]);
+      let createdFreshSubscription = false;
 
       if (!keyMatches) {
         const oldEndpoint = subscription.endpoint;
@@ -47,6 +48,27 @@ export default function PushNotificationManager({ inMenu = false }: Props) {
           userVisibleOnly: true,
           applicationServerKey: expectedKey,
         });
+        createdFreshSubscription = true;
+      }
+
+      if (!createdFreshSubscription) {
+        const { data: ownRow, error: ownError } = await supabase.from("push_subscriptions").select("id")
+          .eq("user_id", currentUserId).eq("endpoint", subscription.endpoint).maybeSingle();
+        if (ownError) throw ownError;
+        if (!ownRow) {
+          const { data: endpointInUse, error: endpointError } = await supabase.rpc(
+            "push_endpoint_has_recipients", { p_endpoint: subscription.endpoint },
+          );
+          if (endpointError) throw endpointError;
+          if (endpointInUse !== true) {
+            await subscription.unsubscribe();
+            if (Notification.permission !== "granted") { setActive(false); return; }
+            subscription = await registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: expectedKey,
+            });
+          }
+        }
       }
 
       const { error: saveError } = await supabase.from("push_subscriptions").upsert({
@@ -94,9 +116,10 @@ export default function PushNotificationManager({ inMenu = false }: Props) {
       const registration = await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
       await navigator.serviceWorker.ready;
       let subscription = await registration.pushManager.getSubscription();
+      let createdFreshSubscription = false;
+      const expectedKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
       if (subscription) {
         const existingKey = subscription.options.applicationServerKey;
-        const expectedKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY);
         const matches = !!existingKey && new Uint8Array(existingKey).length === expectedKey.length &&
           new Uint8Array(existingKey).every((value, index) => value === expectedKey[index]);
         if (!matches) {
@@ -107,9 +130,24 @@ export default function PushNotificationManager({ inMenu = false }: Props) {
           subscription = null;
         }
       }
-      if (!subscription) subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-      });
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true, applicationServerKey: expectedKey,
+        });
+        createdFreshSubscription = true;
+      }
+      if (!createdFreshSubscription) {
+        const { data: endpointInUse, error: endpointError } = await supabase.rpc(
+          "push_endpoint_has_recipients", { p_endpoint: subscription.endpoint },
+        );
+        if (endpointError) throw endpointError;
+        if (endpointInUse !== true) {
+          await subscription.unsubscribe();
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true, applicationServerKey: expectedKey,
+          });
+        }
+      }
       localStorage.removeItem("dw-push-disabled-" + userId);
       const { error } = await supabase.from("push_subscriptions").upsert({
         user_id: userId, endpoint: subscription.endpoint, subscription: subscription.toJSON(),
