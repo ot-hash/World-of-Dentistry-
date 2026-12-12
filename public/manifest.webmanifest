@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Dental World - عالم طب الأسنان",
+  "short_name": "Dental World",
+  "description": "منصة عالم طب الأسنان في ليبيا",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#092d43",
+  "icons": [
+    {
+      "src": "/dental-world-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
