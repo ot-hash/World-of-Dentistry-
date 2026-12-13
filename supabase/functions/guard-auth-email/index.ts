@@ -5,6 +5,7 @@ const allowedOrigin = (origin: string) => {
   try {
     const host = new URL(origin).hostname;
     return host === "world-of-dentistry-e7e7.vercel.app" ||
+      host === "world-of-dentistry.vercel.app" ||
       (host.startsWith("world-of-dentistry-") && host.endsWith("-otman-s-projects-5af281e5.vercel.app")) ||
       host === "localhost" || host === "127.0.0.1";
   } catch { return false; }
@@ -51,7 +52,11 @@ Deno.serve(async (req: Request) => {
     const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !key) return json({ allowed: false, message: "خدمة الحماية غير مهيأة حالياً." }, 503, origin);
     const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data, error } = await client.rpc("consume_auth_email_attempt", { p_email_hash: await fingerprint(email) });
+    const actionBucket = action === "recovery" ? "recovery" : "signup";
+    const { data, error } = await client.rpc("consume_auth_email_attempt", {
+      p_email_hash: await fingerprint(email),
+      p_action: actionBucket
+    });
     if (error) {
       console.error("auth email guard RPC failed", error.message);
       return json({ allowed: false, message: "تعذر التحقق من حد الإرسال. حاول لاحقاً." }, 503, origin);
@@ -59,7 +64,7 @@ Deno.serve(async (req: Request) => {
     if (!data?.allowed) return json({
       allowed: false,
       message: data?.message || "تم إيقاف طلبات البريد مؤقتاً بسبب تجاوز الحد المسموح.",
-      retry_after_seconds: Number(data?.retry_after_seconds || 600)
+      retry_after_seconds: Number(data?.retry_after_seconds || 3600)
     }, 429, origin);
     return json({ allowed: true, remaining: data.remaining }, 200, origin);
   } catch (error) {
