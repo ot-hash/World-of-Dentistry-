@@ -8,17 +8,20 @@ export default function NotificationSound() {
   // Mobile browsers allow Web Audio after a real user gesture.
   // Unlock silently on the user's first interaction; no visible sound button is needed.
   function unlockAudio() {
-    if (typeof window === "undefined" || unlockedRef.current) return;
+    if (typeof window === "undefined") return;
     const AudioContextClass = window.AudioContext;
     if (!AudioContextClass) return;
     try {
-      if (!audioRef.current) audioRef.current = new AudioContextClass();
+      if (!audioRef.current || audioRef.current.state === "closed") {
+        audioRef.current = new AudioContextClass();
+      }
+      // Retry resume on every genuine interaction until the browser unlocks audio.
       if (audioRef.current.state === "suspended") {
         void audioRef.current.resume().then(() => {
-          if (audioRef.current?.state === "running") unlockedRef.current = true;
+          unlockedRef.current = audioRef.current?.state === "running";
         }).catch(() => undefined);
-      } else if (audioRef.current.state === "running") {
-        unlockedRef.current = true;
+      } else {
+        unlockedRef.current = audioRef.current.state === "running";
       }
     } catch {
       // Audio is optional; push notifications remain available.
@@ -52,7 +55,9 @@ export default function NotificationSound() {
     let subscribedUser = "";
 
     const onFirstInteraction = () => unlockAudio();
+    // Capture common real-user gestures so mobile browsers can resume Web Audio.
     document.addEventListener("pointerdown", onFirstInteraction, { capture: true, passive: true });
+    document.addEventListener("touchend", onFirstInteraction, { capture: true, passive: true });
     document.addEventListener("keydown", onFirstInteraction, { capture: true });
 
     const connect = (userId: string | null) => {
@@ -84,6 +89,7 @@ export default function NotificationSound() {
     return () => {
       active = false;
       document.removeEventListener("pointerdown", onFirstInteraction, true);
+      document.removeEventListener("touchend", onFirstInteraction, true);
       document.removeEventListener("keydown", onFirstInteraction, true);
       authListener.subscription.unsubscribe();
       if (channel) void supabase.removeChannel(channel);
