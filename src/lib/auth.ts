@@ -1,10 +1,9 @@
 import { supabase, setRememberMeStorage } from "./supabase";
 
+// Authentication emails must always return to the one public production origin.
+ // Never derive this from a Preview deployment hostname.
 export function getAppAuthUrl() {
-  if (typeof window === "undefined") {
-    throw new Error("لا يمكن تحديد عنوان التطبيق خارج المتصفح.");
-  }
-  return window.location.origin;
+  return "https://world-of-dentistry.vercel.app";
 }
 
 function normalizeEmail(email: string) {
