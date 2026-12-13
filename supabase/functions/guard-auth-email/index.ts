@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
     const action = typeof body?.action === "string" ? body.action : "";
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254 ||
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
         !["signup", "resend", "recovery"].includes(action)) {
       return json({ allowed: false, message: "بيانات الطلب غير صحيحة." }, 400, origin);
     }
