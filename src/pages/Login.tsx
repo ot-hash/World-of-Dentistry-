@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { requestPasswordReset, resendSignupConfirmation, signIn, signUp } from "../lib/auth";
 import { supabase } from "../lib/supabase";
@@ -31,6 +32,7 @@ export default function Login() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -260,16 +262,27 @@ export default function Login() {
           {mode !== "forgot" && (
             <div>
               <label className="block text-sm font-semibold mb-2">كلمة المرور</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="أدخل كلمة المرور"
-                autoComplete={mode === "register" ? "new-password" : "current-password"}
-                minLength={mode === "register" ? 8 : 6}
-                required
-                className="w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-teal-600"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="أدخل كلمة المرور"
+                  autoComplete={mode === "register" ? "new-password" : "current-password"}
+                  minLength={mode === "register" ? 8 : 6}
+                  required
+                  className="w-full rounded-xl border border-slate-200 p-3 pl-12 outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                  aria-pressed={showPassword}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-500 transition hover:bg-teal-50 hover:text-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                </button>
+              </div>
             </div>
           )}
 
