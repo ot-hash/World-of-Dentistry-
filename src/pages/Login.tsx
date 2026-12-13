@@ -331,7 +331,7 @@ export default function Login() {
               >
                 {resendingConfirmation ? "جارٍ إرسال طلب التأكيد..." : resendCountdown > 0 ? `إعادة إرسال رسالة التأكيد بعد ${resendCountdown} ثانية` : "إعادة إرسال رسالة تأكيد البريد"}
               </button>
-              <p className="text-center text-xs leading-5 text-teal-800">يمكن إعادة الإرسال بعد دقيقة، وبحد أقصى 3 طلبات خلال 24 ساعة لهذا البريد.</p>
+              <p className="text-center text-xs leading-5 text-teal-800">يمكن إعادة الإرسال بعد دقيقة، وبحد أقصى 5 رسائل خلال 24 ساعة لهذا البريد. وحد التسجيل منفصل عن حد استعادة كلمة المرور.</p>
             </div>
           )}
 
