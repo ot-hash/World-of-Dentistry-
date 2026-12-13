@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
-import { signUp, resendSignupConfirmation } from "../lib/auth";
+import { getAppAuthUrl, signUp, resendSignupConfirmation } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import LegalConsent from "../components/LegalConsent";
 import { legalSignupMetadata, persistLegalAcceptance } from "../lib/legal";
@@ -12,8 +12,7 @@ function createDraftId() {
 }
 
 function getDentistConfirmationRedirectUrl(draftId: string) {
-  if (typeof window === "undefined") throw new Error("لا يمكن تحديد عنوان العودة خارج المتصفح.");
-  const url = new URL("/register-dentist", window.location.origin);
+  const url = new URL("/register-dentist", getAppAuthUrl());
   url.searchParams.set("resume", "confirmation");
   url.searchParams.set("draftId", draftId);
   return url.toString();
