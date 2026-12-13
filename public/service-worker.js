@@ -15,6 +15,10 @@ self.addEventListener("push", (event) => {
     lang: "ar",
     tag: payload.tag || undefined,
     renotify: Boolean(payload.renotify),
+    // Ask supported mobile browsers to use their normal notification sound
+    // and vibration pattern. The actual sound remains controlled by OS settings.
+    silent: false,
+    vibrate: [180, 80, 180],
     data: { url: payload.url || "/" },
   };
   event.waitUntil(self.registration.showNotification(title, options));
