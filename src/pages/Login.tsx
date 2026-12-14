@@ -137,31 +137,22 @@ export default function Login() {
           throw new Error("تعذر التحقق من الحساب");
         }
 
-        const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-        if (profileError) throw profileError;
+        // Resolve the account role and dentist application state with parallel reads.
+        // These reads are independent after authentication and preserve the same access checks.
+        const [profileResult, dentistResult, applicationResult] = await Promise.all([
+          supabase.from("profiles").select("role").eq("id", user.id).maybeSingle(),
+          supabase.from("dentists").select("id").eq("user_id", user.id).eq("is_approved", true).eq("is_active", true).maybeSingle(),
+          supabase.from("dentist_applications").select("id,status").eq("user_id", user.id)
+            .in("status", ["pending", "rejected"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        ]);
+        if (profileResult.error) throw profileResult.error;
+        if (dentistResult.error) throw dentistResult.error;
+        if (applicationResult.error) throw applicationResult.error;
+        const profile = profileResult.data;
+        const dentist = dentistResult.data;
+        const latestApplication = applicationResult.data;
         if (profile?.role === "admin") { navigate("/admin"); return; }
-
-        // Resolve approved dentist accounts from their own dentist record first.
-        // This protects doctors whose profile role has not refreshed yet.
-        const { data: dentist, error: dentistError } = await supabase
-          .from("dentists")
-          .select("id")
-          .eq("user_id", user.id)
-          .eq("is_approved", true)
-          .eq("is_active", true)
-          .maybeSingle();
-
-        if (dentistError) throw dentistError;
         if (dentist) { navigate("/dentist/schedule"); return; }
-        const { data: latestApplication, error: applicationError } = await supabase
-          .from("dentist_applications")
-          .select("id,status")
-          .eq("user_id", user.id)
-          .in("status", ["pending", "rejected"])
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (applicationError) throw applicationError;
         // Keep pending and rejected dentist accounts in the dentist application flow.
         if (latestApplication) { navigate("/dentist/status", { replace: true }); return; }
         // A rejected dentist keeps the same Auth account; after the rejection data is purged, role=dentist lets them restart with the same email/password.
