@@ -142,7 +142,16 @@ export default function AdminDashboard() {
     else setNotifications(current => current.map(n => n.id === item.id ? { ...n, is_read: true } : n));
   }
   async function openNotification(item: Notification) {
-    await markNotificationRead(item); setShowNotifications(false);
+    await markNotificationRead(item);
+    const isSupportNotification = item.type.startsWith("support_ticket");
+    if (isSupportNotification) {
+      const { data: auth } = await supabase.auth.getUser();
+      const { error: deleteError } = await supabase.from("notifications").delete()
+        .eq("id", item.id).eq("user_id", auth.data.user?.id);
+      if (deleteError) setError("تعذر إخفاء إشعار الدعم: " + deleteError.message);
+      else setNotifications(current => current.filter(n => n.id !== item.id));
+    }
+    setShowNotifications(false);
     const params = new URLSearchParams();
     if (item.type.startsWith("subscription_")) params.set("section", "subscriptions");
     else if (item.type.startsWith("support_ticket")) {
