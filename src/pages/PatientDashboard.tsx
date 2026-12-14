@@ -208,6 +208,7 @@ export default function PatientDashboard() {
     if (item.type.startsWith("subscription_")) { navigate("/clinic-portal"); return; }
     if (item.type.startsWith("dentist_application_")) { navigate(item.type === "dentist_application_approved" ? "/dentist/schedule" : "/dentist/status"); return; }
     if (item.type.startsWith("support_ticket")) {
+      await deleteNotification(item);
       const ticketId = String(item.metadata?.ticket_id || "");
       navigate("/appointments?section=support" + (ticketId ? "&ticket_id=" + encodeURIComponent(ticketId) : ""));
       return;
