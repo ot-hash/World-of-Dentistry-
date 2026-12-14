@@ -353,20 +353,30 @@ function DentistSignupReturnHandler() {
       return metadataMatches ? metadataDraftId : "";
     };
 
+    const hasSignupConfirmationIntent = () => {
+      const params = new URLSearchParams(location.search);
+      const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
+      return params.get("resume") === "confirmation" ||
+        params.get("type") === "signup" ||
+        params.has("code") ||
+        params.has("token_hash") ||
+        hashParams.get("type") === "signup" ||
+        hashParams.has("access_token");
+    };
+
     const resumeDentistRegistration = (session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"] | null) => {
-      if (!active || location.pathname === "/register-dentist") return;
+      // A saved dentist session alone must never hijack the public homepage.
+      // Resume only when the current URL carries an explicit signup-confirmation callback.
+      if (!active || !hasSignupConfirmationIntent() || location.pathname === "/register-dentist") return;
       if (location.pathname !== "/" && location.pathname !== "/appointments") return;
       const draftId = getMatchingDentistDraftId(session);
       if (!draftId) return;
       navigate("/register-dentist?resume=confirmation&draftId=" + encodeURIComponent(draftId), { replace: true });
     };
 
-    // Handle both the immediate confirmation sign-in and a restored session
-    // when the confirmation page is reopened or loaded on a different device.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" || event === "INITIAL_SESSION") resumeDentistRegistration(session);
+      if (event === "SIGNED_IN") resumeDentistRegistration(session);
     });
-    void supabase.auth.getSession().then(({ data }) => resumeDentistRegistration(data.session));
 
     return () => {
       active = false;
