@@ -78,7 +78,10 @@ export default function NotificationSound() {
           table: "notifications",
           filter: "user_id=eq." + userId,
         }, (payload) => {
-          const notificationId = String((payload.new as { id?: string } | null)?.id || "");
+          const incoming = payload.new as { id?: string; type?: string } | null;
+          // Only support/help notifications should play the in-app sound.
+          if (!String(incoming?.type || "").startsWith("support_ticket")) return;
+          const notificationId = String(incoming?.id || "");
           if (notificationId && playedIdsRef.current.has(notificationId)) return;
           if (notificationId) {
             playedIdsRef.current.add(notificationId);
