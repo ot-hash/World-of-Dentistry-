@@ -16,22 +16,32 @@ export default function ProtectedRoute({ children, requiredRole }: ProtectedRout
       if (!active) return;
       if (authError || !auth.user) { setState("denied"); return; }
 
-      const [applicationResult, profileResult] = await Promise.all([
+      const [applicationResult, profileResult, dentistResult] = await Promise.all([
         supabase.from("dentist_applications").select("id,status").eq("user_id", auth.user.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
         supabase.from("profiles").select("role,is_suspended,suspended_reason,suspended_until").eq("id", auth.user.id).maybeSingle(),
+        requiredRole === "dentist"
+          ? supabase.from("dentists").select("id,is_approved").eq("user_id", auth.user.id).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
       ]);
       if (!active) return;
-      if (applicationResult.error || profileResult.error) { setState("error"); return; }
+      if (applicationResult.error || profileResult.error || dentistResult.error) { setState("error"); return; }
       const application = applicationResult.data;
       const role = profileResult.data?.role || "patient";
       const profile = profileResult.data;
       if (profile?.is_suspended && (!profile.suspended_until || new Date(profile.suspended_until).getTime() > Date.now())) {
         setState("suspended"); return;
       }
+
+      // Pending/rejected applications must never enter the dentist dashboard.
       if (application && ["pending", "rejected"].includes(application.status)) { setState("pending"); return; }
 
-      if (requiredRole === "dentist" && role !== "dentist") {
-        setState(role === "admin" ? "wrong-role-admin" : "wrong-role-patient"); return;
+      if (requiredRole === "dentist") {
+        if (role !== "dentist") {
+          setState(role === "admin" ? "wrong-role-admin" : "wrong-role-patient"); return;
+        }
+        // A dentist role alone is not proof of approval. Rejected applications may
+        // be purged after review, so require a real, approved dentist record too.
+        if (!dentistResult.data?.is_approved) { setState("pending"); return; }
       }
       if (requiredRole === "patient" && role !== "patient") {
         setState(role === "admin" ? "wrong-role-admin" : "wrong-role-dentist"); return;
@@ -45,6 +55,8 @@ export default function ProtectedRoute({ children, requiredRole }: ProtectedRout
       if (!active || !currentId) return;
       profileChannel = supabase.channel("protected-account-status-" + currentId)
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles", filter: "id=eq." + currentId }, () => { void verify(false); })
+        .on("postgres_changes", { event: "*", schema: "public", table: "dentist_applications", filter: "user_id=eq." + currentId }, () => { void verify(false); })
+        .on("postgres_changes", { event: "*", schema: "public", table: "dentists", filter: "user_id=eq." + currentId }, () => { void verify(false); })
         .subscribe();
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
