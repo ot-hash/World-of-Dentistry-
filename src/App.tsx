@@ -408,7 +408,7 @@ function PatientSignupReturnHandler() {
     };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN" || event === "INITIAL_SESSION") openPatientDashboard(session);
+      if (event === "SIGNED_IN") openPatientDashboard(session);
     });
 
     return () => {
