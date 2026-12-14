@@ -7,6 +7,7 @@ self.addEventListener("push", (event) => {
   }
 
   const title = payload.title || "Dental World";
+  const isSupportNotification = String(payload.type || "").startsWith("support_ticket");
   const options = {
     body: payload.body || "لديك إشعار جديد.",
     icon: payload.icon || "/dental-world-icon.svg",
@@ -17,7 +18,7 @@ self.addEventListener("push", (event) => {
     renotify: Boolean(payload.renotify),
     // Ask supported mobile browsers to use their normal notification sound
     // and vibration pattern. The actual sound remains controlled by OS settings.
-    silent: false,
+    silent: !isSupportNotification,
     vibrate: [180, 80, 180],
     data: { url: payload.url || "/" },
   };
