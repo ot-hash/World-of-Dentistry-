@@ -183,42 +183,32 @@ export default function DentistSchedule() {
     setDentistId(dentist.id);
     setDentistName(dentist.full_name);
     setDentistAvatar(dentist.image_url || null);
-    const { data: blockRows, error: blockError } = await supabase.from("user_blocks")
-      .select("blocked_user_id").eq("scope", "dentist_patient").eq("dentist_id", dentist.id).is("revoked_at", null);
-    if (blockError) setError("تعذر تحميل قائمة الحظر: " + blockError.message);
-    else setBlockedPatientIds((blockRows || []).map((row: { blocked_user_id: string }) => row.blocked_user_id));
+    const [blockResult, appointmentResult, archiveResult, scheduleResult, notificationResult] = await Promise.all([
+      supabase.from("user_blocks").select("blocked_user_id").eq("scope", "dentist_patient").eq("dentist_id", dentist.id).is("revoked_at", null),
+      supabase.from("appointments").select("id,patient_id,clinic_id,appointment_date,appointment_time,status,notes")
+        .eq("dentist_id", dentist.id).order("appointment_date", { ascending: true }).order("appointment_time", { ascending: true }),
+      supabase.from("appointment_archives").select("appointment_id").eq("user_id", authData.user.id),
+      supabase.from("dentist_working_hours").select("*").eq("dentist_id", dentist.id).order("day_of_week").order("start_time"),
+      supabase.from("notifications").select("id,title,message,type,appointment_id,is_read,created_at")
+        .eq("user_id", authData.user.id).order("created_at", { ascending: false }).limit(30),
+    ]);
 
+    if (blockResult.error) setError("تعذر تحميل قائمة الحظر: " + blockResult.error.message);
+    else setBlockedPatientIds((blockResult.data || []).map((row: { blocked_user_id: string }) => row.blocked_user_id));
 
-    const { data: appointmentRows, error: appointmentError } = await supabase
-      .from("appointments")
-      .select("id,patient_id,clinic_id,appointment_date,appointment_time,status,notes")
-      .eq("dentist_id", dentist.id)
-      .order("appointment_date", { ascending: true })
-      .order("appointment_time", { ascending: true });
+    if (appointmentResult.error) setError("تعذر تحميل الحجوزات: " + appointmentResult.error.message);
+    else setAppointments((appointmentResult.data || []) as Appointment[]);
 
-    if (appointmentError) {
-      setError("تعذر تحميل الحجوزات: " + appointmentError.message);
-    } else {
-      setAppointments((appointmentRows || []) as Appointment[]);
-      const { data: archiveRows, error: archiveError } = await supabase.from("appointment_archives").select("appointment_id").eq("user_id", authData.user.id);
-      if (archiveError) setError("تعذر تحميل أرشيف الحجوزات: " + archiveError.message);
-      else setArchivedAppointmentIds((archiveRows || []).map((row: { appointment_id: string }) => row.appointment_id));
+    if (archiveResult.error) setError("تعذر تحميل الأرشيف: " + archiveResult.error.message);
+    else setArchivedAppointmentIds((archiveResult.data || []).map((row: { appointment_id: string }) => row.appointment_id));
+
+    if (scheduleResult.error) setError("تعذر تحميل جدول العمل: " + scheduleResult.error.message);
+    else setSchedules((scheduleResult.data || []) as Schedule[]);
+
+    if (!notificationResult.error) {
+      setNotifications((notificationResult.data || []) as Notification[]);
+      setSelectedNotifications(current => current.filter(id => (notificationResult.data || []).some(item => item.id === id)));
     }
-
-    const { data, error: scheduleError } = await supabase
-      .from("dentist_working_hours")
-      .select("*")
-      .eq("dentist_id", dentist.id)
-      .order("day_of_week")
-      .order("start_time");
-
-    if (scheduleError) {
-      setError("تعذر تحميل جدول العمل: " + scheduleError.message);
-    } else {
-      setSchedules((data || []) as Schedule[]);
-    }
-
-    await loadNotifications(authData.user.id);
     setLoading(false);
   }, [loadNotifications]);
 
