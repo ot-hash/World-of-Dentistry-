@@ -302,6 +302,7 @@ export default function DentistSchedule() {
     if (item.type.startsWith("dentist_application_")) { navigate("/dentist/schedule"); return; }
     if (item.type === "chat_message" && item.appointment_id) { navigate("/chat/" + item.appointment_id); return; }
     if (item.type.startsWith("support_ticket")) {
+      await deleteNotification(item.id);
       const ticketId = String(item.metadata?.ticket_id || "");
       navigate("/dentist/schedule?section=support" + (ticketId ? "&ticket_id=" + encodeURIComponent(ticketId) : ""));
       return;
