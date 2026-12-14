@@ -17,7 +17,6 @@ export default function ProtectedRoute({ children, requiredRole }: ProtectedRout
         const recoveryQuery = new URLSearchParams(window.location.search);
         const hasRecoveryCallback =
           recoveryHash.get("type") === "recovery" ||
-          recoveryHash.has("access_token") ||
           recoveryQuery.has("code") ||
           (recoveryQuery.has("token_hash") && recoveryQuery.get("type") === "recovery");
         if (sessionStorage.getItem("dental-world-password-recovery") === "true" || hasRecoveryCallback) {
