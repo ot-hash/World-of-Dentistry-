@@ -347,8 +347,8 @@ function DentistSignupReturnHandler() {
       // from the confirmation URL match the draft stored in this user's Auth metadata.
       const metadataDraft = user?.user_metadata?.dentist_registration_draft as { email?: string } | undefined;
       const metadataDraftId = String(user?.user_metadata?.dentist_registration_draft_id || "");
-      const metadataMatches = !!requestedDraftId && !!metadataDraftId &&
-        metadataDraftId === requestedDraftId &&
+      const metadataMatches = !!metadataDraftId &&
+        (!requestedDraftId || metadataDraftId === requestedDraftId) &&
         metadataDraft?.email?.trim().toLowerCase() === email;
       return metadataMatches ? metadataDraftId : "";
     };
