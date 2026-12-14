@@ -123,8 +123,33 @@ export default function DentistRegistration() {
         }
       }
     } else {
+      // A normal visit to the registration page is always a fresh application.
+      // Never let React state from a previous visit leak into a new registration.
       localStorage.removeItem(DRAFT_KEY);
       sessionStorage.removeItem(DRAFT_KEY);
+      setRegistrationDraftId("");
+      setName("");
+      setSpecialty("");
+      setCustomSpecialty("");
+      setClinicName("");
+      setClinicCity("");
+      setBio("");
+      setEmail("");
+      setPhone("");
+      setPassword("");
+      setConfirmPassword("");
+      setPlanId("");
+      setPaymentMethod("تحويل مصرفي");
+      setPaymentReference("");
+      setReceiptFile(null);
+      setProfilePhoto(null);
+      setLegalAccepted(false);
+      setConfirmationPending(false);
+      setExistingAccount(false);
+      setResendCountdown(0);
+      setError("");
+      setSuccess("");
+      setApplicationSubmitted(false);
     }
 
     Promise.all([
@@ -213,7 +238,7 @@ export default function DentistRegistration() {
 
     void restoreForAuthenticatedUser();
     return () => { active = false; };
-  }, [isEmailConfirmationReturn, shouldRestoreDraft, location.search]);
+  }, [isEmailConfirmationReturn, shouldRestoreDraft, location.search, location.key]);
 
   function saveDraft(draftId?: string) {
     const draft: DentistDraft = { name, specialty, customSpecialty, clinicName, clinicCity, bio, email, phone, planId, paymentMethod, paymentReference };
@@ -386,7 +411,7 @@ export default function DentistRegistration() {
             <h1 className="mt-2 text-3xl font-black">سجّل كطبيب أسنان</h1>
             <p className="mt-3 text-sm leading-7 text-teal-50">أدخل بيانات حسابك وبياناتك المهنية. بعد إرسال الطلب ستتمكن الإدارة من مراجعة معلوماتك واعتماد حساب الطبيب.</p>
           </div>
-          <form onSubmit={(event) => void submit(event)} className="space-y-5 p-6 sm:p-8">
+          <form autoComplete="off" onSubmit={(event) => void submit(event)} className="space-y-5 p-6 sm:p-8">
             <h2 className="text-lg font-black text-teal-900">بيانات الحساب</h2>
             <label className="block text-sm font-bold">البريد الإلكتروني
               <input required type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} className="mt-2 w-full rounded-xl border p-3 text-left" dir="ltr" autoComplete="email" placeholder="doctor@gmail.com"/>
