@@ -1,13 +1,4 @@
-impor
-// Capture password-recovery sessions immediately, before route components mount.
-// Recovery sessions are temporary and must never be treated as ordinary sign-ins.
-const PASSWORD_RECOVERY_KEY = "dental-world-password-recovery";
-supabase.auth.onAuthStateChange((event) => {
-  if (event === "PASSWORD_RECOVERY") {
-    try { sessionStorage.setItem(PASSWORD_RECOVERY_KEY, "true"); } catch { /* storage may be unavailable */ }
-  }
-});
-t { createClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = "https://tjdizvngjyzlclrvujuz.supabase.co";
 
@@ -46,3 +37,14 @@ export const supabase = createClient(
     },
   }
 );
+
+// Capture recovery sessions immediately, before route components mount.
+supabase.auth.onAuthStateChange((event) => {
+  if (event === "PASSWORD_RECOVERY") {
+    try {
+      sessionStorage.setItem("dental-world-password-recovery", "true");
+    } catch {
+      // Storage may be unavailable in restricted browser contexts.
+    }
+  }
+});
