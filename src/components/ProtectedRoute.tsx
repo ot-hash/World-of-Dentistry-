@@ -13,8 +13,14 @@ export default function ProtectedRoute({ children, requiredRole }: ProtectedRout
     async function verify(showLoading = false) {
       if (showLoading) setState("loading");
       try {
-        const recoveryHash = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("type") === "recovery";
-        if (sessionStorage.getItem("dental-world-password-recovery") === "true" || recoveryHash) {
+        const recoveryHash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+        const recoveryQuery = new URLSearchParams(window.location.search);
+        const hasRecoveryCallback =
+          recoveryHash.get("type") === "recovery" ||
+          recoveryHash.has("access_token") ||
+          recoveryQuery.has("code") ||
+          (recoveryQuery.has("token_hash") && recoveryQuery.get("type") === "recovery");
+        if (sessionStorage.getItem("dental-world-password-recovery") === "true" || hasRecoveryCallback) {
           setState("recovery");
           return;
         }
