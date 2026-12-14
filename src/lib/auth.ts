@@ -1,9 +1,15 @@
 import { supabase, setRememberMeStorage } from "./supabase";
 
-// Authentication emails must always return to the one public production origin.
- // Never derive this from a Preview deployment hostname.
+// Keep production authentication links on the official URL, but let Preview
+// deployments send test recovery links back to the same Preview deployment.
 export function getAppAuthUrl() {
-  return "https://world-of-dentistry.vercel.app";
+  const officialOrigin = "https://world-of-dentistry.vercel.app";
+  const hostname = window.location.hostname;
+  if (hostname === "world-of-dentistry.vercel.app") return officialOrigin;
+  if (hostname.endsWith(".vercel.app") || hostname === "localhost" || hostname === "127.0.0.1") {
+    return window.location.origin;
+  }
+  return officialOrigin;
 }
 
 function normalizeEmail(email: string) {
