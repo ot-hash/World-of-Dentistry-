@@ -102,7 +102,7 @@ export async function requestPasswordReset(email: string) {
   const { data, error } = await supabase.auth.resetPasswordForEmail(
     normalizeEmail(email),
     {
-      redirectTo: `${getAppAuthUrl()}/reset-password`,
+      redirectTo: `${getAppAuthUrl()}/reset-password?flow=recovery`,
     }
   );
 
