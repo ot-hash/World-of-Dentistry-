@@ -89,12 +89,14 @@ export default function PatientDashboard() {
     }
     const id = auth.user.id;
     setUserId(id);
-    const [profileResult, appointmentResult, archiveResult] = await Promise.all([
+    const [profileResult, appointmentResult, archiveResult, notificationResult] = await Promise.all([
       supabase.from("profiles").select("id,full_name,phone,role,avatar_url").eq("id", id).maybeSingle(),
       supabase.from("appointments")
         .select("id,patient_id,dentist_id,clinic_id,appointment_date,appointment_time,status,notes,created_at")
         .eq("patient_id", id).order("appointment_date", { ascending: false }).order("appointment_time", { ascending: false }).limit(100),
       supabase.from("appointment_archives").select("appointment_id").eq("user_id", id),
+      supabase.from("notifications").select("id,title,message,type,appointment_id,metadata,is_read,created_at")
+        .eq("user_id", id).order("created_at", { ascending: false }).limit(30),
     ]);
     if (profileResult.error) setError("تعذر تحميل الملف الشخصي: " + profileResult.error.message);
     else if (profileResult.data) {
@@ -117,7 +119,10 @@ export default function PatientDashboard() {
       setClinics((clinicResult.data || []) as Clinic[]);
       setDentists((dentistResult.data || []) as Dentist[]);
     }
-    await loadNotifications(id);
+    if (!notificationResult.error) {
+      setNotifications((notificationResult.data || []) as Notification[]);
+      setSelectedNotifications(current => current.filter(selectedId => (notificationResult.data || []).some(item => item.id === selectedId)));
+    }
     setLoading(false);
   }, [loadNotifications]);
 
