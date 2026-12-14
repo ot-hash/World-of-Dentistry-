@@ -318,9 +318,10 @@ function DentistSignupReturnHandler() {
   useEffect(() => {
     let active = true;
 
-    const hasMatchingPendingDentistDraft = (session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"] | null) => {
-      const email = session?.user?.email?.trim().toLowerCase() || "";
-      if (!email) return false;
+    const getMatchingDentistDraftId = (session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"] | null) => {
+      const user = session?.user;
+      const email = user?.email?.trim().toLowerCase() || "";
+      if (!email) return "";
       const requestedDraftId = new URLSearchParams(location.search).get("draftId") || "";
 
       let localEnvelope: { savedAt?: number; draftId?: string; draft?: { email?: string } } | null = null;
@@ -328,41 +329,44 @@ function DentistSignupReturnHandler() {
         const saved = localStorage.getItem("dental-world-dentist-registration-draft");
         if (saved) localEnvelope = JSON.parse(saved);
       } catch {
-        return false;
+        return "";
       }
 
       const localIsFresh = !!localEnvelope?.draft && typeof localEnvelope.savedAt === "number" &&
         Date.now() - localEnvelope.savedAt <= 48 * 60 * 60 * 1000;
       const localMatches = !!localIsFresh &&
         localEnvelope?.draft?.email?.trim().toLowerCase() === email &&
-        (!requestedDraftId || localEnvelope?.draftId === requestedDraftId);
+        !!localEnvelope?.draftId &&
+        (!requestedDraftId || localEnvelope.draftId === requestedDraftId);
 
-      // If this browser has a pending draft for a different email/registration,
-      // do not let old auth metadata trigger a redirect for the previous dentist.
-      if (localIsFresh) return localMatches;
+      // A fresh local draft for another email or registration must never be
+      // replaced by metadata from a different account.
+      if (localIsFresh) return localMatches ? localEnvelope?.draftId || "" : "";
 
-      const metadataDraft = session?.user?.user_metadata?.dentist_registration_draft as { email?: string } | undefined;
-      const metadataDraftId = String(session?.user?.user_metadata?.dentist_registration_draft_id || "");
-      return !!requestedDraftId &&
-        metadataDraftId === requestedDraftId &&
+      // Auth metadata belongs to this exact confirmed account. It also lets a
+      // confirmation link resume safely when opened on another device/browser.
+      const metadataDraft = user?.user_metadata?.dentist_registration_draft as { email?: string } | undefined;
+      const metadataDraftId = String(user?.user_metadata?.dentist_registration_draft_id || "");
+      const metadataMatches = !!metadataDraftId &&
+        (!requestedDraftId || metadataDraftId === requestedDraftId) &&
         metadataDraft?.email?.trim().toLowerCase() === email;
+      return metadataMatches ? metadataDraftId : "";
     };
 
     const resumeDentistRegistration = (session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"] | null) => {
       if (!active || location.pathname === "/register-dentist") return;
-      if (hasMatchingPendingDentistDraft(session) &&
-          (location.pathname === "/" || location.pathname === "/appointments")) {
-        navigate("/register-dentist?resume=confirmation" + (new URLSearchParams(location.search).get("draftId")
-          ? "&draftId=" + encodeURIComponent(new URLSearchParams(location.search).get("draftId")!)
-          : ""), { replace: true });
-      }
+      if (location.pathname !== "/" && location.pathname !== "/appointments") return;
+      const draftId = getMatchingDentistDraftId(session);
+      if (!draftId) return;
+      navigate("/register-dentist?resume=confirmation&draftId=" + encodeURIComponent(draftId), { replace: true });
     };
 
-    // Redirect only when the signed-in account matches the exact pending dentist
-    // registration. A stale local draft or metadata must never redirect another user.
+    // Handle both the immediate confirmation sign-in and a restored session
+    // when the confirmation page is reopened or loaded on a different device.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN") resumeDentistRegistration(session);
+      if (event === "SIGNED_IN" || event === "INITIAL_SESSION") resumeDentistRegistration(session);
     });
+    void supabase.auth.getSession().then(({ data }) => resumeDentistRegistration(data.session));
 
     return () => {
       active = false;
@@ -382,16 +386,19 @@ function PatientSignupReturnHandler() {
     let active = true;
 
     const openPatientDashboard = (session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"] | null) => {
-      if (!active || !session?.user || location.pathname !== "/") return;
-      // Patient sign-up stores this role in Auth metadata. A fresh SIGNED_IN
-      // event on the public home page is the email-confirmation return path.
-      if (session.user.user_metadata?.role === "patient") {
+      const metadata = session?.user?.user_metadata;
+      if (!active || !session?.user || location.pathname !== "/" || !metadata) return;
+      // Never classify a dentist application as a patient, even if an older
+      // account was created with the default patient role in Auth metadata.
+      const isDentistRegistration = metadata.legal_registration_type === "dentist" ||
+        !!metadata.dentist_registration_draft_id || !!metadata.dentist_registration_draft;
+      if (!isDentistRegistration && metadata.role === "patient") {
         navigate("/appointments", { replace: true });
       }
     };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_IN") openPatientDashboard(session);
+      if (event === "SIGNED_IN" || event === "INITIAL_SESSION") openPatientDashboard(session);
     });
 
     return () => {
