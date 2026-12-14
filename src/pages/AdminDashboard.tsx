@@ -137,7 +137,7 @@ export default function AdminDashboard() {
   async function markNotificationRead(item: Notification) {
     if (item.is_read) return;
     const auth = await supabase.auth.getUser();
-    const { error: e } = await supabase.from("notifications").update({ is_read: true }).eq("id", item.id).eq("user_id", auth.data.user?.id);
+    const { error: e } = await supabase.from("notifications").update({ is_read: true }).eq("id", item.id).eq("user_id", auth.user?.id);
     if (e) setError("تعذر تحديث الإشعار: " + e.message);
     else setNotifications(current => current.map(n => n.id === item.id ? { ...n, is_read: true } : n));
   }
