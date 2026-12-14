@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 
-type AccessState = "loading" | "allowed" | "denied" | "pending" | "error" | "wrong-role-patient" | "wrong-role-dentist" | "wrong-role-admin" | "suspended";
+type AccessState = "loading" | "allowed" | "denied" | "pending" | "error" | "wrong-role-patient" | "wrong-role-dentist" | "wrong-role-admin" | "suspended" | "recovery";
 type ProtectedRouteProps = { children: ReactNode; requiredRole?: "patient" | "dentist" };
 
 export default function ProtectedRoute({ children, requiredRole }: ProtectedRouteProps) {
