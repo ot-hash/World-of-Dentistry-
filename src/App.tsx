@@ -373,6 +373,36 @@ function DentistSignupReturnHandler() {
   return null;
 }
 
+
+function PatientSignupReturnHandler() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+
+    const openPatientDashboard = (session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"] | null) => {
+      if (!active || !session?.user || location.pathname !== "/") return;
+      // Patient sign-up stores this role in Auth metadata. A fresh SIGNED_IN
+      // event on the public home page is the email-confirmation return path.
+      if (session.user.user_metadata?.role === "patient") {
+        navigate("/appointments", { replace: true });
+      }
+    };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN") openPatientDashboard(session);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [location.pathname, navigate]);
+
+  return null;
+}
+
 function PasswordRecoveryRedirect() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -423,6 +453,7 @@ function App() {
     <BrowserRouter>
       <PasswordRecoveryRedirect />
       <DentistSignupReturnHandler />
+      <PatientSignupReturnHandler />
       <SessionManager />
       <NotificationSound />
       <PushNotificationManager />
