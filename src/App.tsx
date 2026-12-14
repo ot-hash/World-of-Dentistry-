@@ -373,10 +373,45 @@ function DentistSignupReturnHandler() {
   return null;
 }
 
+function PasswordRecoveryRedirect() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    const recoveryKey = "dental-world-password-recovery";
+    const hashType = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("type");
+    const queryType = new URLSearchParams(window.location.search).get("type");
+    if (hashType === "recovery" || queryType === "recovery") {
+      try { sessionStorage.setItem(recoveryKey, "true"); } catch { /* ignore unavailable storage */ }
+    }
+
+    const redirectIfRecovering = () => {
+      try {
+        if (sessionStorage.getItem(recoveryKey) === "true" && location.pathname !== "/reset-password") {
+          navigate("/reset-password", { replace: true });
+        }
+      } catch { /* ignore unavailable storage */ }
+    };
+    redirectIfRecovering();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        try { sessionStorage.setItem(recoveryKey, "true"); } catch { /* ignore unavailable storage */ }
+        if (active) navigate("/reset-password", { replace: true });
+      }
+    });
+
+    return () => { active = false; subscription.unsubscribe(); };
+  }, [location.pathname, navigate]);
+
+  return null;
+}
+
 function App() {
   return (
     <BrowserRouter>
-      <DentistSignupReturnHandler />
+      <PasswordRecoveryRedirect />\n      <DentistSignupReturnHandler />
       <SessionManager />
       <NotificationSound />
       <PushNotificationManager />
