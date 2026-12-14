@@ -378,32 +378,42 @@ function PasswordRecoveryRedirect() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    let active = true;
     const recoveryKey = "dental-world-password-recovery";
-    const hashType = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("type");
-    const queryType = new URLSearchParams(window.location.search).get("type");
-    if (hashType === "recovery" || queryType === "recovery") {
-      try { sessionStorage.setItem(recoveryKey, "true"); } catch { /* ignore unavailable storage */ }
+    const params = new URLSearchParams(location.search);
+    const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const isRecovery =
+      params.get("type") === "recovery" ||
+      (params.has("token_hash") && params.get("type") === "recovery") ||
+      params.has("code") ||
+      hashParams.get("type") === "recovery" ||
+      hashParams.has("access_token");
+
+    if (!isRecovery) return;
+
+    try { sessionStorage.setItem(recoveryKey, "true"); } catch { /* ignore unavailable storage */ }
+
+    // Supabase can return a recovery link as a PKCE ?code=..., a token_hash,
+    // or an implicit-flow access_token in the URL fragment. Preserve the
+    // complete callback URL so ResetPassword can exchange/verify it.
+    if (location.pathname !== "/reset-password") {
+      navigate(
+        { pathname: "/reset-password", search: location.search, hash: location.hash },
+        { replace: true }
+      );
     }
+  }, [location.pathname, location.search, location.hash, navigate]);
 
-    const redirectIfRecovering = () => {
-      try {
-        if (sessionStorage.getItem(recoveryKey) === "true" && location.pathname !== "/reset-password") {
-          navigate("/reset-password", { replace: true });
-        }
-      } catch { /* ignore unavailable storage */ }
-    };
-    redirectIfRecovering();
-
+  useEffect(() => {
+    const recoveryKey = "dental-world-password-recovery";
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY") {
-        try { sessionStorage.setItem(recoveryKey, "true"); } catch { /* ignore unavailable storage */ }
-        if (active) navigate("/reset-password", { replace: true });
+      if (event !== "PASSWORD_RECOVERY") return;
+      try { sessionStorage.setItem(recoveryKey, "true"); } catch { /* ignore unavailable storage */ }
+      if (window.location.pathname !== "/reset-password") {
+        window.location.replace("/reset-password");
       }
     });
-
-    return () => { active = false; subscription.unsubscribe(); };
-  }, [location.pathname, navigate]);
+    return () => subscription.unsubscribe();
+  }, []);
 
   return null;
 }
