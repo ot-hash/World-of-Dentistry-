@@ -15,23 +15,75 @@ export default function ResetPassword() {
 
   useEffect(() => {
     let active = true;
+    let resolved = false;
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (active) {
-        setSessionReady(Boolean(data.session));
-        setChecking(false);
-        if (!data.session) {
-          try { sessionStorage.removeItem("dental-world-password-recovery"); } catch { /* ignore unavailable storage */ }
-        }
-      }
-    });
+    const finish = (hasSession: boolean, message = "") => {
+      if (!active || resolved) return;
+      resolved = true;
+      setSessionReady(hasSession);
+      if (message) setError(message);
+      setChecking(false);
+    };
 
+    // Subscribe before exchanging callback parameters so the recovery event
+    // cannot be missed during application startup.
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY" && active) {
-        setSessionReady(Boolean(session));
-        setChecking(false);
-      }
+      if (event === "PASSWORD_RECOVERY" && active) finish(Boolean(session));
     });
+
+    async function initializeRecovery() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get("code");
+      const tokenHash = params.get("token_hash");
+      const type = params.get("type");
+
+      if (code) {
+        const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+        if (!active) return;
+        if (exchangeError || !data.session) {
+          finish(false, "تعذر التحقق من رابط الاستعادة. اطلب رابطاً جديداً وحاول مرة أخرى.");
+          return;
+        }
+        finish(true);
+        window.history.replaceState({}, document.title, "/reset-password");
+        return;
+      }
+
+      if (tokenHash && type === "recovery") {
+        const { data, error: verifyError } = await supabase.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: "recovery",
+        });
+        if (!active) return;
+        if (verifyError || !data.session) {
+          finish(false, "رابط الاستعادة غير صالح أو انتهت صلاحيته. اطلب رابطاً جديداً.");
+          return;
+        }
+        finish(true);
+        window.history.replaceState({}, document.title, "/reset-password");
+        return;
+      }
+
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (!active || resolved) return;
+      if (data.session) {
+        finish(true);
+      } else if (sessionError) {
+        finish(false, "تعذر التحقق من رابط الاستعادة. اطلب رابطاً جديداً.");
+      } else {
+        // Give Supabase's automatic URL-session detection a moment to finish.
+        window.setTimeout(async () => {
+          if (!active || resolved) return;
+          const latest = await supabase.auth.getSession();
+          if (!active || resolved) return;
+          finish(Boolean(latest.data.session), latest.error
+            ? "تعذر التحقق من رابط الاستعادة. اطلب رابطاً جديداً."
+            : "رابط الاستعادة غير صالح أو انتهت صلاحيته. اطلب رابطاً جديداً.");
+        }, 1200);
+      }
+    }
+
+    void initializeRecovery();
 
     return () => {
       active = false;
