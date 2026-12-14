@@ -3,49 +3,52 @@ import { supabase } from "../lib/supabase";
 
 export default function NotificationSound() {
   const audioRef = useRef<AudioContext | null>(null);
-  const unlockedRef = useRef(false);
+  const playedIdsRef = useRef<Set<string>>(new Set());
 
-  // Mobile browsers allow Web Audio after a real user gesture.
-  // Unlock silently on the user's first interaction; no visible sound button is needed.
+  // Unlock Web Audio after the first real user interaction on mobile browsers.
   function unlockAudio() {
-    if (typeof window === "undefined") return;
-    const AudioContextClass = window.AudioContext;
-    if (!AudioContextClass) return;
+    if (typeof window === "undefined" || !window.AudioContext) return;
     try {
       if (!audioRef.current || audioRef.current.state === "closed") {
-        audioRef.current = new AudioContextClass();
+        audioRef.current = new window.AudioContext();
       }
-      // Retry resume on every genuine interaction until the browser unlocks audio.
-      if (audioRef.current.state === "suspended") {
-        void audioRef.current.resume().then(() => {
-          unlockedRef.current = audioRef.current?.state === "running";
-        }).catch(() => undefined);
-      } else {
-        unlockedRef.current = audioRef.current.state === "running";
+      const context = audioRef.current;
+      if (context.state === "suspended") {
+        void context.resume().catch(() => undefined);
       }
     } catch {
-      // Audio is optional; push notifications remain available.
+      // The operating system's push-notification sound remains the background fallback.
     }
   }
 
   function playTone() {
-    const ctx = audioRef.current;
-    if (!ctx || !unlockedRef.current || ctx.state !== "running") return;
+    const context = audioRef.current;
+    if (!context || context.state === "closed") return;
+    if (context.state === "suspended") {
+      // Some mobile browsers suspend audio when the tab returns from the background.
+      // Retry after a successful resume; browser policy may still require a user gesture.
+      void context.resume().then(() => {
+        if (context.state === "running") playTone();
+      }).catch(() => undefined);
+      return;
+    }
+    if (context.state !== "running") return;
+
     try {
-      const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
       oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(880, ctx.currentTime);
-      oscillator.frequency.setValueAtTime(1174, ctx.currentTime + 0.12);
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.34);
+      oscillator.frequency.setValueAtTime(880, context.currentTime);
+      oscillator.frequency.setValueAtTime(1174, context.currentTime + 0.12);
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.16, context.currentTime + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.34);
       oscillator.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(context.destination);
       oscillator.start();
-      oscillator.stop(ctx.currentTime + 0.36);
+      oscillator.stop(context.currentTime + 0.36);
     } catch {
-      // Audio is optional; notification delivery remains available visually.
+      // Keep the app usable if audio output is unavailable.
     }
   }
 
@@ -55,7 +58,6 @@ export default function NotificationSound() {
     let subscribedUser = "";
 
     const onFirstInteraction = () => unlockAudio();
-    // Capture common real-user gestures so mobile browsers can resume Web Audio.
     document.addEventListener("pointerdown", onFirstInteraction, { capture: true, passive: true });
     document.addEventListener("touchend", onFirstInteraction, { capture: true, passive: true });
     document.addEventListener("keydown", onFirstInteraction, { capture: true });
@@ -75,10 +77,20 @@ export default function NotificationSound() {
           schema: "public",
           table: "notifications",
           filter: "user_id=eq." + userId,
-        }, () => {
+        }, (payload) => {
+          const notificationId = String((payload.new as { id?: string } | null)?.id || "");
+          if (notificationId && playedIdsRef.current.has(notificationId)) return;
+          if (notificationId) {
+            playedIdsRef.current.add(notificationId);
+            if (playedIdsRef.current.size > 100) {
+              const oldest = playedIdsRef.current.values().next().value;
+              if (oldest) playedIdsRef.current.delete(oldest);
+            }
+          }
           if (document.visibilityState === "visible") playTone();
         })
         .subscribe();
+
     };
 
     void supabase.auth.getSession().then(({ data }) => connect(data.session?.user.id || null));
