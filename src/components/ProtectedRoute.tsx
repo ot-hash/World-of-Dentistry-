@@ -12,6 +12,13 @@ export default function ProtectedRoute({ children, requiredRole }: ProtectedRout
     let active = true;
     async function verify(showLoading = false) {
       if (showLoading) setState("loading");
+      try {
+        const recoveryHash = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("type") === "recovery";
+        if (sessionStorage.getItem("dental-world-password-recovery") === "true" || recoveryHash) {
+          setState("recovery");
+          return;
+        }
+      } catch { /* continue with server-side auth verification */ }
       const { data: auth, error: authError } = await supabase.auth.getUser();
       if (!active) return;
       if (authError || !auth.user) { setState("denied"); return; }
@@ -68,7 +75,7 @@ export default function ProtectedRoute({ children, requiredRole }: ProtectedRout
 
   if (state === "loading") return <div className="min-h-screen flex items-center justify-center text-slate-500">جارٍ التحقق من صلاحية الدخول...</div>;
   if (state === "suspended") return <main dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 p-5"><section className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-7 text-center shadow-sm"><div className="text-4xl">⛔</div><h1 className="mt-3 text-xl font-black text-slate-900">الحساب موقوف مؤقتاً أو حتى مراجعة الإدارة</h1><p className="mt-3 text-sm leading-7 text-slate-600">تم تقييد الوصول إلى خدمات Dental World. إذا كنت ترى أن هذا القرار غير صحيح، تواصل مع إدارة المنصة لطلب المراجعة.</p><button type="button" onClick={async()=>{await supabase.auth.signOut();window.location.assign("/login");}} className="mt-5 rounded-xl bg-teal-800 px-6 py-3 font-bold text-white">تسجيل الخروج</button></section></main>;
-  if (state === "denied") return <Navigate to="/login" replace />;
+  if (state === "recovery") return <Navigate to="/reset-password" replace />;\n  if (state === "denied") return <Navigate to="/login" replace />;
   if (state === "pending") return <Navigate to="/dentist/status" replace />;
   if (state === "wrong-role-dentist") return <Navigate to="/dentist/schedule" replace />;
   if (state === "wrong-role-patient") return <Navigate to="/appointments" replace />;
