@@ -228,7 +228,9 @@ export default function DentistRegistration() {
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(""); setSuccess("");
+    event.preventDefault();
+    if (registrationCountdown > 0 || busy) return;
+    setError(""); setSuccess("");
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedPhone = phone.replace(/[\s()-]/g, "").replace(/^00218/, "+218").replace(/^218/, "+218").replace(/^0(?=9\d{8}$)/, "+218");
     if (!legalAccepted) { setError("يجب الموافقة على شروط الاستخدام وسياسة الخصوصية قبل إرسال طلب التسجيل."); return; }
