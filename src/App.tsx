@@ -339,16 +339,16 @@ function DentistSignupReturnHandler() {
         !!localEnvelope?.draftId &&
         (!requestedDraftId || localEnvelope.draftId === requestedDraftId);
 
-      // A fresh local draft for another email or registration must never be
-      // replaced by metadata from a different account.
-      if (localIsFresh) return localMatches ? localEnvelope?.draftId || "" : "";
+      // Prefer the exact local draft when it matches this confirmed account.
+      if (localMatches) return localEnvelope?.draftId || "";
 
-      // Auth metadata belongs to this exact confirmed account. It also lets a
-      // confirmation link resume safely when opened on another device/browser.
+      // A stale draft for another account must not block recovery. The fallback
+      // is safe only when BOTH the confirmed account email and the unique ID
+      // from the confirmation URL match the draft stored in this user's Auth metadata.
       const metadataDraft = user?.user_metadata?.dentist_registration_draft as { email?: string } | undefined;
       const metadataDraftId = String(user?.user_metadata?.dentist_registration_draft_id || "");
-      const metadataMatches = !!metadataDraftId &&
-        (!requestedDraftId || metadataDraftId === requestedDraftId) &&
+      const metadataMatches = !!requestedDraftId && !!metadataDraftId &&
+        metadataDraftId === requestedDraftId &&
         metadataDraft?.email?.trim().toLowerCase() === email;
       return metadataMatches ? metadataDraftId : "";
     };
