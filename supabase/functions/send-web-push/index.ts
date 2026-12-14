@@ -111,6 +111,7 @@ Deno.serve(async (req: Request) => {
     const payload = JSON.stringify({
       title: notification.title || "Dental World",
       body: notification.message || "لديك إشعار جديد.",
+      type: notification.type || "",
       url: destination,
       tag: notification.id,
       renotify: true,
