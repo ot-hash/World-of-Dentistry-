@@ -411,7 +411,8 @@ function PasswordRecoveryRedirect() {
 function App() {
   return (
     <BrowserRouter>
-      <PasswordRecoveryRedirect />\n      <DentistSignupReturnHandler />
+      <PasswordRecoveryRedirect />
+      <DentistSignupReturnHandler />
       <SessionManager />
       <NotificationSound />
       <PushNotificationManager />
