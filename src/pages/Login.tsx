@@ -41,12 +41,19 @@ export default function Login() {
   const [confirmationPending, setConfirmationPending] = useState(false);
   const [resendingConfirmation, setResendingConfirmation] = useState(false);
   const [resendCountdown, setResendCountdown] = useState(0);
+  const [authCooldown, setAuthCooldown] = useState(0);
 
   useEffect(() => {
     if (resendCountdown <= 0) return;
     const timer = window.setTimeout(() => setResendCountdown(value => Math.max(0, value - 1)), 1000);
     return () => window.clearTimeout(timer);
   }, [resendCountdown]);
+
+  useEffect(() => {
+    if (authCooldown <= 0) return;
+    const timer = window.setTimeout(() => setAuthCooldown(value => Math.max(0, value - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [authCooldown]);
 
   const normalizedEmail = email.trim().toLowerCase();
   const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail);
@@ -87,6 +94,8 @@ export default function Login() {
       return;
     }
 
+    if ((mode === "register" || mode === "forgot") && authCooldown > 0) return;
+
     if (mode === "register" && !legalAccepted) {
       setError("يجب الموافقة على شروط الاستخدام وسياسة الخصوصية قبل إنشاء الحساب.");
       return;
@@ -98,6 +107,7 @@ export default function Login() {
     }
 
     setLoading(true);
+    if (mode === "register" || mode === "forgot") setAuthCooldown(60);
 
     try {
       if (mode === "forgot") {
@@ -328,15 +338,15 @@ export default function Login() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || ((mode === "register" || mode === "forgot") && authCooldown > 0)}
             className="w-full bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white font-bold rounded-xl py-3"
           >
             {loading
               ? "يرجى الانتظار..."
               : mode === "register"
-                ? "إنشاء الحساب"
+                ? authCooldown > 0 ? `إنشاء الحساب بعد ${authCooldown} ثانية` : "إنشاء الحساب"
                 : mode === "forgot"
-                  ? "إرسال رابط الاستعادة"
+                  ? authCooldown > 0 ? `إعادة الإرسال بعد ${authCooldown} ثانية` : "إرسال رابط الاستعادة"
                   : "تسجيل الدخول"}
           </button>
         </form>
