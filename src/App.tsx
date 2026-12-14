@@ -385,8 +385,7 @@ function PasswordRecoveryRedirect() {
       params.get("type") === "recovery" ||
       (params.has("token_hash") && params.get("type") === "recovery") ||
       params.has("code") ||
-      hashParams.get("type") === "recovery" ||
-      hashParams.has("access_token");
+      hashParams.get("type") === "recovery";
 
     if (!isRecovery) return;
 
