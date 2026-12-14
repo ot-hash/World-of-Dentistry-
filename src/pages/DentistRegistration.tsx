@@ -263,6 +263,7 @@ export default function DentistRegistration() {
         const result = await signUp(normalizedEmail, password, name.trim(), normalizedPhone, {
           redirectTo: getDentistConfirmationRedirectUrl(pendingDraftId),
           metadata: {
+            role: "dentist",
             ...legalSignupMetadata("dentist"),
             dentist_registration_draft: pendingDraft,
             dentist_registration_draft_id: pendingDraftId,
