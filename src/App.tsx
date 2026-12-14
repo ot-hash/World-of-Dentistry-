@@ -382,9 +382,10 @@ function PasswordRecoveryRedirect() {
     const params = new URLSearchParams(location.search);
     const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
     const isRecovery =
-      params.get("type") === "recovery" ||
+      params.get("flow") === "recovery" ||
+      (location.pathname === "/reset-password" && params.has("code")) ||
       (params.has("token_hash") && params.get("type") === "recovery") ||
-      params.has("code") ||
+      params.get("type") === "recovery" ||
       hashParams.get("type") === "recovery";
 
     if (!isRecovery) return;
