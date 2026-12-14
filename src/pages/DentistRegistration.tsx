@@ -78,7 +78,6 @@ export default function DentistRegistration() {
   const [existingAccount, setExistingAccount] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendCountdown, setResendCountdown] = useState(0);
-  const [registrationCountdown, setRegistrationCountdown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -93,12 +92,6 @@ export default function DentistRegistration() {
   const [profilePhoto, setProfilePhoto] = useState<File | null>(null);
   const [existingApplicationStatus, setExistingApplicationStatus] = useState<string | null>(null);
   const [existingPaymentStatus, setExistingPaymentStatus] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (registrationCountdown <= 0) return;
-    const timer = window.setTimeout(() => setRegistrationCountdown(value => Math.max(0, value - 1)), 1000);
-    return () => window.clearTimeout(timer);
-  }, [registrationCountdown]);
 
   useEffect(() => {
     if (resendCountdown <= 0) return;
@@ -229,7 +222,7 @@ export default function DentistRegistration() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (registrationCountdown > 0 || busy) return;
+    if (busy) return;
     setError(""); setSuccess("");
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedPhone = phone.replace(/[\s()-]/g, "").replace(/^00218/, "+218").replace(/^218/, "+218").replace(/^0(?=9\d{8}$)/, "+218");
@@ -256,7 +249,6 @@ export default function DentistRegistration() {
       return;
     }
     setBusy(true);
-    setRegistrationCountdown(60);
     let failedStep = "إنشاء حساب المستخدم";
     try {
       let activeUserId = userId;
@@ -491,7 +483,7 @@ export default function DentistRegistration() {
             {success && <p role="status" className={`rounded-xl border p-3 text-sm leading-7 ${applicationSubmitted ? "border-orange-300 bg-orange-50 text-orange-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}><span className="mb-1 block font-black">{applicationSubmitted ? "🟠 طلبك قيد المراجعة" : "تنبيه بخصوص التسجيل"}</span>{success}</p>}
             {existingAccount && <Link to="/login" state={{ from: "/register-dentist" }} className="block w-full rounded-xl bg-teal-700 py-3 text-center font-extrabold text-white shadow-sm transition hover:bg-teal-800">تسجيل الدخول بالحساب الموجود</Link>}
             {confirmationPending && <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-3"><button type="button" disabled={resending || resendCountdown > 0} onClick={() => void resendConfirmation()} className="w-full rounded-xl border border-teal-300 bg-white py-3 font-extrabold text-teal-800 shadow-sm transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50">{resending ? "جارٍ إرسال طلب التأكيد..." : resendCountdown > 0 ? `إعادة إرسال رسالة التأكيد بعد ${resendCountdown} ثانية` : "إعادة إرسال رابط تأكيد البريد"}</button><p className="text-center text-xs leading-5 text-teal-800">يمكن إعادة الإرسال بعد دقيقة، وبحد أقصى 5 رسائل خلال 24 ساعة لهذا البريد. وحد التسجيل منفصل عن حد استعادة كلمة المرور.</p></div>}
-            <button disabled={!legalAccepted || busy || registrationCountdown > 0 || applicationSubmitted || existingApplicationStatus==="approved" || (existingApplicationStatus==="pending" && (existingPaymentStatus==="pending" || existingPaymentStatus==="approved")) || plansLoading || plans.length===0 || !planId || !receiptFile || !paymentSettings || (!paymentSettings.account_number && !paymentSettings.wallet_number)} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ الطلب وإثبات الدفع..." : registrationCountdown > 0 ? `يمكنك المحاولة بعد ${registrationCountdown} ثانية` : applicationSubmitted ? "تم إرسال الطلب" : userId ? "إرسال طلب الطبيب وإثبات الدفع" : "إنشاء الحساب والمتابعة"}</button>
+            <button disabled={!legalAccepted || busy || applicationSubmitted || existingApplicationStatus==="approved" || (existingApplicationStatus==="pending" && (existingPaymentStatus==="pending" || existingPaymentStatus==="approved")) || plansLoading || plans.length===0 || !planId || !receiptFile || !paymentSettings || (!paymentSettings.account_number && !paymentSettings.wallet_number)} className="w-full rounded-xl bg-teal-700 py-3.5 font-black text-white disabled:opacity-50">{busy ? "جارٍ حفظ الطلب وإثبات الدفع..." : applicationSubmitted ? "تم إرسال الطلب" : userId ? "إرسال طلب الطبيب وإثبات الدفع" : "إنشاء الحساب والمتابعة"}</button>
             {!userId && <p className="text-center text-xs text-slate-500">لديك حساب بالفعل؟ <Link to="/login" state={{ from: "/register-dentist" }} className="font-bold text-teal-700">سجّل الدخول لإكمال الطلب</Link></p>}
           </form>
         </section>
