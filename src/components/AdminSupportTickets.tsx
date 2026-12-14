@@ -13,6 +13,16 @@ export default function AdminSupportTickets(){
  const [tickets,setTickets]=useState<Ticket[]>([]);const [selected,setSelected]=useState<Ticket|null>(null);const [replies,setReplies]=useState<Reply[]>([]);
  const [reply,setReply]=useState("");const [status,setStatus]=useState("open");const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [success,setSuccess]=useState("");const [deleteTarget,setDeleteTarget]=useState<Ticket|null>(null);
  const load=useCallback(async()=>{const {data,error:e}=await supabase.from("support_tickets").select("id,created_by,created_role,subject,category,description,status,created_at").order("created_at",{ascending:false}).limit(100);if(e)setError("تعذر تحميل البلاغات: "+e.message);else setTickets((data||[]) as Ticket[]);},[]);
+ async function openTicket(ticket:Ticket){
+  setSelected(ticket);setStatus(ticket.status);setSuccess("");setError("");
+  const {data:auth}=await supabase.auth.getUser();
+  const currentUserId=auth.user?.id;
+  if(!currentUserId)return;
+  const {error:e}=await supabase.from("notifications").delete()
+   .eq("user_id",currentUserId).like("type","support_ticket%")
+   .filter("metadata->>ticket_id","eq",ticket.id);
+  if(e)setError("فُتحت التذكرة، لكن تعذر تصفير إشعارها: "+e.message);
+ }
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{if(!tickets.length)return;const next=selected?tickets.find(x=>x.id===selected.id):initialTicketId?tickets.find(x=>x.id===initialTicketId):null;if(next&&next.id!==selected?.id){setSelected(next);setStatus(next.status);}else if(next&&next.status!==status)setStatus(next.status);},[tickets,initialTicketId,selected,status]);
  useEffect(()=>{const ch=supabase.channel("admin-support-ticket-inbox")
@@ -40,7 +50,7 @@ export default function AdminSupportTickets(){
  return <><div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
   <section className="space-y-3"><div className="flex items-center justify-between"><h3 className="font-black">بلاغات المساعدة ({tickets.length})</h3><button onClick={()=>void load()} className="rounded-lg border p-2 text-slate-600"><RefreshCw size={16}/></button></div>
   {tickets.map(t=><div key={t.id} className="flex items-stretch gap-2">
-    <button onClick={()=>{setSelected(t);setStatus(t.status);setSuccess("");}} className={"min-w-0 flex-1 rounded-xl border p-4 text-right "+(selected?.id===t.id?"border-teal-500 bg-teal-50":"border-slate-200 bg-white")}>
+    <button onClick={()=>void openTicket(t)} className={"min-w-0 flex-1 rounded-xl border p-4 text-right "+(selected?.id===t.id?"border-teal-500 bg-teal-50":"border-slate-200 bg-white")}>
       <div className="flex items-center justify-between gap-2"><b className="truncate">{t.subject}</b><span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold">{labels[t.status]||t.status}</span></div>
       <p className="mt-1 text-xs text-slate-500">{t.created_role==="dentist"?"طبيب":"مريض"} · {t.category} · {new Date(t.created_at).toLocaleString("ar-LY")}</p>
       <small className="mt-1 block text-slate-400">رقم التذكرة: {t.id.slice(0,8)}</small>
