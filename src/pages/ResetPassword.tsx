@@ -20,6 +20,9 @@ export default function ResetPassword() {
       if (active) {
         setSessionReady(Boolean(data.session));
         setChecking(false);
+        if (!data.session) {
+          try { sessionStorage.removeItem("dental-world-password-recovery"); } catch { /* ignore unavailable storage */ }
+        }
       }
     });
 
@@ -53,7 +56,11 @@ export default function ResetPassword() {
     setLoading(true);
     try {
       await updatePassword(password);
-      setSuccess("تم تحديث كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول.");
+      // A recovery token creates a temporary authenticated session in Supabase.
+      // End it after the password changes so the user must explicitly sign in.
+      try { await supabase.auth.signOut(); } catch { /* password update already succeeded */ }
+      try { sessionStorage.removeItem("dental-world-password-recovery"); } catch { /* ignore unavailable storage */ }
+      setSuccess("تم تحديث كلمة المرور بنجاح. سجّل الدخول الآن باستخدام كلمة المرور الجديدة.");
       window.setTimeout(() => navigate("/login", { replace: true }), 1400);
     } catch (err) {
       setError(err instanceof Error ? err.message : "تعذر تحديث كلمة المرور");
