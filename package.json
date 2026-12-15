@@ -30,5 +30,6 @@
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "description": "Dental World web app with Capacitor native mobile shell"
 }
