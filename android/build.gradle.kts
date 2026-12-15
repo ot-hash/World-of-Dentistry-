@@ -1,3 +1,4 @@
+
 plugins {
-    id("com.android.application") version "8.6.1" apply false
+    id("com.android.application") version "8.9.1" apply false
 }
