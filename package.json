@@ -32,5 +32,5 @@
   "engines": {
     "node": ">=20"
   },
-  "description": "Dental World — native mobile application shell"
+  "description": "Dental World — bundled native mobile application"
 }
