@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ly.dentalworld.app",
+      "sha256_cert_fingerprints": [
+        "C5:77:CF:E7:CB:65:02:25:E4:AA:6C:9C:DC:36:FF:13:56:44:45:FB:6A:5A:EB:E3:C9:D8:F9:AF:98:93:00:78"
+      ]
+    }
+  }
+]
