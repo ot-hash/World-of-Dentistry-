@@ -124,7 +124,8 @@ export default function ClinicDetails() {
     });
     if (insertError) {
       const reason = insertError.message.toLowerCase();
-      if (reason.includes("duplicate")) setBookingError("هذا الموعد تم حجزه للتو. اختر موعداً آخر.");
+      if (reason.includes("already have an active appointment")) setBookingError("لديك موعد نشط بالفعل. يمكنك حجز موعد جديد بعد اكتمال موعدك الحالي أو إلغائه أو رفضه.");
+      else if (reason.includes("duplicate")) setBookingError("هذا الموعد تم حجزه للتو. اختر موعداً آخر.");
       else if (reason.includes("outside the dentist working schedule")) setBookingError("الوقت المختار خارج ساعات عمل الطبيب. يرجى اختيار وقت متاح من الجدول.");
       else if (reason.includes("must be in the future")) setBookingError("لا يمكن حجز موعد في وقت مضى. اختر تاريخاً ووقتاً قادمين.");
       else if (reason.includes("dentists cannot book appointments with themselves")) setBookingError("لا يمكنك حجز موعد مع نفسك من حساب الطبيب.");
