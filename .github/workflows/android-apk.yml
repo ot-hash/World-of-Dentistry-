@@ -33,7 +33,8 @@ jobs:
           packages: |
             platform-tools
             build-tools;36.0.0
-          
+                - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
