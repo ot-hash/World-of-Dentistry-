@@ -32,5 +32,5 @@
   "engines": {
     "node": ">=20"
   },
-  "description": "Dental World web app with Capacitor native mobile shell"
+  "description": "Dental World — native mobile application shell"
 }
