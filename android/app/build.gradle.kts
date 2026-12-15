@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "ly.dentalworld.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "ly.dentalworld.app"
