@@ -1,19 +1,27 @@
 {
   "id": "/",
   "name": "Dental World - عالم طب الأسنان",
-  "short_name": "Dental World",
-  "description": "منصة عالم طب الأسنان في ليبيا",
+  "short_name": "عالم الأسنان",
+  "description": "منصة عالم طب الأسنان في ليبيا — اكتشف الأطباء والعيادات واحجز موعدك بسهولة.",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#f8fafc",
   "theme_color": "#092d43",
   "icons": [
     {
       "src": "/dental-world-icon.svg",
-      "sizes": "any",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/dental-world-icon.svg",
+      "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
