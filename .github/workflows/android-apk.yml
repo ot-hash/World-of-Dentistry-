@@ -1,3 +1,4 @@
+
 name: Build Dental World Android APK
 
 on:
@@ -29,14 +30,9 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           accept-android-sdk-licenses: true
-
-      - name: Accept Android SDK licenses
-        shell: bash
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-
-      - name: Install Android SDK packages
-        shell: bash
-        run: sdkmanager "platform-tools" "build-tools;36.0.0"
+          packages: |
+            platform-tools
+            build-tools;36.0.0
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
