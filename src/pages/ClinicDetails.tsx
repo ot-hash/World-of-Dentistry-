@@ -23,6 +23,7 @@ export default function ClinicDetails() {
   const [error, setError] = useState("");
   const [bookingDentist, setBookingDentist] = useState<string | null>(null);
   const [date, setDate] = useState(todayString());
+  const [weekOffset, setWeekOffset] = useState(0);
   const [allSchedules, setAllSchedules] = useState<Schedule[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [bookedTimes, setBookedTimes] = useState<string[]>([]);
@@ -89,7 +90,12 @@ export default function ClinicDetails() {
         });
         if (firstDate) {
           const y = firstDate.getFullYear(); const m = String(firstDate.getMonth() + 1).padStart(2, "0"); const d = String(firstDate.getDate()).padStart(2, "0");
+          const today = new Date(); today.setHours(12, 0, 0, 0);
+          const daysAhead = Math.max(0, Math.floor((firstDate.getTime() - today.getTime()) / 86400000));
+          setWeekOffset(Math.floor(daysAhead / 7));
           setDate(y + "-" + m + "-" + d);
+        } else {
+          setWeekOffset(0);
         }
       }
       setSlotsLoading(false);
@@ -118,14 +124,16 @@ export default function ClinicDetails() {
   }, [bookingDentist, date, allSchedules]);
 
   const workingDates = useMemo(() => {
-    return Array.from({ length: 365 }, (_, index) => {
-      const day = new Date(); day.setHours(12, 0, 0, 0); day.setDate(day.getDate() + index);
+    const today = new Date(); today.setHours(12, 0, 0, 0);
+    const firstDay = new Date(today); firstDay.setDate(today.getDate() + weekOffset * 7);
+    return Array.from({ length: 7 }, (_, index) => {
+      const day = new Date(firstDay); day.setDate(firstDay.getDate() + index);
       const y = day.getFullYear(); const m = String(day.getMonth() + 1).padStart(2, "0"); const d = String(day.getDate()).padStart(2, "0");
       const value = y + "-" + m + "-" + d;
       if (!allSchedules.some(item => item.day_of_week === day.getDay() && value >= item.start_date && value <= item.end_date)) return null;
-      return { value, label: formatArabicDate(value) };
-    }).filter((item): item is { value: string; label: string } => item !== null);
-  }, [allSchedules]);
+      return { value, label: formatArabicDate(value), weekday: days[day.getDay()], dayNumber: day.getDate() };
+    }).filter((item): item is { value: string; label: string; weekday: string; dayNumber: number } => item !== null);
+  }, [allSchedules, weekOffset]);
 
   const slots = useMemo<Slot[]>(() => {
     const occupied = new Set(bookedTimes);
@@ -200,12 +208,19 @@ export default function ClinicDetails() {
             {bookingDentist === dentist.id && !isDentistAccount && ownDentistId !== dentist.id && <form onSubmit={(event) => void submitBooking(event)} className="mt-5 border-t pt-5 space-y-4">
               <div className="rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50 to-cyan-50 p-4">
                 <div className="flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-teal-700 shadow-sm"><CalendarDays size={18}/></span><div><p className="text-xs font-extrabold text-teal-700">أيام عمل الطبيب المتاحة</p><p className="mt-1 text-base font-black text-teal-950">{formatArabicDate(date)}</p></div></div>
-                {slotsLoading && !allSchedules.length ? <p className="mt-4 text-sm text-slate-500">جاري تحميل جدول عمل الطبيب...</p> : allSchedules.length === 0 ? <p className="mt-4 text-sm text-amber-800">لم يضف الطبيب أيام عمل للحجز حتى الآن.</p> : <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {workingDates.map(day => <button key={day.value} type="button" onClick={() => setDate(day.value)} className={"rounded-xl border px-3 py-3 text-right text-xs font-extrabold transition " + (date === day.value ? "border-teal-700 bg-teal-700 text-white shadow-sm" : "border-teal-100 bg-white text-teal-900 hover:border-teal-500 hover:bg-teal-50")}>
-                    <span className="block">{day.label.split("،")[0]}</span><span className="mt-1 block">{day.label.split("،").slice(1).join("،").trim()}</span>
-                  </button>)}
-                </div>}
-                <p className="mt-3 text-xs leading-5 text-teal-800">نعرض لك أيام عمل الطبيب الواقعة ضمن فترة الدوام خلال السنة القادمة. اختر اليوم لتظهر الساعات المتاحة.</p>
+                {slotsLoading && !allSchedules.length ? <p className="mt-4 text-sm text-slate-500">جاري تحميل جدول عمل الطبيب...</p> : allSchedules.length === 0 ? <p className="mt-4 text-sm text-amber-800">لم يضف الطبيب أيام عمل للحجز حتى الآن.</p> : <>
+                  <div className="mt-4 flex items-center justify-between gap-2">
+                    <button type="button" disabled={weekOffset === 0} onClick={() => setWeekOffset(value => Math.max(0, value - 1))} className="rounded-lg border border-teal-100 bg-white px-3 py-2 text-xs font-bold text-teal-800 disabled:opacity-30">الأسبوع السابق</button>
+                    <span className="text-xs font-extrabold text-teal-900">مواعيد الأيام السبعة القادمة</span>
+                    <button type="button" disabled={weekOffset >= 51} onClick={() => setWeekOffset(value => Math.min(51, value + 1))} className="rounded-lg border border-teal-100 bg-white px-3 py-2 text-xs font-bold text-teal-800 disabled:opacity-30">الأسبوع التالي</button>
+                  </div>
+                  {workingDates.length === 0 ? <p className="mt-3 rounded-xl bg-white/80 p-3 text-center text-xs text-slate-500">لا توجد أيام دوام للطبيب خلال هذه الأيام السبعة.</p> : <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {workingDates.map(day => <button key={day.value} type="button" onClick={() => setDate(day.value)} className={"rounded-xl border px-3 py-3 text-center transition " + (date === day.value ? "border-teal-700 bg-teal-700 text-white shadow-md" : "border-teal-100 bg-white text-teal-900 hover:border-teal-500 hover:bg-teal-50")}>
+                      <span className="block text-xs font-bold">{day.weekday}</span><span className="mt-1 block text-lg font-black">{day.dayNumber}</span><span className={"mt-1 block text-[10px] " + (date === day.value ? "text-teal-100" : "text-slate-500")}>{day.label.split("،").slice(1).join("،").trim()}</span>
+                    </button>)}
+                  </div>}
+                </>}
+                <p className="mt-3 text-xs leading-5 text-teal-800">نعرض أيام الدوام الفعلية فقط ضمن الأيام السبعة القادمة. انتقل للأسبوع التالي عند الحاجة، وستظهر ساعات اليوم بعد اختياره.</p>
               </div>
               {slotsLoading ? <p className="text-sm text-slate-500 py-4">جاري البحث عن الأوقات المتاحة...</p> : schedules.length === 0 ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">لا توجد ساعات عمل مسجلة لهذا الطبيب في اليوم المختار. جرّب يوماً آخر.</p> : slots.length === 0 ? <p className="text-sm text-slate-500">لا توجد مواعيد متاحة في هذا اليوم.</p> : <div><p className="text-sm font-bold mb-1">الأوقات المتاحة ليوم {days[new Date(date + "T12:00:00").getDay()]}</p><p className="text-xs text-slate-500 mb-3">{formatArabicDate(date)}</p><div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{slots.map((slot) => <button type="button" key={slot.time} disabled={!slot.available} onClick={() => setSelectedTime(slot.time)} className={`rounded-xl border px-2 py-3 text-sm font-bold transition ${selectedTime === slot.time ? "border-teal-700 bg-teal-700 text-white" : slot.available ? "border-teal-100 bg-teal-50 text-teal-800 hover:border-teal-500" : "border-slate-100 bg-slate-100 text-slate-300 line-through cursor-not-allowed"}`}>{formatArabicTime(slot.time)}</button>)}</div></div>}
               <label className="block text-sm font-bold">ملاحظات للطبيب (اختياري)<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={500} placeholder="اكتب أي تفاصيل تساعد الطبيب..." className="mt-2 block w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-teal-600" /></label>
