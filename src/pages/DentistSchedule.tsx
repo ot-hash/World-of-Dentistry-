@@ -18,7 +18,19 @@ type Schedule = {
   is_active: boolean;
 };
 
-type DentistOffer = {\n  id: string;\n  dentist_id: string;\n  service_name: string;\n  description: string | null;\n  original_price: number;\n  offer_price: number;\n  starts_at: string;\n  ends_at: string;\n  is_active: boolean;\n};\n\ntype Appointment = {
+type DentistOffer = {
+  id: string;
+  dentist_id: string;
+  service_name: string;
+  description: string | null;
+  original_price: number;
+  offer_price: number;
+  starts_at: string;
+  ends_at: string;
+  is_active: boolean;
+};
+
+type Appointment = {
   id: string;
   patient_id: string;
   clinic_id: string;
@@ -105,7 +117,14 @@ export default function DentistSchedule() {
   const [dentistId, setDentistId] = useState("");
   const [dentistName, setDentistName] = useState("");
   const [dentistAvatar, setDentistAvatar] = useState<string | null>(null);
-  const [schedules, setSchedules] = useState<Schedule[]>([]);\n  const [offers, setOffers] = useState<DentistOffer[]>([]);\n  const [offerService, setOfferService] = useState("");\n  const [offerDescription, setOfferDescription] = useState("");\n  const [offerOriginalPrice, setOfferOriginalPrice] = useState("");\n  const [offerPrice, setOfferPrice] = useState("");\n  const [offerEndsAt, setOfferEndsAt] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 7); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); });\n  const [offerBusy, setOfferBusy] = useState(false);
+  const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [offers, setOffers] = useState<DentistOffer[]>([]);
+  const [offerService, setOfferService] = useState("");
+  const [offerDescription, setOfferDescription] = useState("");
+  const [offerOriginalPrice, setOfferOriginalPrice] = useState("");
+  const [offerPrice, setOfferPrice] = useState("");
+  const [offerEndsAt, setOfferEndsAt] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 7); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); });
+  const [offerBusy, setOfferBusy] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [blockedPatientIds, setBlockedPatientIds] = useState<string[]>([]);
