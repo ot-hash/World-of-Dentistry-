@@ -129,7 +129,12 @@ export default function DentistSchedule() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [scheduleBusyId, setScheduleBusyId] = useState<string | null>(null);\n  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);\n  const [editStart, setEditStart] = useState("09:00");\n  const [editEnd, setEditEnd] = useState("17:00");\n  const [editDuration, setEditDuration] = useState("30");\n  const [editActive, setEditActive] = useState(true);
+  const [scheduleBusyId, setScheduleBusyId] = useState<string | null>(null);
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
+  const [editStart, setEditStart] = useState("09:00");
+  const [editEnd, setEditEnd] = useState("17:00");
+  const [editDuration, setEditDuration] = useState("30");
+  const [editActive, setEditActive] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
