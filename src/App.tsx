@@ -206,7 +206,7 @@ function Home() {
 
           <div className="mb-5 flex items-center gap-3"><span className="h-px flex-1 bg-teal-100"/><span className="text-xs font-black text-slate-500">نماذج تجريبية للتصميم والعروض</span><span className="h-px flex-1 bg-teal-100"/></div>
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {demoDentists.slice().sort((a,b)=>Number(b.offer.includes("خصم"))-Number(a.offer.includes("خصم"))).map(d=><article key={d.id} className="group relative overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-[0_14px_40px_rgba(15,70,70,0.09)] transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_22px_50px_rgba(15,70,70,0.16)]">
+            {demoDentists.map(d=><article key={d.id} className="group relative overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-[0_14px_40px_rgba(15,70,70,0.09)] transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_22px_50px_rgba(15,70,70,0.16)]">
               
               <div className="flex items-center gap-4 p-5">
                 <img src={d.photo} alt={"صورة تجريبية للدكتور "+d.name} loading="lazy" className="h-28 w-28 shrink-0 rounded-[1.35rem] object-cover ring-4 ring-teal-50 shadow-md"/>
