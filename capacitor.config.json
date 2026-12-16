@@ -1,0 +1,11 @@
+{
+  "appId": "ly.dentalworld.app",
+  "appName": "Dental World",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#F8FAFC"
+  },
+  "ios": {
+    "contentInset": "automatic"
+  }
+}
