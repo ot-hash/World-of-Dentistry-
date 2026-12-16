@@ -68,15 +68,15 @@ function Home() {
   const [myDentistApplication, setMyDentistApplication] = useState<DentistApplicationStatus | null>(null);
 
   const demoDentists = [
-    { id:"demo-01", name:"مريم خالد", specialty:"طب أسنان الأطفال", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 6 سنوات في رعاية أسنان الأطفال، مع دورة افتراضية في الوقاية والتعامل مع قلق الأطفال. الشهادات والخبرات هنا أمثلة شكلية وليست مؤهلات حقيقية.", photo:"https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-01", name:"مريم خالد", specialty:"طب أسنان الأطفال", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 6 سنوات في رعاية أسنان الأطفال، مع دورة افتراضية في الوقاية والتعامل مع قلق الأطفال. الشهادات والخبرات هنا أمثلة شكلية وليست مؤهلات حقيقية.", photo:"/demo-dentist-hijab-01.svg" },
     { id:"demo-02", name:"أحمد سالم", specialty:"علاج العصب", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 8 سنوات في علاج الجذور، مع شهادة تدريب افتراضية في تقنيات علاج العصب. جميع الشهادات والخبرات أمثلة غير حقيقية.", photo:"https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=500&q=85" },
-    { id:"demo-03", name:"سارة منصور", specialty:"تقويم الأسنان", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 5 سنوات في تقويم الأسنان، مع دورة افتراضية في تخطيط الابتسامة ومتابعة الحالات. البيانات المهنية غير حقيقية.", photo:"https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-03", name:"سارة منصور", specialty:"تقويم الأسنان", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 5 سنوات في تقويم الأسنان، مع دورة افتراضية في تخطيط الابتسامة ومتابعة الحالات. البيانات المهنية غير حقيقية.", photo:"/demo-dentist-hijab-02.svg" },
     { id:"demo-04", name:"يوسف عمران", specialty:"جراحة الفم والأسنان", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 7 سنوات في جراحة الفم، مع تدريب افتراضي في مبادئ التعقيم والرعاية بعد الإجراءات. لا يمثل اعتماداً طبياً.", photo:"https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=500&q=85" },
-    { id:"demo-05", name:"ليلى فتحي", specialty:"تركيبات وتجميل الأسنان", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 6 سنوات في ترميم وتجميل الأسنان، مع دورة افتراضية في مواد الحشوات التجميلية. الشهادات المذكورة افتراضية.", photo:"https://images.unsplash.com/photo-1551601651-2a8555f1a136?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-05", name:"ليلى فتحي", specialty:"تركيبات وتجميل الأسنان", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 6 سنوات في ترميم وتجميل الأسنان، مع دورة افتراضية في مواد الحشوات التجميلية. الشهادات المذكورة افتراضية.", photo:"/demo-dentist-hijab-03.svg" },
     { id:"demo-06", name:"معتز فرج", specialty:"زراعة الأسنان", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 9 سنوات في زراعة الأسنان، مع برنامج تدريبي افتراضي في التخطيط للحالات. لا توجد شهادة حقيقية مرتبطة بهذا الملف.", photo:"https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&w=500&q=85" },
-    { id:"demo-07", name:"نور الهدى علي", specialty:"أمراض اللثة", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 5 سنوات في أمراض اللثة، مع دورة افتراضية في العناية الدورية باللثة. جميع التفاصيل للتصميم فقط.", photo:"https://images.unsplash.com/photo-1614608682850-e0d6ed316d47?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-07", name:"نور الهدى علي", specialty:"أمراض اللثة", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 5 سنوات في أمراض اللثة، مع دورة افتراضية في العناية الدورية باللثة. جميع التفاصيل للتصميم فقط.", photo:"/demo-dentist-hijab-04.svg" },
     { id:"demo-08", name:"عبدالله ناصر", specialty:"طبيب أسنان عام", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 10 سنوات في طب الأسنان العام، مع تدريب افتراضي في الفحص الوقائي وخطط العلاج. لا يمثل سيرة ذاتية حقيقية.", photo:"https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=500&q=85" },
-    { id:"demo-09", name:"هبة إبراهيم", specialty:"علاج العصب", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 7 سنوات في علاج العصب، مع دورة افتراضية في تشخيص آلام الأسنان. جميع المؤهلات المعروضة أمثلة شكلية.", photo:"https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-09", name:"هبة إبراهيم", specialty:"علاج العصب", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 7 سنوات في علاج العصب، مع دورة افتراضية في تشخيص آلام الأسنان. جميع المؤهلات المعروضة أمثلة شكلية.", photo:"/demo-dentist-hijab-05.svg" },
     { id:"demo-10", name:"أنس محمود", specialty:"تركيبات وتجميل الأسنان", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 6 سنوات في التركيبات والتجميل، مع دورة افتراضية في تصميم الابتسامة. لا تمثل هذه البيانات شهادات حقيقية.", photo:"https://images.unsplash.com/photo-1622902046580-2b47f47f5471?auto=format&fit=crop&w=500&q=85" },
   ];
 
@@ -204,7 +204,7 @@ function Home() {
             <span className="rounded-full border border-teal-100 bg-white px-4 py-2 text-xs font-extrabold text-teal-800 shadow-sm">{availableDentists.length} طبيب معتمد</span>
           </div>
 
-          <div className="mb-5 flex items-center gap-3"><span className="h-px flex-1 bg-teal-100"/><span className="text-xs font-black text-slate-500">نماذج تجريبية للتصميم والعروض</span><span className="h-px flex-1 bg-teal-100"/></div>
+          <div className="mb-5 flex items-center gap-3"><span className="h-px flex-1 bg-teal-100"/><span className="text-xs font-black text-slate-500">نماذج تجريبية للتصميم فقط</span><span className="h-px flex-1 bg-teal-100"/></div>
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {demoDentists.map(d=><article key={d.id} className="group relative overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-[0_14px_40px_rgba(15,70,70,0.09)] transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_22px_50px_rgba(15,70,70,0.16)]">
               
