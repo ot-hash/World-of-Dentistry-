@@ -10,6 +10,8 @@ type Schedule = {
   id: string;
   dentist_id: string;
   day_of_week: number;
+  start_date: string;
+  end_date: string;
   start_time: string;
   end_time: string;
   slot_duration_minutes: number;
@@ -118,7 +120,9 @@ export default function DentistSchedule() {
   const [showArchivedAppointments, setShowArchivedAppointments] = useState(false);
   const [confirmation, setConfirmation] = useState<{ title: string; message: string; confirmLabel: string; tone: "danger" | "success"; action: () => void } | null>(null);
 
-  const [day, setDay] = useState("0");
+  const [selectedDays, setSelectedDays] = useState<string[]>(["0"]);
+  const [periodStart, setPeriodStart] = useState(localDateInputValue());
+  const [periodEnd, setPeriodEnd] = useState(() => { const date = new Date(); date.setMonth(date.getMonth() + 1); return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0"); });
   const [start, setStart] = useState("09:00");
   const [end, setEnd] = useState("17:00");
   const [duration, setDuration] = useState("30");
@@ -436,48 +440,46 @@ export default function DentistSchedule() {
   async function addSchedule() {
     setError("");
     setMessage("");
-
     if (!dentistId) return;
-
+    if (!periodStart || !periodEnd || periodEnd < periodStart) {
+      setError("يرجى تحديد فترة تاريخية صحيحة، ويجب أن يكون تاريخ النهاية بعد البداية.");
+      return;
+    }
+    if (!selectedDays.length) {
+      setError("اختر يوماً واحداً على الأقل من أيام الأسبوع.");
+      return;
+    }
     if (start >= end) {
       setError("وقت نهاية الدوام يجب أن يكون بعد وقت البداية.");
       return;
     }
-
-    const selectedDay = Number(day);
-
-    const overlaps = schedules.some(
-      (item) =>
-        item.day_of_week === selectedDay &&
-        start < item.end_time &&
-        end > item.start_time
+    const selectedDayNumbers = selectedDays.map(Number);
+    const overlaps = schedules.some(item =>
+      selectedDayNumbers.includes(item.day_of_week) &&
+      periodStart <= item.end_date && periodEnd >= item.start_date &&
+      start < item.end_time && end > item.start_time
     );
-
     if (overlaps) {
-      setError("يوجد تداخل مع فترة عمل أخرى في اليوم نفسه.");
+      setError("يوجد تداخل مع فترة عمل محفوظة في أحد الأيام وضمن نطاق التواريخ المحدد.");
       return;
     }
-
     setSaving(true);
-
-    const { error: insertError } = await supabase
-      .from("dentist_working_hours")
-      .insert({
-        dentist_id: dentistId,
-        day_of_week: selectedDay,
-        start_time: start,
-        end_time: end,
-        slot_duration_minutes: Number(duration),
-        is_active: true,
-      });
-
-    if (insertError) {
-      setError("تعذرت إضافة الفترة: " + insertError.message);
-    } else {
-      setMessage("تمت إضافة فترة العمل بنجاح.");
+    const rows = selectedDayNumbers.map(day_of_week => ({
+      dentist_id: dentistId,
+      day_of_week,
+      start_date: periodStart,
+      end_date: periodEnd,
+      start_time: start,
+      end_time: end,
+      slot_duration_minutes: Number(duration),
+      is_active: true,
+    }));
+    const { error: insertError } = await supabase.from("dentist_working_hours").insert(rows);
+    if (insertError) setError("تعذرت إضافة الفترة: " + insertError.message);
+    else {
+      setMessage("تم حفظ فترة العمل وأيامها المحددة بنجاح.");
       await loadData();
     }
-
     setSaving(false);
   }
 
@@ -754,15 +756,22 @@ export default function DentistSchedule() {
               <div className="p-5 md:p-8">
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   <label className="block text-sm font-extrabold text-slate-700">
-                    <span className="mb-2 block">يوم العمل</span>
-                    <span className="flex min-h-[54px] items-center gap-3 rounded-2xl border border-slate-200 bg-gradient-to-l from-white to-teal-50 px-4 focus-within:border-teal-500 focus-within:ring-4 focus-within:ring-teal-500/10">
-                      <CalendarDays className="shrink-0 text-teal-700" size={19}/>
-                      <select value={day} onChange={(e) => setDay(e.target.value)} className="w-full bg-transparent py-3 font-bold text-slate-800 outline-none">
-                        {days.map((name, index) => <option key={index} value={index}>{name}</option>)}
-                      </select>
-                    </span>
+                    <span className="mb-2 block">بداية فترة العمل</span>
+                    <span className="dw-picker-field"><CalendarDays className="dw-picker-icon text-teal-700" size={20}/><input aria-label="بداية فترة العمل" type="date" min={localDateInputValue()} value={periodStart} onChange={event => { setPeriodStart(event.target.value); if (periodEnd < event.target.value) setPeriodEnd(event.target.value); }} className="dw-native-picker"/></span>
                   </label>
-
+                  <label className="block text-sm font-extrabold text-slate-700">
+                    <span className="mb-2 block">نهاية فترة العمل</span>
+                    <span className="dw-picker-field"><CalendarDays className="dw-picker-icon text-teal-700" size={20}/><input aria-label="نهاية فترة العمل" type="date" min={periodStart || localDateInputValue()} value={periodEnd} onChange={event => setPeriodEnd(event.target.value)} className="dw-native-picker"/></span>
+                  </label>
+                  <fieldset className="md:col-span-2">
+                    <legend className="mb-3 text-sm font-extrabold text-slate-700">أيام العمل خلال هذه الفترة (يمكن اختيار أكثر من يوم)</legend>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {days.map((name, index) => <label key={index} className={"flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-3 text-sm font-bold transition " + (selectedDays.includes(String(index)) ? "border-teal-600 bg-teal-50 text-teal-900" : "border-slate-200 bg-white text-slate-600")}>
+                        <input type="checkbox" checked={selectedDays.includes(String(index))} onChange={event => setSelectedDays(current => event.target.checked ? [...current, String(index)] : current.filter(value => value !== String(index)))} className="h-4 w-4 accent-teal-700"/>
+                        {name}
+                      </label>)}
+                    </div>
+                  </fieldset>
                   <label className="block text-sm font-extrabold text-slate-700">
                     <span className="mb-2 block">مدة الموعد</span>
                     <span className="flex min-h-[54px] items-center gap-3 rounded-2xl border border-slate-200 bg-gradient-to-l from-white to-teal-50 px-4 focus-within:border-teal-500 focus-within:ring-4 focus-within:ring-teal-500/10">
@@ -796,8 +805,9 @@ export default function DentistSchedule() {
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-teal-700 shadow-sm"><CalendarDays size={19}/></span>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-bold text-teal-700">معاينة الفترة</p>
-                    <p className="mt-1 font-black text-teal-950">{days[Number(day)]} · {formatScheduleTime(start)} – {formatScheduleTime(end)}</p>
-                    <p className="mt-1 text-xs text-teal-800">موعد كل {duration} دقيقة</p>
+                    <p className="mt-1 font-black text-teal-950">{periodStart} إلى {periodEnd}</p>
+                    <p className="mt-1 text-sm font-bold text-teal-900">{selectedDays.map(value => days[Number(value)]).join("، ") || "لم تختر أياماً بعد"}</p>
+                    <p className="mt-1 text-xs text-teal-800">{formatScheduleTime(start)} – {formatScheduleTime(end)} · موعد كل {duration} دقيقة</p>
                   </div>
                 </div>
 
@@ -829,6 +839,7 @@ export default function DentistSchedule() {
                     <article key={item.id} className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-gradient-to-l from-white to-teal-50/60 p-4 transition hover:border-teal-200 hover:shadow-sm">
                       <div className="min-w-0">
                         <h3 className="font-black text-slate-900">{days[item.day_of_week]}</h3>
+                        <p className="mt-1 text-xs font-bold text-slate-600">{item.start_date} إلى {item.end_date}</p>
                         <p className="mt-2 flex items-center gap-2 text-sm font-extrabold text-teal-800"><Clock3 size={16}/><span dir="ltr">{formatScheduleTime(item.start_time)} – {formatScheduleTime(item.end_time)}</span></p>
                         <p className="mt-2 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-slate-600"><Timer size={13}/> موعد كل {item.slot_duration_minutes} دقيقة</p>
                       </div>
