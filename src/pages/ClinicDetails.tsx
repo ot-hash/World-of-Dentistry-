@@ -81,7 +81,6 @@ export default function ClinicDetails() {
       else {
         const rows = (data || []) as Schedule[];
         setAllSchedules(rows);
-        const workingDays = new Set(rows.map(item => item.day_of_week));
         const firstDate = Array.from({ length: 365 }, (_, index) => {
           const day = new Date(); day.setHours(12, 0, 0, 0); day.setDate(day.getDate() + index); return day;
         }).find(day => {
