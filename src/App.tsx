@@ -124,6 +124,7 @@ function Home() {
       if (!active || clinicResult.error || dentistResult.error) return;
       setClinics((clinicResult.data || []) as Clinic[]);
       setDentists((dentistResult.data || []) as Dentist[]);
+      setOffers((offerResult.data || []) as DentistOffer[]);
     };
     const channel = supabase.channel("public-dentist-directory")
       .on("postgres_changes", { event: "*", schema: "public", table: "dentists" }, () => { void refreshDirectory(); })
