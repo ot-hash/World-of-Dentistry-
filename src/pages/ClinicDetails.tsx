@@ -72,7 +72,7 @@ export default function ClinicDetails() {
     let cancelled = false;
     async function loadDentistWorkingDays() {
       if (!bookingDentist) { setAllSchedules([]); setSchedules([]); setBookedTimes([]); return; }
-      setSlotsLoading(true); setBookingError(""); setBookingMessage(""); setSelectedTime("");
+      setSlotsLoading(true); setBookingError(""); setBookingMessage(""); setSelectedTime(""); setAllSchedules([]); setSchedules([]); setBookedTimes([]);
       const { data, error: scheduleError } = await supabase.from("dentist_working_hours")
         .select("id,dentist_id,day_of_week,start_time,end_time,slot_duration_minutes,is_active")
         .eq("dentist_id", bookingDentist).eq("is_active", true).order("day_of_week").order("start_time");
