@@ -28,7 +28,7 @@ const DentistApplicationStatus = lazy(() => import("./pages/DentistApplicationSt
 const TermsOfUse = lazy(() => import("./pages/LegalPages").then(module => ({ default: module.TermsOfUse })));
 const PrivacyPolicy = lazy(() => import("./pages/LegalPages").then(module => ({ default: module.PrivacyPolicy })));
 import { supabase } from "./lib/supabase";
-import { Activity, ArrowLeft, Baby, BadgeCheck, Building2, CalendarCheck, HeartPulse, Scan, Search, ShieldCheck, Smile, Sparkles, Stethoscope, MessageCircle } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CalendarCheck, MessageCircle, Search, ShieldCheck } from "lucide-react";
 
 type Clinic = {
   id: string;
@@ -54,45 +54,28 @@ type Dentist = {
   is_active: boolean;
 };
 
-const specialtyCategories = [
-  "طبيب أسنان عام",
-  "علاج العصب",
-  "جراحة الفم والأسنان",
-  "أمراض اللثة",
-  "تقويم الأسنان",
-  "تركيبات وتجميل الأسنان",
-  "زراعة الأسنان",
-  "طب أسنان الأطفال",
-  "طب الفم",
-  "تخصص آخر",
-];
-
-function specialtyGroup(value: string | null | undefined) {
-  const s = (value || "").trim().toLowerCase();
-  if (!s || s.includes("عام") || s.includes("general")) return "طبيب أسنان عام";
-  if (s.includes("عصب") || s.includes("جذر") || s.includes("endodont")) return "علاج العصب";
-  if (s.includes("جراح") || s.includes("surg")) return "جراحة الفم والأسنان";
-  if (s.includes("لث") || s.includes("periodont")) return "أمراض اللثة";
-  if (s.includes("تقويم") || s.includes("orthodont")) return "تقويم الأسنان";
-  if (s.includes("تركيب") || s.includes("تجميل") || s.includes("prostho") || s.includes("cosmetic")) return "تركيبات وتجميل الأسنان";
-  if (s.includes("زرع") || s.includes("زراع") || s.includes("implant")) return "زراعة الأسنان";
-  if (s.includes("أطفال") || s.includes("اطفال") || s.includes("pediatric")) return "طب أسنان الأطفال";
-  if (s.includes("فم") || s.includes("oral")) return "طب الفم";
-  return "تخصص آخر";
-}
-
 function Home() {
   const location = useLocation();
   const registrationNotice = (location.state as { registrationNotice?: string } | null)?.registrationNotice;
   const [clinics, setClinics] = useState<Clinic[]>([]);
-  const [dentists, setDentists] = useState<Dentist[]>([]);
+  const [dentists, setDentists] = useState<Dentist[]>([]);\n  const [offers, setOffers] = useState<DentistOffer[]>([]);
   const [search, setSearch] = useState("");
-  const [city, setCity] = useState("");
-  const [specialty, setSpecialty] = useState("");
-  const [doctorOrder, setDoctorOrder] = useState<"asc" | "desc">("asc");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [myDentistApplication, setMyDentistApplication] = useState<DentistApplicationStatus | null>(null);
+
+  const demoDentists = [
+    { id:"demo-01", name:"مريم خالد", specialty:"طب أسنان الأطفال", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 6 سنوات في رعاية أسنان الأطفال، مع دورة افتراضية في الوقاية والتعامل مع قلق الأطفال. الشهادات والخبرات هنا أمثلة شكلية وليست مؤهلات حقيقية.", photo:"https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-02", name:"أحمد سالم", specialty:"علاج العصب", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 8 سنوات في علاج الجذور، مع شهادة تدريب افتراضية في تقنيات علاج العصب. جميع الشهادات والخبرات أمثلة غير حقيقية.", photo:"https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-03", name:"سارة منصور", specialty:"تقويم الأسنان", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 5 سنوات في تقويم الأسنان، مع دورة افتراضية في تخطيط الابتسامة ومتابعة الحالات. البيانات المهنية غير حقيقية.", photo:"https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-04", name:"يوسف عمران", specialty:"جراحة الفم والأسنان", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 7 سنوات في جراحة الفم، مع تدريب افتراضي في مبادئ التعقيم والرعاية بعد الإجراءات. لا يمثل اعتماداً طبياً.", photo:"https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-05", name:"ليلى فتحي", specialty:"تركيبات وتجميل الأسنان", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 6 سنوات في ترميم وتجميل الأسنان، مع دورة افتراضية في مواد الحشوات التجميلية. الشهادات المذكورة افتراضية.", photo:"https://images.unsplash.com/photo-1551601651-2a8555f1a136?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-06", name:"معتز فرج", specialty:"زراعة الأسنان", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 9 سنوات في زراعة الأسنان، مع برنامج تدريبي افتراضي في التخطيط للحالات. لا توجد شهادة حقيقية مرتبطة بهذا الملف.", photo:"https://images.unsplash.com/photo-1582750433449-648ed127bb54?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-07", name:"نور الهدى علي", specialty:"أمراض اللثة", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 5 سنوات في أمراض اللثة، مع دورة افتراضية في العناية الدورية باللثة. جميع التفاصيل للتصميم فقط.", photo:"https://images.unsplash.com/photo-1614608682850-e0d6ed316d47?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-08", name:"عبدالله ناصر", specialty:"طبيب أسنان عام", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 10 سنوات في طب الأسنان العام، مع تدريب افتراضي في الفحص الوقائي وخطط العلاج. لا يمثل سيرة ذاتية حقيقية.", photo:"https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-09", name:"هبة إبراهيم", specialty:"علاج العصب", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 7 سنوات في علاج العصب، مع دورة افتراضية في تشخيص آلام الأسنان. جميع المؤهلات المعروضة أمثلة شكلية.", photo:"https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=500&q=85" },
+    { id:"demo-10", name:"أنس محمود", specialty:"تركيبات وتجميل الأسنان", bio:"ملف تجريبي فقط: نموذج خبرة افتراضية لمدة 6 سنوات في التركيبات والتجميل، مع دورة افتراضية في تصميم الابتسامة. لا تمثل هذه البيانات شهادات حقيقية.", photo:"https://images.unsplash.com/photo-1622902046580-2b47f47f5471?auto=format&fit=crop&w=500&q=85" },
+  ];
 
   useEffect(() => {
     let active = true;
@@ -116,21 +99,14 @@ function Home() {
         supabase.from("dentists").select("id,clinic_id,full_name,specialty,bio,image_url,is_approved,is_active").eq("is_approved", true).eq("is_active", true),
       ]);
       if (!active) return;
-      if (clinicResult.error || dentistResult.error) {
-        setError(clinicResult.error?.message || dentistResult.error?.message || "تعذر تحميل البيانات");
-      } else {
-        setClinics((clinicResult.data || []) as Clinic[]);
-        setDentists((dentistResult.data || []) as Dentist[]);
-      }
+      if (clinicResult.error || dentistResult.error) setError(clinicResult.error?.message || dentistResult.error?.message || "تعذر تحميل البيانات");
+      else { setClinics((clinicResult.data || []) as Clinic[]); setDentists((dentistResult.data || []) as Dentist[]); setOffers((offerResult.data || []) as DentistOffer[]); }
       setLoading(false);
     }
     void loadData();
     return () => { active = false; };
   }, []);
 
-
-  // Keep the public directory synchronized when an administrator approves a dentist
-  // or changes a clinic's visibility while patients already have the home page open.
   useEffect(() => {
     let active = true;
     const refreshDirectory = async () => {
@@ -160,44 +136,31 @@ function Home() {
 
   const activeClinics = useMemo(() => clinics.filter(c => c.is_active), [clinics]);
   const availableDentists = useMemo(() => dentists.filter(d => !!d.clinic_id), [dentists]);
-  const cities = useMemo(() => [...new Set(activeClinics.map(c => c.city).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ar")), [activeClinics]);
   const filteredDentists = useMemo(() => {
     const q = search.trim().toLocaleLowerCase("ar");
     return availableDentists.filter(d => {
       const clinic = activeClinics.find(c => c.id === d.clinic_id);
-      const matchesSearch = !q || [d.full_name,d.specialty,clinic?.name,clinic?.city].some(v => (v||"").toLocaleLowerCase("ar").includes(q));
-      const matchesCity = !city || clinic?.city === city;
-      const matchesSpecialty = !specialty || specialtyGroup(d.specialty) === specialty;
-      return matchesSearch && matchesCity && matchesSpecialty;
-    }).sort((a,b) => {
-      const n = a.full_name.localeCompare(b.full_name,"ar");
-      return doctorOrder === "asc" ? n : -n;
+      return !q || [d.full_name, d.specialty, clinic?.name, clinic?.city].some(v => (v || "").toLocaleLowerCase("ar").includes(q));
     });
-  }, [availableDentists,activeClinics,search,city,specialty,doctorOrder]);
-
+  }, [availableDentists, activeClinics, search]);
   const filteredClinics = useMemo(() => activeClinics.filter(clinic => {
     const q = search.trim().toLocaleLowerCase("ar");
     const clinicDentists = availableDentists.filter(d => d.clinic_id === clinic.id);
-    const matchesSearch = !q || [clinic.name,clinic.city,clinic.address,...clinicDentists.map(d=>d.full_name)].some(v=>(v||"").toLocaleLowerCase("ar").includes(q));
-    const matchesCity = !city || clinic.city === city;
-    const matchesSpecialty = !specialty || clinicDentists.some(d => specialtyGroup(d.specialty) === specialty);
-    return matchesSearch && matchesCity && matchesSpecialty;
-  }), [activeClinics,availableDentists,search,city,specialty]);
+    return !q || [clinic.name, clinic.city, clinic.address, ...clinicDentists.map(d => d.full_name)].some(v => (v || "").toLocaleLowerCase("ar").includes(q));
+  }), [activeClinics, availableDentists, search]);
 
   return (
-    <div dir="rtl" className="min-h-screen text-slate-800 home-shell">
+    <div dir="rtl" className="min-h-screen bg-[#f4f8f8] text-slate-800 home-shell">
       {registrationNotice && <div role="status" className="mx-auto mt-4 max-w-7xl rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-bold leading-7 text-emerald-800">{registrationNotice}</div>}
-      <header className="sticky top-0 z-30 border-b border-white/60 bg-white/90 shadow-sm backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/70 bg-white/90 shadow-sm backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link to="/" className="flex shrink-0 items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-700 to-cyan-500 text-3xl text-white shadow-lg">🦷</span>
-            <span><b className="block text-lg font-black tracking-tight text-teal-800">Dental World</b><small className="text-xs font-semibold text-slate-500">عالم طب الأسنان · ليبيا</small></span>
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-800 to-cyan-500 text-3xl text-white shadow-lg">🦷</span>
+            <span><b className="block text-lg font-black tracking-tight text-teal-900">Dental World</b><small className="text-xs font-semibold text-slate-500">عالم طب الأسنان · ليبيا</small></span>
           </Link>
-          <nav className="hidden items-center gap-6 text-sm font-bold text-slate-600 lg:flex">
+          <nav className="hidden items-center gap-7 text-sm font-bold text-slate-600 sm:flex">
             <a href="#doctor-directory" className="transition hover:text-teal-700">الأطباء</a>
             <a href="#clinic-search" className="transition hover:text-teal-700">العيادات</a>
-            <a href="#features" className="transition hover:text-teal-700">مميزاتنا</a>
-            <a href="#how-it-works" className="transition hover:text-teal-700">كيف تعمل المنصة؟</a>
           </nav>
           <div className="flex items-center gap-2">
             <Link to="/register-dentist" className="hidden rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-800 transition hover:bg-teal-100 sm:inline-flex">انضم كطبيب</Link>
@@ -206,110 +169,64 @@ function Home() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-7 sm:px-6 sm:py-10">
-        {myDentistApplication && <section role="status" className="mb-7 rounded-2xl border-2 border-amber-200 bg-amber-50 p-5 shadow-sm sm:p-6"><div className="flex items-start gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-2xl">⏳</span><div className="min-w-0"><p className="text-base font-black text-amber-900">طلب انضمام الطبيب قيد المراجعة</p><p className="mt-1 text-sm leading-6 text-amber-900">أهلاً د. {myDentistApplication.full_name}، استلمنا طلبك بنجاح، وفريق الإدارة يراجعه حالياً. ستتغير حالة حسابك إلى طبيب بعد الاعتماد.</p><p className="mt-2 break-all text-sm font-bold text-amber-950" dir="ltr">{myDentistApplication.contact_email}</p><span className="mt-3 inline-flex rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-black text-amber-800">الحالة: قيد المعالجة</span></div></div></section>}
-        <section className="relative mb-10 overflow-hidden rounded-[2rem] bg-[#062f35] text-white shadow-2xl shadow-teal-950/15">
-          <div className="absolute inset-0 bg-cover bg-center opacity-25 mix-blend-screen" style={{backgroundImage:"url('https://images.unsplash.com/photo-1606811971618-4486d14f3f99?auto=format&fit=crop&w=1800&q=85')"}}/>
-          <div className="absolute inset-0 opacity-30" style={{backgroundImage:"radial-gradient(circle at 15% 20%,#5eead4 0,transparent 28%),radial-gradient(circle at 90% 80%,#38bdf8 0,transparent 30%),linear-gradient(90deg,rgba(3,35,39,.88),rgba(3,48,52,.62))"}}/>
-          <div aria-hidden="true" className="pointer-events-none absolute -left-10 bottom-0 select-none text-[17rem] font-black leading-none text-white/[0.045]">✦</div>
-          <div className="relative z-10 grid items-center gap-8 px-6 py-10 sm:px-10 lg:grid-cols-[1.1fr_.9fr] lg:px-14 lg:py-14">
-            <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-2 rounded-full border border-teal-200/25 bg-white/10 px-4 py-2 text-xs font-extrabold text-teal-100"><BadgeCheck size={16}/> منصة الرعاية السنية الرقمية في ليبيا</span>
-              <h1 className="mt-6 text-4xl font-black leading-[1.35] sm:text-5xl lg:text-[3.5rem]">ابتسامتك تستحق<br/><span className="text-teal-300">رعاية على مستوى أفضل</span></h1>
-              <p className="mt-5 max-w-xl text-sm leading-8 text-slate-200 sm:text-base">اكتشف أطباء الأسنان والعيادات المعتمدة في مدينتك، تعرّف على التخصص المناسب، واطلب موعدك وتابع رحلتك العلاجية من مكان واحد.</p>
-              <div className="mt-8 flex flex-wrap gap-3"><a href="#doctor-directory" className="inline-flex items-center gap-2 rounded-xl bg-teal-300 px-6 py-3.5 text-sm font-black text-[#063b3c] shadow-lg transition hover:-translate-y-0.5 hover:bg-teal-200"><Search size={18}/> ابحث عن طبيب</a><Link to="/register-dentist" className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-white/15">انضم كطبيب <ArrowLeft size={17}/></Link></div>
-              <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 border-t border-white/15 pt-5 text-xs font-bold text-teal-100"><span className="inline-flex items-center gap-2"><ShieldCheck size={16}/> أطباء بعد مراجعة الإدارة</span><span className="inline-flex items-center gap-2"><MessageCircle size={16}/> تواصل خاص داخل المنصة</span><span className="inline-flex items-center gap-2"><CalendarCheck size={16}/> متابعة طلبات الحجز</span></div>
-            </div>
-            <div className="relative mx-auto w-full max-w-md"><div className="absolute -inset-4 rounded-[2rem] border border-teal-200/15"/><div className="relative overflow-hidden rounded-[1.7rem] border border-white/15 bg-white p-5 text-slate-800 shadow-2xl sm:p-6">
-              <div className="mb-5 flex items-center justify-between"><div><p className="text-xs font-extrabold text-teal-700">ابدأ البحث</p><h2 className="mt-1 text-xl font-black text-slate-900">اعثر على الرعاية المناسبة</h2></div><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-700"><Stethoscope size={23}/></span></div>
-              <label className="mb-3 block text-xs font-extrabold text-slate-500">اسم الطبيب أو العيادة<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="مثال: اسم الطبيب أو العيادة" className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-100"/></label>
-              <label className="mb-3 block text-xs font-extrabold text-slate-500">المدينة<select value={city} onChange={e=>setCity(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm font-semibold text-slate-800 outline-none focus:border-teal-500"><option value="">كل المدن</option>{cities.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
-              <label className="mb-5 block text-xs font-extrabold text-slate-500">التخصص<select value={specialty} onChange={e=>setSpecialty(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm font-semibold text-slate-800 outline-none focus:border-teal-500"><option value="">جميع التخصصات</option>{specialtyCategories.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
-              <a href="#doctor-directory" className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#087f78] px-5 py-3.5 text-sm font-black text-white shadow-md transition hover:bg-[#066b66]">عرض الأطباء المتاحين <ArrowLeft size={17}/></a>
-              <p className="mt-3 text-center text-[11px] font-semibold text-slate-400">نتائج البحث حسب البيانات المتاحة في المنصة</p>
-            </div></div>
-          </div>
-        </section>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-9">
+        {myDentistApplication && <section role="status" className="mb-7 rounded-2xl border-2 border-amber-200 bg-amber-50 p-5 shadow-sm"><p className="font-black text-amber-900">طلب انضمام الطبيب قيد المراجعة</p><p className="mt-1 text-sm leading-6 text-amber-900">أهلاً د. {myDentistApplication.full_name}، استلمنا طلبك بنجاح وفريق الإدارة يراجعه حالياً.</p><p className="mt-2 break-all text-sm font-bold text-amber-950" dir="ltr">{myDentistApplication.contact_email}</p></section>}
 
-        <section className="mb-12 grid gap-4 sm:grid-cols-3">
-          {[{n:availableDentists.length,label:"طبيب معتمد",icon:"👨‍⚕️"},{n:activeClinics.length,label:"عيادة متاحة",icon:"🏥"},{n:specialtyCategories.length-1,label:"مجالاً وتخصصاً",icon:"🦷"}].map(item=><article key={item.label} className="flex items-center gap-4 rounded-2xl border border-teal-100/80 bg-white/90 p-5 shadow-sm backdrop-blur"><span className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-50 text-2xl">{item.icon}</span><span><b className="block text-2xl font-black text-teal-800">{item.n}</b><small className="text-sm font-bold text-slate-500">{item.label}</small></span></article>)}
+        <section className="relative mb-9 overflow-hidden rounded-[2.2rem] bg-[#062f35] text-white shadow-2xl shadow-teal-950/15">
+          <div className="absolute inset-0 bg-cover bg-center opacity-25 mix-blend-screen" style={{backgroundImage:"url('https://images.unsplash.com/photo-1606811971618-4486d14f3f99?auto=format&fit=crop&w=1800&q=85')"}} />
+          <div className="absolute inset-0 bg-gradient-to-l from-[#062f35]/95 via-[#062f35]/80 to-teal-900/55" />
+          <div className="pointer-events-none absolute -left-10 -bottom-16 select-none text-[17rem] font-black leading-none text-white/[0.045]">✦</div>
+          <div className="relative z-10 mx-auto max-w-4xl px-6 py-12 text-center sm:px-12 sm:py-16">
+            <span className="inline-flex items-center gap-2 rounded-full border border-teal-200/25 bg-white/10 px-4 py-2 text-xs font-extrabold text-teal-100"><BadgeCheck size={16}/> منصة الرعاية السنية الرقمية في ليبيا</span>
+            <h1 className="mt-6 text-4xl font-black leading-[1.35] sm:text-5xl lg:text-6xl">ابتسامتك تستحق<br/><span className="text-teal-300">رعاية أفضل كل يوم</span></h1>
+            <p className="mx-auto mt-4 max-w-2xl text-sm leading-8 text-slate-200 sm:text-base">اكتشف أطباء الأسنان والعيادات المعتمدة، تعرّف على التخصص المناسب، واطلب موعدك بسهولة من مكان واحد.</p>
+            <div className="mx-auto mt-8 flex max-w-2xl flex-col gap-3 rounded-2xl bg-white p-3 shadow-2xl sm:flex-row">
+              <label className="flex flex-1 items-center gap-3 rounded-xl bg-slate-50 px-4 text-slate-500"><Search size={20} className="shrink-0 text-teal-700"/><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")document.getElementById("doctor-directory")?.scrollIntoView({behavior:"smooth"});}} placeholder="ابحث باسم الطبيب أو التخصص أو المدينة..." className="w-full bg-transparent py-4 text-sm font-semibold text-slate-800 outline-none placeholder:text-slate-400"/></label>
+              <a href="#doctor-directory" className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-7 py-4 text-sm font-black text-white transition hover:bg-teal-800"><Search size={17}/> ابحث الآن</a>
+            </div>
+            <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-bold text-teal-100"><span className="inline-flex items-center gap-2"><ShieldCheck size={15}/> أطباء معتمدون</span><span className="inline-flex items-center gap-2"><CalendarCheck size={15}/> حجز منظم</span><span className="inline-flex items-center gap-2"><MessageCircle size={15}/> تواصل خاص</span></div>
+          </div>
         </section>
 
         <section id="doctor-directory" className="mb-14 scroll-mt-28">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-            <div><p className="text-sm font-extrabold text-teal-700">دليل الأطباء</p><h2 className="mt-1 text-3xl font-black text-slate-900">اختر الطبيب المناسب لك</h2><p className="mt-2 text-sm text-slate-500">ابحث بالاسم أو المدينة أو التخصص، ثم انتقل إلى صفحة العيادة لطلب الحجز.</p></div>
-            <label className="flex items-center gap-2 text-sm font-bold text-slate-600">ترتيب الأسماء<select value={doctorOrder} onChange={e=>setDoctorOrder(e.target.value as "asc"|"desc")} className="rounded-xl border border-slate-200 bg-white px-3 py-2"><option value="asc">أ إلى ي</option><option value="desc">ي إلى أ</option></select></label>
+            <div><p className="text-sm font-extrabold text-teal-700">عروض مختارة</p><h2 className="mt-1 text-2xl font-black text-slate-900 sm:text-3xl">اكتشف الأطباء والعروض</h2><p className="mt-2 text-sm text-slate-500">تظهر العروض المميزة أولاً، ثم الأطباء المعتمدون في المنصة.</p></div>
+            <span className="rounded-full border border-teal-100 bg-white px-4 py-2 text-xs font-extrabold text-teal-800 shadow-sm">{availableDentists.length} طبيب معتمد</span>
           </div>
-          <div className="mb-6 grid gap-3 rounded-3xl border border-teal-100 bg-white/95 p-4 shadow-sm sm:grid-cols-3">
-            <label className="text-xs font-extrabold text-slate-500">بحث سريع<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="اسم الطبيب أو العيادة..." className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800 outline-none focus:border-teal-500"/></label>
-            <label className="text-xs font-extrabold text-slate-500">المدينة<select value={city} onChange={e=>setCity(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800"><option value="">كل المدن</option>{cities.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
-            <label className="text-xs font-extrabold text-slate-500">التخصص<select value={specialty} onChange={e=>setSpecialty(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800"><option value="">كل التخصصات</option>{specialtyCategories.map(s=><option key={s} value={s}>{s}</option>)}</select></label>
-          </div>
-          <div className="mb-4 flex items-center justify-between"><p className="text-sm font-bold text-slate-500">النتائج: <span className="text-teal-800">{filteredDentists.length} طبيب</span></p><button onClick={()=>{setSearch("");setCity("");setSpecialty("");setDoctorOrder("asc");}} className="text-xs font-extrabold text-teal-700 hover:text-teal-900">إعادة ضبط الفلاتر</button></div>
-          {loading ? <div className="rounded-3xl border bg-white p-12 text-center text-slate-500">جارٍ تحميل دليل الأطباء...</div> : error ? <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-rose-700">{error}</div> : filteredDentists.length === 0 ? <div className="rounded-3xl border border-dashed border-teal-200 bg-white/80 p-12 text-center"><div className="mb-3 text-5xl">🦷</div><h3 className="font-black text-slate-800">لا توجد نتائج مطابقة حالياً</h3><p className="mt-2 text-sm text-slate-500">جرّب تغيير المدينة أو التخصص، أو امسح خيارات البحث.</p></div> :
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{filteredDentists.map(d=>{const clinic=activeClinics.find(c=>c.id===d.clinic_id);return <article key={d.id} className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl"><div className="flex items-center gap-4 p-5">{d.image_url?<img src={d.image_url} alt={d.full_name} className="h-20 w-20 rounded-2xl object-cover ring-2 ring-teal-50"/>:<div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-50 to-cyan-100 text-4xl">👨‍⚕️</div>}<div className="min-w-0"><h3 className="truncate font-black text-slate-900">{d.full_name}</h3><p className="mt-1 text-sm font-extrabold text-teal-700">{d.specialty||"طبيب أسنان عام"}</p><p className="mt-1 truncate text-xs text-slate-500">{clinic ? `${clinic.name} · ${clinic.city}` : "بيانات العيادة غير متاحة حالياً"}</p></div></div><div className="px-5 pb-5"><p className="min-h-12 text-sm leading-6 text-slate-600">{d.bio||"طبيب ضمن شبكة Dental World المعتمدة."}</p>{clinic?.is_active ? <Link to={"/clinic/"+clinic.id} className="mt-4 block rounded-xl bg-teal-700 py-3 text-center text-sm font-extrabold text-white transition hover:bg-teal-800">عرض العيادة وطلب موعد</Link> : <p className="mt-4 rounded-xl bg-amber-50 px-3 py-3 text-center text-xs font-bold text-amber-800">العيادة مخفية حالياً، والطبيب معتمد لكنه غير متاح للحجز مؤقتاً</p>}</div></article>;})}</div>}
-        </section>
 
+          <div className="mb-5 flex items-center gap-3"><span className="h-px flex-1 bg-teal-100"/><span className="text-xs font-black text-slate-500">نماذج تجريبية للتصميم والعروض</span><span className="h-px flex-1 bg-teal-100"/></div>
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {demoDentists.slice().sort((a,b)=>Number(b.offer.includes("خصم"))-Number(a.offer.includes("خصم"))).map(d=><article key={d.id} className="group relative overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-[0_14px_40px_rgba(15,70,70,0.09)] transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_22px_50px_rgba(15,70,70,0.16)]">
+              
+              <div className="flex items-center gap-4 p-5">
+                <img src={d.photo} alt={"صورة تجريبية للدكتور "+d.name} loading="lazy" className="h-28 w-28 shrink-0 rounded-[1.35rem] object-cover ring-4 ring-teal-50 shadow-md"/>
+                <div className="min-w-0"><span className="mb-1 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-black text-amber-800">ملف تجريبي</span><h3 className="text-lg font-black text-slate-900">د. {d.name}</h3><p className="mt-1 text-xs font-extrabold text-teal-700">{d.specialty}</p></div>
+              </div>
+              <div className="px-5 pb-5"><p className="min-h-[4.5rem] text-xs leading-6 text-slate-500">{d.bio}</p><div className="mt-4 flex items-center justify-between rounded-xl border border-amber-100 bg-amber-50/70 px-3 py-2.5"><span className="text-[10px] font-bold text-amber-900">نموذج تعريفي للتصميم فقط — ليس طبيباً حقيقياً</span><span className="text-lg">ℹ️</span></div><p className="mt-3 text-center text-[11px] font-black text-slate-400">لا يستقبل حجوزات — نموذج عرض فقط</p></div>
+              <div className="absolute bottom-0 right-0 h-1 w-full bg-gradient-to-l from-teal-500 via-cyan-400 to-rose-400" />
+            </article>)}
+          </div>
+
+          <div className="mb-5 mt-12 flex items-center gap-3"><span className="h-px flex-1 bg-teal-100"/><span className="text-xs font-black text-slate-500">الأطباء المعتمدون فعلياً</span><span className="h-px flex-1 bg-teal-100"/></div>
+          {loading ? <div className="rounded-3xl border bg-white p-12 text-center text-slate-500">جارٍ تحميل دليل الأطباء...</div> : error ? <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-rose-700">{error}</div> : filteredDentists.length === 0 ? <div className="rounded-3xl border border-dashed border-teal-200 bg-white p-10 text-center"><div className="mb-3 text-5xl">🦷</div><h3 className="font-black text-slate-800">لا توجد نتائج مطابقة حالياً</h3><p className="mt-2 text-sm text-slate-500">جرّب اسماً أو تخصصاً أو مدينة مختلفة.</p></div> :
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{filteredDentists.map(d=>{const clinic=activeClinics.find(c=>c.id===d.clinic_id);return <article key={d.id} className="group overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-[0_14px_40px_rgba(15,70,70,0.08)] transition duration-300 hover:-translate-y-1.5 hover:shadow-xl"><div className="flex items-center gap-4 p-5"><div className="h-28 w-28 shrink-0 overflow-hidden rounded-[1.35rem] bg-gradient-to-br from-teal-50 to-cyan-100 ring-4 ring-teal-50 shadow-md">{d.image_url?<img src={d.image_url} alt={d.full_name} loading="lazy" className="h-full w-full object-cover"/>:<div className="flex h-full items-center justify-center text-5xl">🧑‍⚕️</div>}</div><div className="min-w-0"><span className="mb-1 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-black text-emerald-800">طبيب معتمد</span><h3 className="text-lg font-black text-slate-900">د. {d.full_name}</h3><p className="mt-1 text-sm font-extrabold text-teal-700">{d.specialty||"طبيب أسنان عام"}</p><p className="mt-2 truncate text-xs text-slate-500">{clinic ? clinic.name+" · "+clinic.city : "بيانات العيادة غير متاحة"}</p></div></div><div className="px-5 pb-5"><p className="min-h-12 text-sm leading-6 text-slate-600">{d.bio||"طبيب معتمد ضمن شبكة Dental World."}</p>{offers.filter(offer=>offer.dentist_id===d.id).map(offer=><div key={offer.id} className="mt-3 rounded-xl border border-rose-100 bg-rose-50/80 p-3"><div className="flex items-center gap-2 text-xs font-black text-rose-700"><span className="rounded-full bg-rose-600 px-2 py-1 text-white">عرض فعّال</span><span>{offer.service_name}</span></div><p className="mt-2 text-sm font-bold text-slate-700"><span className="line-through text-slate-400">{Number(offer.original_price).toFixed(2)} د.ل</span><b className="mr-2 text-rose-700">{Number(offer.offer_price).toFixed(2)} د.ل</b></p>{offer.description&&<p className="mt-1 text-xs text-slate-500">{offer.description}</p>}<p className="mt-1 text-[10px] text-slate-400">ينتهي {new Date(offer.ends_at).toLocaleDateString("ar-LY")}</p></div>)}{clinic?.is_active ? <Link to={"/clinic/"+clinic.id} className="mt-4 block rounded-xl bg-teal-700 py-3 text-center text-sm font-extrabold text-white transition hover:bg-teal-800">عرض العيادة وطلب موعد <ArrowLeft size={15} className="mr-1 inline"/></Link> : <p className="mt-4 rounded-xl bg-amber-50 px-3 py-3 text-center text-xs font-bold text-amber-800">العيادة غير متاحة للحجز مؤقتاً</p>}</div></article>;})}</div>}
+        </section>
 
         <section id="clinic-search" className="mb-14 scroll-mt-28">
-          <div className="mb-6"><p className="text-sm font-extrabold text-teal-700">شبكة العيادات</p><h2 className="mt-1 text-3xl font-black text-slate-900">استكشف العيادات المتاحة</h2><p className="mt-2 text-sm text-slate-500">شاهد العيادات المعتمدة والأطباء المرتبطين بها.</p></div>
-          {loading ? <div className="rounded-3xl bg-white p-10 text-center text-slate-500">جارٍ تحميل العيادات...</div> : filteredClinics.length===0 ? <div className="rounded-3xl border border-dashed bg-white p-10 text-center text-slate-500">لا توجد عيادات تطابق خيارات البحث الحالية.</div> :
-            <div className="grid gap-6 md:grid-cols-2">{filteredClinics.map(c=>{const docs=availableDentists.filter(d=>d.clinic_id===c.id);return <article key={c.id} className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"><div className="relative h-48 bg-gradient-to-br from-teal-100 to-cyan-50">{c.image_url?<img src={c.image_url} alt={c.name} className="h-full w-full object-cover"/>:<div className="flex h-full items-center justify-center text-6xl">🏥</div>}<span className="absolute bottom-3 right-3 rounded-full bg-white/90 px-3 py-1 text-xs font-extrabold text-teal-800 shadow">{c.city}</span></div><div className="p-6"><h3 className="text-xl font-black text-slate-900">{c.name}</h3>{c.address&&<p className="mt-2 text-sm text-slate-500">📍 {c.address}</p>}{c.description&&<p className="mt-3 text-sm leading-7 text-slate-600">{c.description}</p>}<p className="mt-4 text-sm font-bold text-teal-800">{docs.length} طبيب ضمن المنصة</p><Link to={"/clinic/"+c.id} className="mt-4 block rounded-xl bg-teal-700 py-3 text-center text-sm font-extrabold text-white hover:bg-teal-800">عرض العيادة</Link></div></article>;})}</div>}
+          <div className="mb-6"><p className="text-sm font-extrabold text-teal-700">شبكة العيادات</p><h2 className="mt-1 text-2xl font-black text-slate-900 sm:text-3xl">العيادات المتاحة</h2><p className="mt-2 text-sm text-slate-500">تعرّف على العيادات والأطباء المرتبطين بها.</p></div>
+          {loading ? <div className="rounded-3xl bg-white p-10 text-center text-slate-500">جارٍ تحميل العيادات...</div> : filteredClinics.length===0 ? <div className="rounded-3xl border border-dashed bg-white p-10 text-center text-slate-500">لا توجد عيادات مطابقة للبحث الحالي.</div> :
+            <div className="grid gap-5 md:grid-cols-2">{filteredClinics.map(c=>{const docs=availableDentists.filter(d=>d.clinic_id===c.id);return <article key={c.id} className="overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-lg"><div className="relative h-44 bg-gradient-to-br from-teal-100 to-cyan-50">{c.image_url?<img src={c.image_url} alt={c.name} loading="lazy" className="h-full w-full object-cover"/>:<div className="flex h-full items-center justify-center text-6xl">🏥</div>}<span className="absolute bottom-3 right-3 rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-teal-800 shadow">{c.city}</span></div><div className="p-5"><h3 className="text-lg font-black text-slate-900">{c.name}</h3>{c.address&&<p className="mt-2 text-sm text-slate-500">📍 {c.address}</p>}{c.description&&<p className="mt-3 text-sm leading-7 text-slate-600">{c.description}</p>}<p className="mt-4 text-sm font-bold text-teal-800">{docs.length} طبيب ضمن المنصة</p><Link to={"/clinic/"+c.id} className="mt-4 block rounded-xl bg-teal-700 py-3 text-center text-sm font-extrabold text-white hover:bg-teal-800">عرض العيادة</Link></div></article>;})}</div>}
         </section>
-
-
-        <section id="specialties" className="mb-14 scroll-mt-28">
-          <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm font-extrabold text-teal-700">اكتشف حسب التخصص</p><h2 className="mt-1 text-2xl font-black text-slate-900 sm:text-3xl">ما الخدمة التي تبحث عنها؟</h2><p className="mt-2 text-sm text-slate-500">اختر التخصص لعرض الأطباء المتاحين ضمنه.</p></div><button type="button" onClick={()=>{setSpecialty("");document.getElementById("doctor-directory")?.scrollIntoView({behavior:"smooth"});}} className="text-sm font-extrabold text-teal-700 hover:text-teal-900">كل التخصصات <ArrowLeft size={15} className="inline"/></button></div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {[
-              {name:"طبيب أسنان عام",icon:<Stethoscope size={25}/>,desc:"الفحص والعناية العامة"},
-              {name:"تقويم الأسنان",icon:<Activity size={25}/>,desc:"تصحيح ترتيب الأسنان"},
-              {name:"علاج العصب",icon:<HeartPulse size={25}/>,desc:"علاج الجذور والألم"},
-              {name:"جراحة الفم والأسنان",icon:<Scan size={25}/>,desc:"إجراءات وجراحات الفم"},
-              {name:"تركيبات وتجميل الأسنان",icon:<Sparkles size={25}/>,desc:"ابتسامة وترميم الأسنان"},
-              {name:"زراعة الأسنان",icon:<ShieldCheck size={25}/>,desc:"تعويض الأسنان المفقودة"},
-              {name:"أمراض اللثة",icon:<Activity size={25}/>,desc:"صحة اللثة وعلاجها"},
-              {name:"طب أسنان الأطفال",icon:<Baby size={25}/>,desc:"رعاية أسنان الصغار"},
-              {name:"طب الفم",icon:<Smile size={25}/>,desc:"تشخيص أمراض الفم"},
-              {name:"تخصص آخر",icon:<Building2 size={25}/>,desc:"تخصصات إضافية"},
-            ].map(item=><button key={item.name} type="button" onClick={()=>{setSpecialty(item.name);document.getElementById("doctor-directory")?.scrollIntoView({behavior:"smooth"});}} className={`group rounded-2xl border p-4 text-right shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg ${specialty===item.name?"border-teal-500 bg-teal-50 ring-2 ring-teal-100":"border-slate-200 bg-white hover:border-teal-200"}`}>
-              <span className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl transition ${specialty===item.name?"bg-teal-700 text-white":"bg-teal-50 text-teal-700 group-hover:bg-teal-700 group-hover:text-white"}`}>{item.icon}</span><span className="block text-sm font-black leading-6 text-slate-900">{item.name}</span><span className="mt-1 block text-[11px] leading-5 text-slate-500">{item.desc}</span><span className="mt-3 inline-flex items-center gap-1 text-[11px] font-extrabold text-teal-700">{availableDentists.filter(d=>specialtyGroup(d.specialty)===item.name).length} طبيب <ArrowLeft size={13}/></span>
-            </button>)}
-          </div>
-        </section>
-
-
-        <section id="features" className="mb-14 scroll-mt-28">
-          <div className="mb-6 text-center"><p className="text-sm font-extrabold text-teal-700">لماذا Dental World؟</p><h2 className="mt-2 text-3xl font-black text-slate-900">كل ما تحتاجه في مكان واحد</h2><p className="mt-2 text-sm text-slate-500">أدوات عملية تجعل تجربة المريض والطبيب أكثر سهولة وتنظيماً.</p></div>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {[{i:"🔎",t:"بحث ذكي",d:"اعثر على الطبيب حسب التخصص والمدينة والاسم."},{i:"📅",t:"حجز منظم",d:"اطلب الموعد واختر من الأوقات المتاحة للطبيب."},{i:"💬",t:"محادثة خاصة",d:"تواصل مع الطبيب داخل التطبيق مع الحفاظ على خصوصية المحادثة."},{i:"🔔",t:"متابعة فورية",d:"تابع حالة طلب الحجز والتنبيهات من حسابك."}].map(x=><article key={x.t} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"><span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-3xl">{x.i}</span><h3 className="mt-5 text-lg font-black text-slate-900">{x.t}</h3><p className="mt-2 text-sm leading-7 text-slate-500">{x.d}</p></article>)}
-          </div>
-        </section>
-
-
-        <section id="how-it-works" className="mb-14 scroll-mt-28 rounded-[2rem] bg-gradient-to-l from-[#073b3b] to-[#0b7772] p-7 text-white shadow-xl sm:p-10">
-          <div className="mb-7 text-center"><p className="text-sm font-extrabold text-cyan-200">بكل بساطة</p><h2 className="mt-2 text-3xl font-black">كيف تبدأ رحلتك؟</h2></div>
-          <div className="grid gap-5 md:grid-cols-3">{[{n:"01",t:"ابحث",d:"اختر المدينة والتخصص المناسب لك."},{n:"02",t:"اختر الطبيب",d:"تعرّف على الطبيب والعيادة المتاحة."},{n:"03",t:"اطلب موعدك",d:"أرسل طلب الحجز وتابع الرد من حسابك."}].map(x=><article key={x.n} className="rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur"><span className="text-sm font-black text-cyan-200">{x.n}</span><h3 className="mt-2 text-xl font-black">{x.t}</h3><p className="mt-2 text-sm leading-7 text-teal-50">{x.d}</p></article>)}</div>
-        </section>
-
-
-
-
-
-
 
         <section className="mb-8 overflow-hidden rounded-[2rem] border border-teal-100 bg-white p-7 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-10">
           <div><p className="text-sm font-extrabold text-teal-700">للأطباء وعيادات الأسنان</p><h2 className="mt-2 text-2xl font-black text-slate-900">انضم إلى شبكة Dental World</h2><p className="mt-2 max-w-2xl text-sm leading-7 text-slate-500">قدّم بياناتك المهنية واسم العيادة، وسيتولى فريق الإدارة مراجعة طلب الانضمام.</p></div>
           <Link to="/register-dentist" className="mt-5 inline-flex shrink-0 items-center justify-center rounded-xl bg-teal-700 px-7 py-3.5 text-sm font-black text-white shadow-lg transition hover:bg-teal-800 sm:mt-0">تسجيل طبيب جديد</Link>
         </section>
       </main>
-      <footer className="border-t border-teal-900/10 bg-[#062f32] px-5 py-9 text-center text-teal-100">
-        <div className="text-2xl">🦷</div><b className="mt-2 block text-lg font-black text-white">Dental World · عالم طب الأسنان</b><p className="mt-2 text-xs text-teal-200">منصة رقمية لتنظيم الوصول إلى خدمات طب الأسنان في ليبيا</p><p className="mt-5 text-[11px] text-teal-300/70">© {new Date().getFullYear()} Dental World. جميع الحقوق محفوظة.</p><div className="mt-3 flex justify-center gap-5 text-xs font-semibold text-teal-200"><Link to="/legal/terms" className="underline underline-offset-4 hover:text-white">شروط الاستخدام</Link><Link to="/legal/privacy" className="underline underline-offset-4 hover:text-white">سياسة الخصوصية</Link></div>
-      </footer>
+      <footer className="border-t border-teal-900/10 bg-[#062f32] px-5 py-9 text-center text-teal-100"><div className="text-2xl">🦷</div><b className="mt-2 block text-lg font-black text-white">Dental World · عالم طب الأسنان</b><p className="mt-2 text-xs text-teal-200">منصة رقمية لتنظيم الوصول إلى خدمات طب الأسنان في ليبيا</p><p className="mt-5 text-[11px] text-teal-300/70">© {new Date().getFullYear()} Dental World. جميع الحقوق محفوظة.</p><div className="mt-3 flex justify-center gap-5 text-xs font-semibold text-teal-200"><Link to="/legal/terms" className="underline underline-offset-4 hover:text-white">شروط الاستخدام</Link><Link to="/legal/privacy" className="underline underline-offset-4 hover:text-white">سياسة الخصوصية</Link></div></footer>
     </div>
   );
 }
-
 
 function DentistSignupReturnHandler() {
   const location = useLocation();
