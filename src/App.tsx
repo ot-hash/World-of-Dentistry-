@@ -54,11 +54,14 @@ type Dentist = {
   is_active: boolean;
 };
 
+type DentistOffer = { id: string; dentist_id: string; service_name: string; description: string | null; original_price: number; offer_price: number; starts_at: string; ends_at: string; is_active: boolean };
+
 function Home() {
   const location = useLocation();
   const registrationNotice = (location.state as { registrationNotice?: string } | null)?.registrationNotice;
   const [clinics, setClinics] = useState<Clinic[]>([]);
-  const [dentists, setDentists] = useState<Dentist[]>([]);\n  const [offers, setOffers] = useState<DentistOffer[]>([]);
+  const [dentists, setDentists] = useState<Dentist[]>([]);
+  const [offers, setOffers] = useState<DentistOffer[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -94,9 +97,11 @@ function Home() {
     async function loadData() {
       setLoading(true);
       setError("");
-      const [clinicResult, dentistResult] = await Promise.all([
+      const now = new Date().toISOString();
+      const [clinicResult, dentistResult, offerResult] = await Promise.all([
         supabase.from("clinics").select("id,name,city,address,description,image_url,is_active"),
         supabase.from("dentists").select("id,clinic_id,full_name,specialty,bio,image_url,is_approved,is_active").eq("is_approved", true).eq("is_active", true),
+        supabase.from("dentist_offers").select("id,dentist_id,service_name,description,original_price,offer_price,starts_at,ends_at,is_active").eq("is_active", true).lte("starts_at", now).gt("ends_at", now),
       ]);
       if (!active) return;
       if (clinicResult.error || dentistResult.error) setError(clinicResult.error?.message || dentistResult.error?.message || "تعذر تحميل البيانات");
@@ -110,9 +115,11 @@ function Home() {
   useEffect(() => {
     let active = true;
     const refreshDirectory = async () => {
-      const [clinicResult, dentistResult] = await Promise.all([
+      const now = new Date().toISOString();
+      const [clinicResult, dentistResult, offerResult] = await Promise.all([
         supabase.from("clinics").select("id,name,city,address,description,image_url,is_active"),
         supabase.from("dentists").select("id,clinic_id,full_name,specialty,bio,image_url,is_approved,is_active").eq("is_approved", true).eq("is_active", true),
+        supabase.from("dentist_offers").select("id,dentist_id,service_name,description,original_price,offer_price,starts_at,ends_at,is_active").eq("is_active", true).lte("starts_at", now).gt("ends_at", now),
       ]);
       if (!active || clinicResult.error || dentistResult.error) return;
       setClinics((clinicResult.data || []) as Clinic[]);
@@ -121,6 +128,7 @@ function Home() {
     const channel = supabase.channel("public-dentist-directory")
       .on("postgres_changes", { event: "*", schema: "public", table: "dentists" }, () => { void refreshDirectory(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "clinics" }, () => { void refreshDirectory(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "dentist_offers" }, () => { void refreshDirectory(); })
       .subscribe();
     const onFocus = () => { void refreshDirectory(); };
     const onVisibility = () => { if (document.visibilityState === "visible") void refreshDirectory(); };
@@ -138,11 +146,12 @@ function Home() {
   const availableDentists = useMemo(() => dentists.filter(d => !!d.clinic_id), [dentists]);
   const filteredDentists = useMemo(() => {
     const q = search.trim().toLocaleLowerCase("ar");
+    const offerDentistIds = new Set(offers.map(offer => offer.dentist_id));
     return availableDentists.filter(d => {
       const clinic = activeClinics.find(c => c.id === d.clinic_id);
       return !q || [d.full_name, d.specialty, clinic?.name, clinic?.city].some(v => (v || "").toLocaleLowerCase("ar").includes(q));
-    });
-  }, [availableDentists, activeClinics, search]);
+    }).sort((a, b) => Number(offerDentistIds.has(b.id)) - Number(offerDentistIds.has(a.id)));
+  }, [availableDentists, activeClinics, search, offers]);
   const filteredClinics = useMemo(() => activeClinics.filter(clinic => {
     const q = search.trim().toLocaleLowerCase("ar");
     const clinicDentists = availableDentists.filter(d => d.clinic_id === clinic.id);
