@@ -82,7 +82,7 @@ BEGIN
   ) THEN RAISE EXCEPTION 'Selected time is outside the dentist working schedule'; END IF;
   RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.protect_appointment_update()
  RETURNS trigger
