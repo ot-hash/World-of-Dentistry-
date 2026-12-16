@@ -839,7 +839,7 @@ export default function DentistSchedule() {
                     <article key={item.id} className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-gradient-to-l from-white to-teal-50/60 p-4 transition hover:border-teal-200 hover:shadow-sm">
                       <div className="min-w-0">
                         <h3 className="font-black text-slate-900">{days[item.day_of_week]}</h3>
-                        <p className="mt-1 text-xs font-bold text-slate-600">{item.start_date} إلى {item.end_date}</p>
+                        <p className="mt-1 text-xs font-bold text-slate-600">{item.start_date === "2000-01-01" && item.end_date === "2099-12-31" ? "جدول سابق مفتوح المدة" : item.start_date + " إلى " + item.end_date}</p>
                         <p className="mt-2 flex items-center gap-2 text-sm font-extrabold text-teal-800"><Clock3 size={16}/><span dir="ltr">{formatScheduleTime(item.start_time)} – {formatScheduleTime(item.end_time)}</span></p>
                         <p className="mt-2 inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-slate-600"><Timer size={13}/> موعد كل {item.slot_duration_minutes} دقيقة</p>
                       </div>
