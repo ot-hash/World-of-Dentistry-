@@ -750,7 +750,7 @@ export default function DentistSchedule() {
                     <h2 className="mt-1 text-2xl font-black">إضافة فترة عمل جديدة</h2>
                   </div>
                 </div>
-                <p className="mt-3 max-w-2xl text-sm leading-6 text-teal-50">حدد اليوم ووقت استقبال المرضى ومدة الموعد. ستظهر الأوقات المتاحة للمريض تلقائياً بعد الحفظ.</p>
+                <p className="mt-3 max-w-2xl text-sm leading-6 text-teal-50">حدد بداية ونهاية فترة العمل، ثم اختر أيام الأسبوع وساعات استقبال المرضى ومدة الموعد. ستظهر للمريض الأيام الواقعة داخل هذه الفترة فقط.</p>
               </div>
 
               <div className="p-5 md:p-8">
