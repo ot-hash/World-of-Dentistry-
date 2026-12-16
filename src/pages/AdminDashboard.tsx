@@ -4,13 +4,14 @@ import { supabase } from "../lib/supabase";
 import {
   Activity, Building2, CalendarDays, CheckCircle2, ChevronRight, Clock3, CreditCard,
   Search, ShieldCheck, Stethoscope, Users, RefreshCw, Trash2,
-  LayoutDashboard, Bell, Eye, UserRound, MapPin, MessageSquare
+  LayoutDashboard, Bell, Eye, UserRound, MapPin, MessageSquare, Flag
 } from "lucide-react";
 import ConfirmationDialog from "../components/ConfirmationDialog";
 import AdminCatalogManager from "../components/AdminCatalogManager";
 import AdminSubscriptions from "../components/AdminSubscriptions";
 import ProfileSettingsMenu from "../components/ProfileSettingsMenu";
 import AdminSupportTickets from "../components/AdminSupportTickets";
+import AdminChatReports from "../components/AdminChatReports";
 
 type Profile = { id: string; full_name: string | null; phone: string | null; avatar_url?: string | null; role: string; created_at: string | null; is_suspended?: boolean; suspended_reason?: string | null };
 type Clinic = { id: string; name: string; city: string; address: string | null; phone: string | null; image_url: string | null; owner_user_id: string | null; is_active: boolean | null; is_registration_draft: boolean; created_at: string | null };
@@ -20,7 +21,7 @@ type Application = { id: string; user_id: string; clinic_name: string; city: str
 type PaymentStatus = { id: string; application_id: string | null; clinic_id: string; status: string; amount_lyd: number; payment_method: string; payment_reference: string | null; receipt_path: string; created_at: string; plan_id: string };
 type SubscriptionPlan = { id: string; name: string; duration_days: number; price_lyd: number };
 type DentistApplication = { id: string; user_id: string; full_name: string; specialty: string | null; clinic_id: string | null; clinic_name: string; clinic_city: string; bio: string | null; contact_email: string | null; contact_phone: string | null; status: string; created_at: string };
-type Tab = "overview" | "applications" | "clinics" | "dentists" | "appointments" | "users" | "subscriptions" | "support";
+type Tab = "overview" | "applications" | "clinics" | "dentists" | "appointments" | "users" | "subscriptions" | "support" | "chat_reports";
 type Notification = { id: string; title: string; message: string; type: string; appointment_id: string | null; metadata?: Record<string, unknown> | null; is_read: boolean; created_at: string };
 
 const statusLabel: Record<string, string> = {
@@ -61,7 +62,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const section = params.get("section");
-    const validSections: Tab[] = ["overview", "applications", "clinics", "dentists", "appointments", "users", "subscriptions", "support"];
+    const validSections: Tab[] = ["overview", "applications", "clinics", "dentists", "appointments", "users", "subscriptions", "support", "chat_reports"];
     if (section && validSections.includes(section as Tab)) setTab(section as Tab);
     const targetId = params.get("ticket_id") || params.get("appointment_id") || params.get("application_id");
     if (targetId) setSearch(targetId);
@@ -158,7 +159,7 @@ export default function AdminDashboard() {
       params.set("section", "support");
       const ticketId = String(item.metadata?.ticket_id || "");
       if (ticketId) params.set("ticket_id", ticketId);
-    } else if (item.type === "dentist_application_new") params.set("section", "applications");
+    } else if (item.type === "chat_report") {\n      params.set("section", "chat_reports");\n      const reportId = String(item.metadata?.chat_report_id || "");\n      if (reportId) params.set("report_id", reportId);\n    } else if (item.type === "dentist_application_new") params.set("section", "applications");
     else {
       params.set("section", "appointments");
       if (item.appointment_id) params.set("appointment_id", item.appointment_id);
@@ -437,7 +438,7 @@ export default function AdminDashboard() {
           <div className="mt-4 flex flex-wrap gap-2"><button disabled={busyId===item.id||!paymentStatuses.find(x=>x.application_id===item.id)||!["pending","approved"].includes(paymentStatuses.find(x=>x.application_id===item.id)?.status||"")||!receiptUrls[paymentStatuses.find(x=>x.application_id===item.id)?.receipt_path||""]} onClick={()=>setConfirm({title:"قبول الطبيب",message:paymentStatuses.find(x=>x.application_id===item.id)?.status==="pending"?"سيتم التحقق من الإيصال وتأكيد الدفع وتفعيل الاشتراك، ثم اعتماد الطبيب وربطه بالعيادة المحددة. هل تريد المتابعة؟":"تم تأكيد الدفع مسبقاً. سيتم اعتماد الطبيب وربطه بالعيادة. هل تريد المتابعة؟",label:"قبول الطبيب",action:async()=>{setConfirm(null);await acceptDentistApplication(item,paymentStatuses.find(x=>x.application_id===item.id),selectedClinicByApplication[item.id]||null);}})} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40">قبول الطبيب</button><button disabled={busyId===item.id} onClick={()=>setConfirm({title:"رفض طلب الطبيب",message:"هل تريد رفض طلب انضمام هذا الطبيب؟",label:"تأكيد الرفض",action:async()=>{setConfirm(null);await reviewDentistApplication(item,false);}})} className="rounded-xl border border-rose-200 px-4 py-2 text-sm font-bold text-rose-700">رفض طلب الطبيب</button></div></article>)}{dentistApplications.filter(x=>x.status==="pending").length===0&&<p className="rounded-2xl bg-white p-10 text-center text-slate-400">لا توجد طلبات أطباء معلقة.</p>}</section></div>}
           {(tab==="clinics"||tab==="dentists")&&<AdminCatalogManager clinics={clinics.filter(c=>!c.is_registration_draft)} profiles={profiles} onCreated={load}/>}
           {tab==="subscriptions"&&<AdminSubscriptions/>}
-          {tab==="support"&&<AdminSupportTickets/>}
+          {tab==="support"&&<AdminSupportTickets/>}\n          {tab==="chat_reports"&&<AdminChatReports/>}
           {tab==="clinics"&&<div className="grid gap-4 xl:grid-cols-2">{filteredClinics.map(c=><article key={c.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-3">{c.image_url?<img src={c.image_url} alt={c.name} className="h-14 w-14 rounded-xl object-cover"/>:<span className="flex h-11 w-11 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700"><Building2/></span>}<span className={"rounded-full px-3 py-1 text-xs font-bold "+(c.is_active?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500")}>{c.is_active?"ظاهرة للمرضى":"غير ظاهرة"}</span></div><h3 className="mt-4 text-lg font-black">{c.name}</h3><p className="mt-1 flex items-center gap-1 text-sm text-slate-500"><MapPin size={14}/>{c.city} · {c.address||"لم يحدد العنوان"}</p>{c.phone&&<p className="mt-2 text-xs text-slate-500">{c.phone}</p>}<label className="mt-3 block text-xs font-bold text-slate-600">مالك العيادة / حساب الاشتراك<select disabled={busyId===c.id} value={c.owner_user_id||""} onChange={e=>void assignClinicOwner(c,e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs"><option value="">بدون مالك مرتبط</option>{profiles.map(p=><option key={p.id} value={p.id}>{p.full_name||p.id} · {p.role}</option>)}</select></label><button disabled={busyId===c.id} onClick={()=>setConfirm({title:c.is_active?"إيقاف العيادة":"تفعيل العيادة",message:c.is_active?"لن تظهر هذه العيادة للمرضى حتى إعادة تفعيلها. هل تريد المتابعة؟":"ستصبح العيادة متاحة للمرضى في الموقع. هل تريد المتابعة؟",label:c.is_active?"نعم، إيقاف":"نعم، تفعيل",action:async()=>{setConfirm(null);await toggleClinic(c);}})} className="mt-5 w-full rounded-xl border border-teal-200 bg-teal-50 py-2.5 text-sm font-extrabold text-teal-800 disabled:opacity-50">{busyId===c.id?"جارٍ التحديث...":c.is_active?"إيقاف ظهور العيادة":"تفعيل العيادة"}</button></article>)}{filteredClinics.length===0&&<p className="col-span-full rounded-2xl bg-white p-10 text-center text-slate-400">لا توجد نتائج.</p>}</div>}
           {tab==="dentists"&&<div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-100 bg-white p-3">
