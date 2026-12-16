@@ -11,7 +11,6 @@ const days = ["الأحد", "الإثنين", "الثلاثاء", "الأربع�
 const timeToMinutes = (value: string) => { const [h, m] = value.slice(0, 5).split(":").map(Number); return h * 60 + m; };
 const minutesToTime = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
 const todayString = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const nextWorkingDate = () => { const d = new Date(); d.setHours(12, 0, 0, 0); do { d.setDate(d.getDate() + 1); } while (d.getDay() === 5 || d.getDay() === 6); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const formatArabicDate = (value: string) => { const d = new Date(value + "T12:00:00"); return `${days[d.getDay()]}، ${d.toLocaleDateString("ar-LY", { year: "numeric", month: "long", day: "numeric" })}`; };
 const formatArabicTime = (value: string) => { const [hour, minute] = value.slice(0, 5).split(":").map(Number); return new Date(2000, 0, 1, hour, minute).toLocaleTimeString("ar-LY", { hour: "numeric", minute: "2-digit" }); };
 
@@ -23,7 +22,8 @@ export default function ClinicDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [bookingDentist, setBookingDentist] = useState<string | null>(null);
-  const [date, setDate] = useState(nextWorkingDate());
+  const [date, setDate] = useState(todayString());
+  const [allSchedules, setAllSchedules] = useState<Schedule[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [bookedTimes, setBookedTimes] = useState<string[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
@@ -70,24 +70,61 @@ export default function ClinicDetails() {
 
   useEffect(() => {
     let cancelled = false;
-    async function loadSlots() {
-      if (!bookingDentist || !date) return;
+    async function loadDentistWorkingDays() {
+      if (!bookingDentist) { setAllSchedules([]); setSchedules([]); setBookedTimes([]); return; }
       setSlotsLoading(true); setBookingError(""); setBookingMessage(""); setSelectedTime("");
-      const weekday = new Date(date + "T12:00:00").getDay();
-      const [scheduleResult, appointmentResult] = await Promise.all([
-        supabase.from("dentist_working_hours").select("id,dentist_id,day_of_week,start_time,end_time,slot_duration_minutes,is_active").eq("dentist_id", bookingDentist).eq("day_of_week", weekday).eq("is_active", true).order("start_time"),
-        supabase.rpc("get_dentist_booked_slots", { p_dentist_id: bookingDentist, p_date: date }),
-      ]);
+      const { data, error: scheduleError } = await supabase.from("dentist_working_hours")
+        .select("id,dentist_id,day_of_week,start_time,end_time,slot_duration_minutes,is_active")
+        .eq("dentist_id", bookingDentist).eq("is_active", true).order("day_of_week").order("start_time");
       if (cancelled) return;
-      if (scheduleResult.error) setBookingError("تعذر تحميل أوقات الطبيب: " + scheduleResult.error.message);
-      else if (appointmentResult.error) setBookingError("تعذر التحقق من المواعيد المحجوزة: " + appointmentResult.error.message);
-      setSchedules((scheduleResult.data || []) as Schedule[]);
-      setBookedTimes((appointmentResult.data || []).map((item: { appointment_time: string }) => item.appointment_time.slice(0, 5)));
+      if (scheduleError) { setBookingError("تعذر تحميل جدول عمل الطبيب: " + scheduleError.message); setAllSchedules([]); }
+      else {
+        const rows = (data || []) as Schedule[];
+        setAllSchedules(rows);
+        const workingDays = new Set(rows.map(item => item.day_of_week));
+        const firstDate = Array.from({ length: 60 }, (_, index) => {
+          const day = new Date(); day.setHours(12, 0, 0, 0); day.setDate(day.getDate() + index); return day;
+        }).find(day => workingDays.has(day.getDay()));
+        if (firstDate) {
+          const y = firstDate.getFullYear(); const m = String(firstDate.getMonth() + 1).padStart(2, "0"); const d = String(firstDate.getDate()).padStart(2, "0");
+          setDate(y + "-" + m + "-" + d);
+        }
+      }
       setSlotsLoading(false);
     }
-    void loadSlots();
+    void loadDentistWorkingDays();
     return () => { cancelled = true; };
-  }, [bookingDentist, date]);
+  }, [bookingDentist]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadSelectedDaySlots() {
+      if (!bookingDentist || !date || !allSchedules.length) { setSchedules([]); setBookedTimes([]); return; }
+      const weekday = new Date(date + "T12:00:00").getDay();
+      const daySchedules = allSchedules.filter(item => item.day_of_week === weekday);
+      setSchedules(daySchedules); setSelectedTime(""); setBookingError("");
+      if (!daySchedules.length) { setBookedTimes([]); setSlotsLoading(false); return; }
+      setSlotsLoading(true);
+      const { data, error: bookedError } = await supabase.rpc("get_dentist_booked_slots", { p_dentist_id: bookingDentist, p_date: date });
+      if (cancelled) return;
+      if (bookedError) setBookingError("تعذر التحقق من المواعيد المحجوزة: " + bookedError.message);
+      setBookedTimes((data || []).map((item: { appointment_time: string }) => item.appointment_time.slice(0, 5)));
+      setSlotsLoading(false);
+    }
+    void loadSelectedDaySlots();
+    return () => { cancelled = true; };
+  }, [bookingDentist, date, allSchedules]);
+
+  const workingDates = useMemo(() => {
+    const workingDays = new Set(allSchedules.map(item => item.day_of_week));
+    return Array.from({ length: 60 }, (_, index) => {
+      const day = new Date(); day.setHours(12, 0, 0, 0); day.setDate(day.getDate() + index);
+      if (!workingDays.has(day.getDay())) return null;
+      const y = day.getFullYear(); const m = String(day.getMonth() + 1).padStart(2, "0"); const d = String(day.getDate()).padStart(2, "0");
+      const value = y + "-" + m + "-" + d;
+      return { value, label: formatArabicDate(value) };
+    }).filter((item): item is { value: string; label: string } => item !== null);
+  }, [allSchedules]);
 
   const slots = useMemo<Slot[]>(() => {
     const occupied = new Set(bookedTimes);
@@ -160,7 +197,15 @@ export default function ClinicDetails() {
             {dentist.bio && <p className="text-sm text-slate-500 mt-4 leading-7">{dentist.bio}</p>}
             <button disabled={isDentistAccount || (!!ownDentistId && ownDentistId === dentist.id)} onClick={() => { setBookingDentist(bookingDentist === dentist.id ? null : dentist.id); setBookingMessage(""); setBookingError(""); }} className="w-full mt-5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white py-3 font-extrabold shadow-sm disabled:cursor-not-allowed disabled:bg-slate-300">{isDentistAccount ? "الحجز متاح لحسابات المرضى فقط" : ownDentistId === dentist.id ? "هذه عيادتك — الحجز الذاتي غير متاح" : bookingDentist === dentist.id ? "إغلاق الحجز" : "احجز موعدك مع الطبيب"}</button>
             {bookingDentist === dentist.id && !isDentistAccount && ownDentistId !== dentist.id && <form onSubmit={(event) => void submitBooking(event)} className="mt-5 border-t pt-5 space-y-4">
-              <div className="rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50 to-cyan-50 p-4"><div className="flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-teal-700 shadow-sm"><CalendarDays size={18}/></span><div><p className="text-xs font-extrabold text-teal-700">موعد زيارتك</p><p className="mt-1 text-base font-black text-teal-950">{formatArabicDate(date)}</p></div></div><label className="mt-4 block text-sm font-extrabold text-slate-700">اختر تاريخ الزيارة<span className="dw-picker-field mt-2"><CalendarDays className="dw-picker-icon text-teal-700" size={20}/><input aria-label="تاريخ الزيارة" type="date" min={todayString()} value={date} onChange={(e) => setDate(e.target.value)} className="dw-native-picker" required /></span></label><p className="mt-2 text-xs leading-5 text-teal-800">ستظهر لك الأوقات المتاحة حسب جدول الطبيب في اليوم الذي تختاره.</p></div>
+              <div className="rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50 to-cyan-50 p-4">
+                <div className="flex items-center gap-2"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-teal-700 shadow-sm"><CalendarDays size={18}/></span><div><p className="text-xs font-extrabold text-teal-700">أيام عمل الطبيب المتاحة</p><p className="mt-1 text-base font-black text-teal-950">{formatArabicDate(date)}</p></div></div>
+                {slotsLoading && !allSchedules.length ? <p className="mt-4 text-sm text-slate-500">جاري تحميل جدول عمل الطبيب...</p> : allSchedules.length === 0 ? <p className="mt-4 text-sm text-amber-800">لم يضف الطبيب أيام عمل للحجز حتى الآن.</p> : <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {workingDates.map(day => <button key={day.value} type="button" onClick={() => setDate(day.value)} className={"rounded-xl border px-3 py-3 text-right text-xs font-extrabold transition " + (date === day.value ? "border-teal-700 bg-teal-700 text-white shadow-sm" : "border-teal-100 bg-white text-teal-900 hover:border-teal-500 hover:bg-teal-50")}>
+                    <span className="block">{day.label.split("،")[0]}</span><span className="mt-1 block">{day.label.split("،").slice(1).join("،").trim()}</span>
+                  </button>)}
+                </div>}
+                <p className="mt-3 text-xs leading-5 text-teal-800">نعرض لك أيام عمل الطبيب فقط خلال الستين يوماً القادمة. اختر اليوم لتظهر الساعات المتاحة.</p>
+              </div>
               {slotsLoading ? <p className="text-sm text-slate-500 py-4">جاري البحث عن الأوقات المتاحة...</p> : schedules.length === 0 ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">لا توجد ساعات عمل مسجلة لهذا الطبيب في اليوم المختار. جرّب يوماً آخر.</p> : slots.length === 0 ? <p className="text-sm text-slate-500">لا توجد مواعيد متاحة في هذا اليوم.</p> : <div><p className="text-sm font-bold mb-1">الأوقات المتاحة ليوم {days[new Date(date + "T12:00:00").getDay()]}</p><p className="text-xs text-slate-500 mb-3">{formatArabicDate(date)}</p><div className="grid grid-cols-3 sm:grid-cols-4 gap-2">{slots.map((slot) => <button type="button" key={slot.time} disabled={!slot.available} onClick={() => setSelectedTime(slot.time)} className={`rounded-xl border px-2 py-3 text-sm font-bold transition ${selectedTime === slot.time ? "border-teal-700 bg-teal-700 text-white" : slot.available ? "border-teal-100 bg-teal-50 text-teal-800 hover:border-teal-500" : "border-slate-100 bg-slate-100 text-slate-300 line-through cursor-not-allowed"}`}>{formatArabicTime(slot.time)}</button>)}</div></div>}
               <label className="block text-sm font-bold">ملاحظات للطبيب (اختياري)<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={500} placeholder="اكتب أي تفاصيل تساعد الطبيب..." className="mt-2 block w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-teal-600" /></label>
               {bookingError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{bookingError}</p>}{bookingMessage && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{bookingMessage}</p>}
