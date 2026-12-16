@@ -219,6 +219,7 @@ export default function DentistSchedule() {
       supabase.from("dentist_working_hours").select("*").eq("dentist_id", dentist.id).order("day_of_week").order("start_time"),
       supabase.from("notifications").select("id,title,message,type,appointment_id,is_read,created_at")
         .eq("user_id", authData.user.id).order("created_at", { ascending: false }).limit(30),
+      supabase.from("dentist_offers").select("id,dentist_id,service_name,description,original_price,offer_price,starts_at,ends_at,is_active").eq("dentist_id", dentist.id).order("created_at", { ascending: false }),
     ]);
 
     if (blockResult.error) setError("تعذر تحميل قائمة الحظر: " + blockResult.error.message);
