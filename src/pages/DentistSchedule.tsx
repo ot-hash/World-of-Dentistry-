@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 import ConfirmationDialog from "../components/ConfirmationDialog";
 import ProfileSettingsMenu from "../components/ProfileSettingsMenu";
 import SupportCenter from "../components/SupportCenter";
-import { Bell, X, CalendarDays, Clock3, Trash2, Plus, Timer, CheckCircle2, XCircle, CalendarClock, Archive, RotateCcw, Pencil, Save } from "lucide-react";
+import { Bell, X, CalendarDays, Clock3, Trash2, Plus, Timer, CheckCircle2, XCircle, CalendarClock, Archive, RotateCcw, Pencil, Save, Tag, Percent } from "lucide-react";
 
 type Schedule = {
   id: string;
@@ -18,7 +18,7 @@ type Schedule = {
   is_active: boolean;
 };
 
-type Appointment = {
+type DentistOffer = {\n  id: string;\n  dentist_id: string;\n  service_name: string;\n  description: string | null;\n  original_price: number;\n  offer_price: number;\n  starts_at: string;\n  ends_at: string;\n  is_active: boolean;\n};\n\ntype Appointment = {
   id: string;
   patient_id: string;
   clinic_id: string;
@@ -105,7 +105,7 @@ export default function DentistSchedule() {
   const [dentistId, setDentistId] = useState("");
   const [dentistName, setDentistName] = useState("");
   const [dentistAvatar, setDentistAvatar] = useState<string | null>(null);
-  const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [schedules, setSchedules] = useState<Schedule[]>([]);\n  const [offers, setOffers] = useState<DentistOffer[]>([]);\n  const [offerService, setOfferService] = useState("");\n  const [offerDescription, setOfferDescription] = useState("");\n  const [offerOriginalPrice, setOfferOriginalPrice] = useState("");\n  const [offerPrice, setOfferPrice] = useState("");\n  const [offerEndsAt, setOfferEndsAt] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 7); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); });\n  const [offerBusy, setOfferBusy] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [blockedPatientIds, setBlockedPatientIds] = useState<string[]>([]);
@@ -192,7 +192,7 @@ export default function DentistSchedule() {
     setDentistId(dentist.id);
     setDentistName(dentist.full_name);
     setDentistAvatar(dentist.image_url || null);
-    const [blockResult, appointmentResult, archiveResult, scheduleResult, notificationResult] = await Promise.all([
+    const [blockResult, appointmentResult, archiveResult, scheduleResult, notificationResult, offerResult] = await Promise.all([
       supabase.from("user_blocks").select("blocked_user_id").eq("scope", "dentist_patient").eq("dentist_id", dentist.id).is("revoked_at", null),
       supabase.from("appointments").select("id,patient_id,clinic_id,appointment_date,appointment_time,status,notes")
         .eq("dentist_id", dentist.id).order("appointment_date", { ascending: true }).order("appointment_time", { ascending: true }),
@@ -560,6 +560,60 @@ export default function DentistSchedule() {
     }
   }
 
+  async function addOffer() {
+    if (!dentistId || offerBusy) return;
+    const originalPrice = Number(offerOriginalPrice);
+    const discountedPrice = Number(offerPrice);
+    const endDate = new Date(offerEndsAt);
+    if (offerService.trim().length < 2 || !Number.isFinite(originalPrice) || !Number.isFinite(discountedPrice) || originalPrice <= 0 || discountedPrice < 0 || discountedPrice >= originalPrice || !offerEndsAt || Number.isNaN(endDate.getTime()) || endDate <= new Date()) {
+      setError("راجع بيانات العرض: اكتب الخدمة وسعراً صحيحاً أقل من السعر الأصلي وحدد تاريخ انتهاء مستقبلياً.");
+      return;
+    }
+    setOfferBusy(true); setError(""); setMessage("");
+    try {
+      const { data, error: insertError } = await supabase.from("dentist_offers").insert({
+        dentist_id: dentistId,
+        service_name: offerService.trim(),
+        description: offerDescription.trim() || null,
+        original_price: originalPrice,
+        offer_price: discountedPrice,
+        starts_at: new Date().toISOString(),
+        ends_at: endDate.toISOString(),
+        is_active: true,
+      }).select("id,dentist_id,service_name,description,original_price,offer_price,starts_at,ends_at,is_active").single();
+      if (insertError) setError("تعذر نشر العرض: " + insertError.message);
+      else {
+        setOffers(current => [data as DentistOffer, ...current]);
+        setOfferService(""); setOfferDescription(""); setOfferOriginalPrice(""); setOfferPrice("");
+        setMessage("تم نشر العرض، وسيظهر للمرضى خلال مدة صلاحيته.");
+      }
+    } finally { setOfferBusy(false); }
+  }
+
+  async function toggleOffer(item: DentistOffer) {
+    if (offerBusy) return;
+    setOfferBusy(true); setError(""); setMessage("");
+    try {
+      const { error: updateError } = await supabase.from("dentist_offers")
+        .update({ is_active: !item.is_active }).eq("id", item.id).eq("dentist_id", dentistId);
+      if (updateError) setError("تعذر تحديث العرض: " + updateError.message);
+      else {
+        setOffers(current => current.map(offer => offer.id === item.id ? { ...offer, is_active: !item.is_active } : offer));
+        setMessage(item.is_active ? "تم إيقاف العرض ولن يظهر للمرضى." : "تم تفعيل العرض.");
+      }
+    } finally { setOfferBusy(false); }
+  }
+
+  async function deleteOffer(id: string) {
+    if (offerBusy) return;
+    setOfferBusy(true); setError(""); setMessage("");
+    try {
+      const { error: deleteError } = await supabase.from("dentist_offers").delete().eq("id", id).eq("dentist_id", dentistId);
+      if (deleteError) setError("تعذر حذف العرض: " + deleteError.message);
+      else { setOffers(current => current.filter(item => item.id !== id)); setMessage("تم حذف العرض."); }
+    } finally { setOfferBusy(false); }
+  }
+
   async function deleteSchedule(id: string) {
     if (!dentistId || scheduleBusyId) return;
     setError("");
@@ -891,6 +945,41 @@ export default function DentistSchedule() {
                 <button onClick={() => void addSchedule()} disabled={saving || !!scheduleBusyId} className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-teal-800 to-teal-600 py-3.5 font-black text-white shadow-lg shadow-teal-900/10 transition hover:-translate-y-0.5 hover:from-teal-900 hover:to-teal-700 disabled:cursor-not-allowed disabled:opacity-50">
                   <Plus size={19}/>{saving ? "جارٍ حفظ فترة العمل..." : "إضافة فترة العمل"}
                 </button>
+              </div>
+            </section>
+
+            <section className="mb-8 overflow-hidden rounded-3xl border border-amber-100 bg-white shadow-sm">
+              <div className="bg-gradient-to-l from-amber-700 to-orange-500 px-6 py-5 text-white">
+                <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15"><Tag size={22}/></span><div><p className="text-xs font-bold text-amber-100">ميزة اختيارية للطبيب</p><h2 className="text-xl font-black">إدارة العروض والخصومات</h2></div></div>
+                <p className="mt-2 text-sm leading-6 text-amber-50">أضف عرضاً حقيقياً على خدمة تقدمها، وحدد السعر وموعد الانتهاء. لن يظهر العرض للمرضى إلا إذا كان مفعلاً وضمن مدته.</p>
+              </div>
+              <div className="space-y-4 p-5 md:p-7">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-sm font-bold text-slate-700">الخدمة أو الإجراء
+                    <input value={offerService} onChange={e=>setOfferService(e.target.value)} maxLength={100} placeholder="مثال: حشوة تجميلية" className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-amber-500"/>
+                  </label>
+                  <label className="text-sm font-bold text-slate-700">وصف مختصر (اختياري)
+                    <input value={offerDescription} onChange={e=>setOfferDescription(e.target.value)} maxLength={500} placeholder="تفاصيل العرض أو شروطه" className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-amber-500"/>
+                  </label>
+                  <label className="text-sm font-bold text-slate-700">السعر الأصلي (د.ل)
+                    <input type="number" min="0.01" step="0.01" value={offerOriginalPrice} onChange={e=>setOfferOriginalPrice(e.target.value)} placeholder="80" className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-amber-500"/>
+                  </label>
+                  <label className="text-sm font-bold text-slate-700">سعر العرض (د.ل)
+                    <input type="number" min="0" step="0.01" value={offerPrice} onChange={e=>setOfferPrice(e.target.value)} placeholder="60" className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-amber-500"/>
+                  </label>
+                  <label className="text-sm font-bold text-slate-700 sm:col-span-2">ينتهي العرض في
+                    <input type="datetime-local" value={offerEndsAt} onChange={e=>setOfferEndsAt(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-amber-500"/>
+                  </label>
+                </div>
+                <button type="button" onClick={()=>void addOffer()} disabled={offerBusy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-amber-600 px-5 py-3 font-black text-white shadow-sm hover:bg-amber-700 disabled:opacity-50"><Plus size={18}/>{offerBusy?"جارٍ الحفظ...":"نشر العرض للمرضى"}</button>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2"><h3 className="font-black text-slate-900">عروضك الحالية</h3><span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">{offers.length} عرض</span></div>
+                  {offers.length===0 ? <p className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">لا توجد عروض حالياً. يمكنك إضافة عرض في أي وقت أو الاستمرار دون عروض.</p> : offers.map(item=><article key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 p-4">
+                    <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="text-slate-900">{item.service_name}</b><span className={"rounded-full px-2.5 py-1 text-[10px] font-black "+(item.is_active && new Date(item.ends_at)>new Date()?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500")}>{item.is_active && new Date(item.ends_at)>new Date()?"مفعّل":"متوقف أو منتهي"}</span></div><p className="mt-1 text-sm text-slate-600"><span className="line-through">{Number(item.original_price).toFixed(2)} د.ل</span> <b className="mr-2 text-rose-700">{Number(item.offer_price).toFixed(2)} د.ل</b></p><p className="mt-1 text-xs text-slate-400">ينتهي: {new Date(item.ends_at).toLocaleString("ar-LY")}</p>{item.description&&<p className="mt-1 text-xs text-slate-500">{item.description}</p>}</div>
+                    <div className="flex shrink-0 gap-2"><button type="button" disabled={offerBusy} onClick={()=>void toggleOffer(item)} className="rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 disabled:opacity-50">{item.is_active?"إيقاف":"تفعيل"}</button><button type="button" disabled={offerBusy} onClick={()=>setConfirmation({title:"حذف العرض",message:"سيتم حذف هذا العرض نهائياً من قائمة عروضك.",confirmLabel:"حذف العرض",tone:"danger",action:()=>{setConfirmation(null);void deleteOffer(item.id);}})} className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50"><Trash2 size={14}/></button></div>
+                  </article>)}
+                </div>
+                <p className="text-xs leading-5 text-slate-500">العرض لا يغيّر سعر الخدمة الأساسي ولا ينشئ حجزاً تلقائياً. تأكد من صحة الأسعار والشروط قبل نشره.</p>
               </div>
             </section>
 
