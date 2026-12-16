@@ -383,7 +383,8 @@ export default function AdminDashboard() {
     {id:"appointments",label:"الحجوزات",icon:CalendarDays},
     {id:"users",label:"المستخدمون",icon:Users},
     {id:"subscriptions",label:"الاشتراكات",icon:CreditCard},
-    {id:"support",label:"بلاغات الدعم",icon:MessageSquare}
+    {id:"support",label:"بلاغات الدعم",icon:MessageSquare},
+    {id:"chat_reports",label:"بلاغات الدردشة",icon:Flag}
   ];
 
   return <main dir="rtl" className="min-h-screen bg-[#f3f7f8] text-slate-800 admin-dashboard">
