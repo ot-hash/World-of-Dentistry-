@@ -238,6 +238,8 @@ export default function DentistSchedule() {
       setNotifications((notificationResult.data || []) as Notification[]);
       setSelectedNotifications(current => current.filter(id => (notificationResult.data || []).some(item => item.id === id)));
     }
+    if (offerResult.error) setError("تعذر تحميل العروض: " + offerResult.error.message);
+    else setOffers((offerResult.data || []) as DentistOffer[]);
     setLoading(false);
   }, [loadNotifications]);
 
