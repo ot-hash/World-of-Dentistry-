@@ -1,0 +1,139 @@
+name: Build Dental World Native Android APK
+
+on:
+  push:
+    branches:
+      - native/capacitor-shell
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "package.json"
+      - "capacitor.config.json"
+      - ".github/workflows/android-native-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout native app branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
+
+      - name: Install web and Capacitor dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build Dental World web interface
+        run: npm run build
+
+      - name: Generate native Android project
+        run: |
+          # Recreate the native Capacitor project only in this temporary CI workspace.
+          rm -rf android
+          npx cap add android
+
+      - name: Configure native app version and release signing
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/build.gradle")
+          source = path.read_text()
+          source, code_count = re.subn(r'versionCode\s+1', 'versionCode 4', source, count=1)
+          source, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "1.3.0"', source, count=1)
+          if code_count != 1 or name_count != 1:
+              raise SystemExit("Could not set the Android version safely; refusing to build.")
+          signing = """
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+
+          """
+          marker = "    buildTypes {"
+          if marker not in source:
+              raise SystemExit("Could not locate Android buildTypes block; refusing to guess.")
+          source = source.replace(marker, signing + marker, 1)
+          pattern = r'(buildTypes\s*\{\s*release\s*\{)'
+          source, count = re.subn(pattern, r'\1\n            signingConfig signingConfigs.release', source, count=1)
+          if count != 1:
+              raise SystemExit("Could not attach release signing config; refusing to build unsigned APK.")
+          path.write_text(source)
+          print("Configured Android version 1.3.0 (versionCode 4) and release signing.")
+          PY
+
+      - name: Check signing secrets
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing Android signing secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Prepare signing key
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dw-signing"
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/dw-signing/dental-world-release.p12"
+          chmod 600 "$RUNNER_TEMP/dw-signing/dental-world-release.p12"
+          keytool -list -keystore "$RUNNER_TEMP/dw-signing/dental-world-release.p12" -storetype PKCS12 -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS"
+
+      - name: Build signed native release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/dw-signing/dental-world-release.p12
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Verify APK signature
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+
+      - name: Upload native APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: dental-world-native-android
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
