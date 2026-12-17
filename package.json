@@ -1,4 +1,3 @@
-
 {
   "name": "dental-world",
   "private": true,
@@ -7,14 +6,17 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "cap:sync": "cap sync android"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.1.1"
+    "react-router-dom": "^7.1.1",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/android": "^7.4.3"
   },
   "devDependencies": {
     "@types/react": "^18.3.18",
@@ -24,6 +26,9 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "~5.6.2",
-    "vite": "^6.0.5"
-  }
+    "vite": "^6.0.5",
+    "@capacitor/cli": "^7.4.3"
+  },
+  "engines": { "node": ">=20" },
+  "description": "Dental World — bundled native mobile application"
 }
