@@ -18,7 +18,6 @@ import HomeAccountButton from "./components/HomeAccountButton";
 import SessionManager from "./components/SessionManager";
 import AdminRoute from "./components/AdminRoute";
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
-import ThemeToggle from "./components/ThemeToggle";
 const AppointmentChat = lazy(() => import("./pages/AppointmentChat"));
 import NotificationSound from "./components/NotificationSound";
 import PushNotificationManager from "./components/PushNotificationManager";
@@ -99,7 +98,7 @@ function Home() {
       setError("");
       const now = new Date().toISOString();
       const [clinicResult, dentistResult, offerResult] = await Promise.all([
-        supabase.from("clinics").select("id,name,city,address,description,image_url,is_active"),
+        supabase.from("clinics").select("id,name,city,description,image_url,is_active"),
         supabase.from("dentists").select("id,clinic_id,full_name,specialty,bio,image_url,is_approved,is_active").eq("is_approved", true).eq("is_active", true),
         supabase.from("dentist_offers").select("id,dentist_id,service_name,description,original_price,offer_price,starts_at,ends_at,is_active").eq("is_active", true).lte("starts_at", now).gt("ends_at", now),
       ]);
@@ -156,7 +155,7 @@ function Home() {
   const filteredClinics = useMemo(() => activeClinics.filter(clinic => {
     const q = search.trim().toLocaleLowerCase("ar");
     const clinicDentists = availableDentists.filter(d => d.clinic_id === clinic.id);
-    return !q || [clinic.name, clinic.city, clinic.address, ...clinicDentists.map(d => d.full_name)].some(v => (v || "").toLocaleLowerCase("ar").includes(q));
+    return !q || [clinic.name, clinic.city, ...clinicDentists.map(d => d.full_name)].some(v => (v || "").toLocaleLowerCase("ar").includes(q));
   }), [activeClinics, availableDentists, search]);
 
   return (
@@ -225,7 +224,7 @@ function Home() {
         <section id="clinic-search" className="mb-14 scroll-mt-28">
           <div className="mb-6"><p className="text-sm font-extrabold text-teal-700">شبكة العيادات</p><h2 className="mt-1 text-2xl font-black text-slate-900 sm:text-3xl">العيادات المتاحة</h2><p className="mt-2 text-sm text-slate-500">تعرّف على العيادات والأطباء المرتبطين بها.</p></div>
           {loading ? <div className="rounded-3xl bg-white p-10 text-center text-slate-500">جارٍ تحميل العيادات...</div> : filteredClinics.length===0 ? <div className="rounded-3xl border border-dashed bg-white p-10 text-center text-slate-500">لا توجد عيادات مطابقة للبحث الحالي.</div> :
-            <div className="grid gap-5 md:grid-cols-2">{filteredClinics.map(c=>{const docs=availableDentists.filter(d=>d.clinic_id===c.id);return <article key={c.id} className="overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-lg"><div className="relative h-44 bg-gradient-to-br from-teal-100 to-cyan-50">{c.image_url?<img src={c.image_url} alt={c.name} loading="lazy" className="h-full w-full object-cover"/>:<div className="flex h-full items-center justify-center text-6xl">🏥</div>}<span className="absolute bottom-3 right-3 rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-teal-800 shadow">{c.city}</span></div><div className="p-5"><h3 className="text-lg font-black text-slate-900">{c.name}</h3>{c.address&&<p className="mt-2 text-sm text-slate-500">📍 {c.address}</p>}{c.description&&<p className="mt-3 text-sm leading-7 text-slate-600">{c.description}</p>}<p className="mt-4 text-sm font-bold text-teal-800">{docs.length} طبيب ضمن المنصة</p><Link to={"/clinic/"+c.id} className="mt-4 block rounded-xl bg-teal-700 py-3 text-center text-sm font-extrabold text-white hover:bg-teal-800">عرض العيادة</Link></div></article>;})}</div>}
+            <div className="grid gap-5 md:grid-cols-2">{filteredClinics.map(c=>{const docs=availableDentists.filter(d=>d.clinic_id===c.id);return <article key={c.id} className="overflow-hidden rounded-[1.8rem] border border-slate-200 bg-white shadow-lg"><div className="relative h-44 bg-gradient-to-br from-teal-100 to-cyan-50">{c.image_url?<img src={c.image_url} alt={c.name} loading="lazy" className="h-full w-full object-cover"/>:<div className="flex h-full items-center justify-center text-6xl">🏥</div>}<span className="absolute bottom-3 right-3 rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-teal-800 shadow">{c.city}</span></div><div className="p-5"><h3 className="text-lg font-black text-slate-900">{c.name}</h3><p className="mt-2 text-xs font-bold text-teal-700">تفاصيل الموقع تظهر بعد تأكيد الحجز عبر المنصة</p>{c.description&&<p className="mt-3 text-sm leading-7 text-slate-600">{c.description}</p>}<p className="mt-4 text-sm font-bold text-teal-800">{docs.length} طبيب ضمن المنصة</p><Link to={"/clinic/"+c.id} className="mt-4 block rounded-xl bg-teal-700 py-3 text-center text-sm font-extrabold text-white hover:bg-teal-800">عرض العيادة</Link></div></article>;})}</div>}
         </section>
 
         <section className="mb-8 overflow-hidden rounded-[2rem] border border-teal-100 bg-white p-7 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-8 sm:p-10">
@@ -401,7 +400,6 @@ function App() {
       <SessionManager />
       <NotificationSound />
       <PushNotificationManager />
-      <ThemeToggle />
 
       <Suspense fallback={<div dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-bold text-slate-600">جارٍ تحميل الصفحة...</div>}>
       <Routes>
