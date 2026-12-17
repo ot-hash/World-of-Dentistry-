@@ -74,7 +74,7 @@ export default function AdminDashboard() {
     if (!auth.user) { navigate("/login", { replace: true }); return; }
     const [p,c,d,a,appRows,dentistAppRows,paymentRows] = await Promise.all([
       supabase.from("profiles").select("id,full_name,phone,avatar_url,role,created_at,is_suspended,suspended_reason").order("created_at",{ascending:false}).limit(300),
-      supabase.from("clinics").select("id,name,city,address,phone,image_url,owner_user_id,is_active,is_registration_draft,created_at").order("created_at",{ascending:false}),
+      supabase.rpc("get_admin_clinics"),
       supabase.from("dentists").select("id,user_id,clinic_id,full_name,specialty,image_url,is_approved,is_active").order("full_name"),
       supabase.from("appointments").select("id,patient_id,dentist_id,clinic_id,appointment_date,appointment_time,status,notes").order("appointment_date",{ascending:false}).limit(300),
       supabase.from("clinic_applications").select("id,user_id,clinic_name,city,address,contact_phone,description,status,created_at").order("created_at",{ascending:false}),
