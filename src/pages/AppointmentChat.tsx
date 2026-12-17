@@ -33,6 +33,7 @@ export default function AppointmentChat() {
   const [appointment, setAppointment] = useState<Appointment | null>(null);
   const [reportedUserId, setReportedUserId] = useState("");
   const [reportMessageId, setReportMessageId] = useState<string | null>(null);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const [reportReason, setReportReason] = useState("محتوى غير لائق");
   const [reportDetails, setReportDetails] = useState("");
   const [reportBusy, setReportBusy] = useState(false);
@@ -133,7 +134,7 @@ export default function AppointmentChat() {
       reason: reportReason, details: reportDetails.trim() || null,
     });
     if (reportError) setError("تعذر إرسال البلاغ. حاول مرة أخرى أو تواصل مع الدعم.");
-    else { setReportSuccess("تم إرسال البلاغ بسرية إلى إدارة Dental World لمراجعته."); setReportMessageId(null); setReportDetails(""); }
+    else { setReportSuccess("تم إرسال البلاغ بسرية إلى إدارة Dental World لمراجعته."); setReportMessageId(null); setReportDialogOpen(false); setReportDetails(""); }
     setReportBusy(false);
   }
 
@@ -185,7 +186,7 @@ export default function AppointmentChat() {
       <div className="mx-auto flex max-w-4xl flex-col px-3 py-5 sm:px-5">
         <section className="mb-4 rounded-2xl border bg-white p-4 shadow-sm">
           <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-700">💬</span><div><h1 className="font-black">المحادثة الخاصة</h1><p className="mt-1 text-xs text-slate-500">{appointment ? new Date(appointment.appointment_date + "T12:00:00").toLocaleDateString("ar-LY") + " · " + appointment.appointment_time.slice(0,5) : "جاري تحميل الموعد..."}</p></div></div>
-          <p className="mt-3 flex items-center gap-2 text-xs leading-5 text-emerald-700"><ShieldCheck size={15}/> هذه المحادثة خاصة بالمريض والطبيب المرتبطين بهذا الحجز فقط.</p>
+          <p className="mt-3 flex items-center gap-2 text-xs leading-5 text-emerald-700"><ShieldCheck size={15}/> هذه المحادثة خاصة بالمريض والطبيب المرتبطين بهذا الحجز فقط.</p><button type="button" onClick={() => { setReportMessageId(null); setReportDialogOpen(true); setReportSuccess(""); }} className="mt-3 inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-extrabold text-rose-700 hover:bg-rose-100"><Flag size={14}/> إبلاغ الإدارة عن مشكلة في المحادثة</button>
         </section>
         <section className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm"><div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><AlertTriangle size={20}/></span><div><h2 className="font-black text-amber-950">تنبيه وإرشادات استخدام الدردشة</h2><p className="mt-1 text-xs leading-6 text-amber-900">حفاظاً على بيئة طبية آمنة ومحترمة، يُمنع إرسال الصور العارية أو الإباحية أو أي محتوى فاحش، كما يُمنع التحرش أو الإساءة أو التهديد. يرجى استخدام المحادثة للأغراض الطبية المتعلقة بالخدمة. مخالفة هذه القواعد قد تؤدي إلى حظر الحساب أو إيقافه نهائياً.</p><p className="mt-2 text-[11px] font-bold text-amber-800">يمكنك الإبلاغ عن أي رسالة أو صورة مخالفة باستخدام زر «إبلاغ» بجانبها، وستصل إلى الإدارة للمراجعة.</p></div></div></section>
         {reportSuccess && <div role="status" className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{reportSuccess}</div>}
@@ -199,7 +200,7 @@ export default function AppointmentChat() {
                   {item.content && <p className="whitespace-pre-wrap break-words text-sm leading-6">{item.content}</p>}
                   {item.image_path && imageUrls[item.image_path] && <a href={imageUrls[item.image_path]} target="_blank" rel="noreferrer"><img src={imageUrls[item.image_path]} alt="صورة مرفقة بالمحادثة" className="mt-2 max-h-64 rounded-xl object-contain"/></a>}
                   {item.image_path && !imageUrls[item.image_path] && <p className="mt-2 text-xs opacity-70">تعذر عرض الصورة</p>}
-                  <div className="mt-2 flex items-center justify-between gap-3"><time className={"block text-[10px] " + (mine ? "text-teal-100" : "text-slate-400")}>{new Date(item.created_at).toLocaleString("ar-LY", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })}</time>{!mine && <button type="button" onClick={()=>{setReportMessageId(item.id);setReportSuccess("");}} className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 hover:underline" title="إبلاغ عن هذه الرسالة"><Flag size={12}/> إبلاغ</button>}</div>
+                  <div className="mt-2 flex items-center justify-between gap-3"><time className={"block text-[10px] " + (mine ? "text-teal-100" : "text-slate-400")}>{new Date(item.created_at).toLocaleString("ar-LY", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" })}</time>{!mine && <button type="button" onClick={()=>{setReportMessageId(item.id);setReportDialogOpen(true);setReportSuccess("");}} className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 hover:underline" title="إبلاغ عن هذه الرسالة"><Flag size={12}/> إبلاغ</button>}</div>
                 </article>
               </div>;
             })}
@@ -218,9 +219,9 @@ export default function AppointmentChat() {
           </form>
         </section>
       </div>
-        {reportMessageId && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="chat-report-title">
+        {reportDialogOpen && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="chat-report-title">
           <form onSubmit={(event)=>void submitReport(event)} className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
-            <div className="flex items-center gap-2"><Flag className="text-rose-600"/><h2 id="chat-report-title" className="text-lg font-black text-slate-900">الإبلاغ عن رسالة</h2></div>
+            <div className="flex items-center gap-2"><Flag className="text-rose-600"/><h2 id="chat-report-title" className="text-lg font-black text-slate-900">{reportMessageId ? "الإبلاغ عن رسالة" : "الإبلاغ عن مشكلة في المحادثة"}</h2></div>
             <p className="mt-2 text-sm leading-6 text-slate-500">سيصل البلاغ إلى إدارة المنصة بسرية. لا ترسل بلاغاً كيدياً.</p>
             <label className="mt-4 block text-sm font-bold text-slate-700">سبب البلاغ
               <select value={reportReason} onChange={event=>setReportReason(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3">
@@ -230,7 +231,7 @@ export default function AppointmentChat() {
             <label className="mt-3 block text-sm font-bold text-slate-700">تفاصيل إضافية (اختياري)
               <textarea value={reportDetails} onChange={event=>setReportDetails(event.target.value)} maxLength={1500} rows={3} placeholder="اكتب تفاصيل تساعد الإدارة على المراجعة..." className="mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm"/>
             </label>
-            <div className="mt-4 flex gap-2"><button type="submit" disabled={reportBusy || !reportedUserId} className="flex-1 rounded-xl bg-rose-600 px-4 py-3 text-sm font-black text-white disabled:opacity-50">{reportBusy?"جارٍ الإرسال...":"إرسال البلاغ"}</button><button type="button" disabled={reportBusy} onClick={()=>setReportMessageId(null)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600">إلغاء</button></div>
+            <div className="mt-4 flex gap-2"><button type="submit" disabled={reportBusy || !reportedUserId} className="flex-1 rounded-xl bg-rose-600 px-4 py-3 text-sm font-black text-white disabled:opacity-50">{reportBusy?"جارٍ الإرسال...":"إرسال البلاغ"}</button><button type="button" disabled={reportBusy} onClick={()=>{setReportMessageId(null);setReportDialogOpen(false);}} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600">إلغاء</button></div>
           </form>
         </div>}
     </main>
