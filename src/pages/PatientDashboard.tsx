@@ -191,7 +191,31 @@ export default function PatientDashboard() {
     setAppointmentActionBusy(null);
   }
 
-  async function submitAppointmentReview(item: Appointment) {\n    const draft = reviewDrafts[item.id];\n    if (!draft?.rating) { setError("يرجى اختيار تقييم من نجمة إلى خمس نجوم."); return; }\n    setReviewBusy(item.id); setError("");\n    const { error: reviewError } = await supabase.from("reviews").insert({ appointment_id: item.id, patient_id: userId, dentist_id: item.dentist_id, rating: draft.rating, comment: draft.comment.trim() || null });\n    if (reviewError) setError(reviewError.code === "23505" ? "سبق أن قيّمت هذا الموعد." : "تعذر إرسال التقييم: " + reviewError.message);\n    else { setReviewsByAppointment(current => ({ ...current, [item.id]: { rating: draft.rating, comment: draft.comment.trim() || null } })); setSuccess("شكراً لك، تم إرسال تقييمك للطبيب."); }\n    setReviewBusy(null);\n  }\n\n  async function archiveAppointment(id: string) {\n    const { error: archiveError } = await supabase.from("appointment_archives").upsert({ user_id: userId, appointment_id: id }, { onConflict: "user_id,appointment_id" });\n    if (archiveError) setError("تعذر أرشفة الحجز: " + archiveError.message);\n    else { setArchivedAppointmentIds(current => [...new Set([...current, id])]); setSuccess("تمت أرشفة الحجز."); }\n  }\n\n  async function deleteAppointment(id: string) {\n    const { data, error: deleteError } = await supabase.from("appointments").delete().eq("id", id).eq("patient_id", userId).in("status", ["completed", "cancelled", "rejected"]).select("id");\n    if (deleteError) setError("تعذر حذف الحجز: " + deleteError.message);\n    else if (!data?.length) setError("لم يُحذف الحجز؛ يمكن حذف الحجوزات المكتملة أو الملغاة أو المرفوضة فقط.");\n    else { setAppointments(current => current.filter(item => item.id !== id)); setArchivedAppointmentIds(current => current.filter(item => item !== id)); setSuccess("تم حذف الحجز نهائياً من حسابك."); }\n    setDeleteAppointmentTarget(null);\n  }\n\n  async function archiveOldAppointments() {
+  async function submitAppointmentReview(item: Appointment) {
+    const draft = reviewDrafts[item.id];
+    if (!draft?.rating) { setError("يرجى اختيار تقييم من نجمة إلى خمس نجوم."); return; }
+    setReviewBusy(item.id); setError("");
+    const { error: reviewError } = await supabase.from("reviews").insert({ appointment_id: item.id, patient_id: userId, dentist_id: item.dentist_id, rating: draft.rating, comment: draft.comment.trim() || null });
+    if (reviewError) setError(reviewError.code === "23505" ? "سبق أن قيّمت هذا الموعد." : "تعذر إرسال التقييم: " + reviewError.message);
+    else { setReviewsByAppointment(current => ({ ...current, [item.id]: { rating: draft.rating, comment: draft.comment.trim() || null } })); setSuccess("شكراً لك، تم إرسال تقييمك للطبيب."); }
+    setReviewBusy(null);
+  }
+
+  async function archiveAppointment(id: string) {
+    const { error: archiveError } = await supabase.from("appointment_archives").upsert({ user_id: userId, appointment_id: id }, { onConflict: "user_id,appointment_id" });
+    if (archiveError) setError("تعذر أرشفة الحجز: " + archiveError.message);
+    else { setArchivedAppointmentIds(current => [...new Set([...current, id])]); setSuccess("تمت أرشفة الحجز."); }
+  }
+
+  async function deleteAppointment(id: string) {
+    const { data, error: deleteError } = await supabase.from("appointments").delete().eq("id", id).eq("patient_id", userId).in("status", ["completed", "cancelled", "rejected"]).select("id");
+    if (deleteError) setError("تعذر حذف الحجز: " + deleteError.message);
+    else if (!data?.length) setError("لم يُحذف الحجز؛ يمكن حذف الحجوزات المكتملة أو الملغاة أو المرفوضة فقط.");
+    else { setAppointments(current => current.filter(item => item.id !== id)); setArchivedAppointmentIds(current => current.filter(item => item !== id)); setSuccess("تم حذف الحجز نهائياً من حسابك."); }
+    setDeleteAppointmentTarget(null);
+  }
+
+  async function archiveOldAppointments() {
     if (!oldHistoryIds.length) return;
     const rows = oldHistoryIds.map(appointment_id => ({ user_id: userId, appointment_id }));
     const { error: archiveError } = await supabase.from("appointment_archives").insert(rows);
@@ -373,7 +397,8 @@ export default function PatientDashboard() {
       </div>
       <SupportCenter role="patient" initialTicketId={new URLSearchParams(location.search).get("ticket_id")} />
       <ConfirmationDialog open={!!notificationConfirmation} title={notificationConfirmation?.title || ""} message={notificationConfirmation?.message || ""} confirmLabel={notificationConfirmation?.confirmLabel} tone="danger" busy={notificationBusy} onConfirm={() => notificationConfirmation?.action()} onCancel={() => setNotificationConfirmation(null)} />
-      <ConfirmationDialog open={!!deleteAppointmentTarget} title="حذف الحجز نهائياً" message="سيتم حذف سجل الحجز ورسائل المحادثة والبلاغات المرتبطة به. لا يمكن التراجع عن هذه العملية. هل تريد المتابعة؟" confirmLabel="نعم، حذف نهائياً" tone="danger" busy={!!appointmentActionBusy} onConfirm={() => { if (deleteAppointmentTarget) void deleteAppointment(deleteAppointmentTarget); }} onCancel={() => setDeleteAppointmentTarget(null)} />\n      <ConfirmationDialog open={!!cancelAppointmentTarget} title="تأكيد إلغاء الحجز" message="هل تريد إلغاء هذا الموعد؟ سيتم إشعار الطبيب بتغيير الحالة." confirmLabel="نعم، إلغاء الموعد" tone="danger" busy={!!appointmentActionBusy} onConfirm={() => { if (cancelAppointmentTarget) void updatePatientAppointment(cancelAppointmentTarget, "cancelled"); }} onCancel={() => setCancelAppointmentTarget(null)} />
+      <ConfirmationDialog open={!!deleteAppointmentTarget} title="حذف الحجز نهائياً" message="سيتم حذف سجل الحجز ورسائل المحادثة والبلاغات المرتبطة به. لا يمكن التراجع عن هذه العملية. هل تريد المتابعة؟" confirmLabel="نعم، حذف نهائياً" tone="danger" busy={!!appointmentActionBusy} onConfirm={() => { if (deleteAppointmentTarget) void deleteAppointment(deleteAppointmentTarget); }} onCancel={() => setDeleteAppointmentTarget(null)} />
+      <ConfirmationDialog open={!!cancelAppointmentTarget} title="تأكيد إلغاء الحجز" message="هل تريد إلغاء هذا الموعد؟ سيتم إشعار الطبيب بتغيير الحالة." confirmLabel="نعم، إلغاء الموعد" tone="danger" busy={!!appointmentActionBusy} onConfirm={() => { if (cancelAppointmentTarget) void updatePatientAppointment(cancelAppointmentTarget, "cancelled"); }} onCancel={() => setCancelAppointmentTarget(null)} />
       <ConfirmationDialog open={showLogoutConfirmation} title="تسجيل الخروج" message="هل أنت متأكد من تسجيل الخروج من حسابك؟" confirmLabel="نعم، تسجيل الخروج" tone="danger" busy={loggingOut} onConfirm={() => { setShowLogoutConfirmation(false); void logout(); }} onCancel={() => setShowLogoutConfirmation(false)} />
       <footer className="mt-12 border-t border-slate-200 bg-white py-7 text-center text-xs text-slate-400">Dental World © {new Date().getFullYear()} · عالم طب الأسنان · صحتك وابتسامتك تهمنا</footer>
     </main>
