@@ -47,6 +47,16 @@ jobs:
       - name: Build Dental World web interface
         run: npm run build
 
+      - name: Configure Capacitor web assets
+        run: |
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "ly.dentalworld.app",
+            "appName": "Dental World",
+            "webDir": "dist"
+          }
+          JSON
+
       - name: Sync web interface into existing native Android project
         run: npx cap sync android
 
