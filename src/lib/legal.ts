@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 
 export const LEGAL_TERMS_VERSION = "2026-12-17-v2";
-export const LEGAL_PRIVACY_VERSION = "2026-12-08-v1";
+export const LEGAL_PRIVACY_VERSION = "2026-12-17-v2";
 
 export type LegalRegistrationType = "patient" | "dentist";
 
