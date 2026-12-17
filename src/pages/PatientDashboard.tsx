@@ -111,12 +111,15 @@ export default function PatientDashboard() {
       if (archiveResult.error) setError("تعذر تحميل الأرشيف: " + archiveResult.error.message);
       else setArchivedAppointmentIds((archiveResult.data || []).map((row: { appointment_id: string }) => row.appointment_id));
       const clinicIds = [...new Set(rows.map((row) => row.clinic_id).filter(Boolean))];
+      const confirmedClinicIds = [...new Set(rows.filter(row => ["confirmed", "completed"].includes(row.status || "")).map(row => row.clinic_id).filter(Boolean))];
       const dentistIds = [...new Set(rows.map((row) => row.dentist_id).filter(Boolean))];
-      const [clinicResult, dentistResult] = await Promise.all([
-        clinicIds.length ? supabase.from("clinics").select("id,name,city,address").in("id", clinicIds) : Promise.resolve({ data: [], error: null }),
+      const [clinicResult, dentistResult, addressResult] = await Promise.all([
+        clinicIds.length ? supabase.from("clinics").select("id,name,city").in("id", clinicIds) : Promise.resolve({ data: [], error: null }),
         dentistIds.length ? supabase.from("dentists").select("id,full_name,specialty,clinic_id").in("id", dentistIds) : Promise.resolve({ data: [], error: null }),
+        confirmedClinicIds.length ? supabase.from("clinics").select("id,address").in("id", confirmedClinicIds) : Promise.resolve({ data: [], error: null }),
       ]);
-      setClinics((clinicResult.data || []) as Clinic[]);
+      const confirmedAddresses = new Map((addressResult.data || []).map((item: { id: string; address: string | null }) => [item.id, item.address]));
+      setClinics((clinicResult.data || []).map((item: { id: string; name: string; city: string; }) => ({ ...item, address: confirmedAddresses.get(item.id) || null })) as Clinic[]);
       setDentists((dentistResult.data || []) as Dentist[]);
     }
     if (!notificationResult.error) {
