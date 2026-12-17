@@ -75,3 +75,71 @@ html[data-theme="dark"],html[data-theme="dark"] body,html[data-theme="dark"] #ro
   background-image:none!important;
 }
 @media (prefers-reduced-motion:reduce){body{background-attachment:scroll}}
+
+
+/* High-contrast neutral dark mode for readable dashboards */
+html[data-theme="dark"] body,
+html[data-theme="dark"] #root { background: #0f172a !important; color: #e5edf5 !important; }
+html[data-theme="dark"] .patient-dashboard,
+html[data-theme="dark"] .dentist-dashboard,
+html[data-theme="dark"] .admin-dashboard,
+html[data-theme="dark"] .clinic-portal-page,
+html[data-theme="dark"] .home-shell,
+html[data-theme="dark"] .auth-page,
+html[data-theme="dark"] .chat-page,
+html[data-theme="dark"] .clinic-details-page,
+html[data-theme="dark"] .dentist-registration-page,
+html[data-theme="dark"] .reset-password-page {
+  background-color: #111827 !important; background-image: none !important;
+}
+html[data-theme="dark"] .patient-dashboard .bg-white,
+html[data-theme="dark"] .dentist-dashboard .bg-white,
+html[data-theme="dark"] .admin-dashboard .bg-white,
+html[data-theme="dark"] .clinic-portal-page .bg-white,
+html[data-theme="dark"] .chat-page .bg-white,
+html[data-theme="dark"] .auth-page .bg-white,
+html[data-theme="dark"] .clinic-details-page .bg-white,
+html[data-theme="dark"] .home-shell .bg-white { background-color: #1f2937 !important; }
+html[data-theme="dark"] .bg-slate-50,
+html[data-theme="dark"] .bg-slate-100,
+html[data-theme="dark"] .bg-gray-50,
+html[data-theme="dark"] .bg-gray-100 { background-color: #273449 !important; }
+html[data-theme="dark"] .text-slate-900,
+html[data-theme="dark"] .text-slate-800,
+html[data-theme="dark"] .text-gray-900,
+html[data-theme="dark"] .text-gray-800 { color: #f1f5f9 !important; }
+html[data-theme="dark"] .text-slate-700,
+html[data-theme="dark"] .text-slate-600,
+html[data-theme="dark"] .text-gray-700,
+html[data-theme="dark"] .text-gray-600 { color: #d1dbe8 !important; }
+html[data-theme="dark"] .text-slate-500,
+html[data-theme="dark"] .text-slate-400,
+html[data-theme="dark"] .text-gray-500,
+html[data-theme="dark"] .text-gray-400 { color: #aebdce !important; }
+html[data-theme="dark"] .border-slate-100,
+html[data-theme="dark"] .border-slate-200,
+html[data-theme="dark"] .border-slate-200\/70,
+html[data-theme="dark"] .border-slate-200\/80,
+html[data-theme="dark"] .border-slate-300,
+html[data-theme="dark"] .border-gray-100,
+html[data-theme="dark"] .border-gray-200 { border-color: #3b4b61 !important; }
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea { background-color: #172235 !important; color: #f1f5f9 !important; border-color: #52647c !important; }
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder { color: #a7b6c8 !important; }
+html[data-theme="dark"] .bg-teal-50,
+html[data-theme="dark"] .bg-cyan-50,
+html[data-theme="dark"] .bg-emerald-50,
+html[data-theme="dark"] .bg-violet-50 { background-color: #263b4b !important; }
+html[data-theme="dark"] .text-teal-900,
+html[data-theme="dark"] .text-teal-800,
+html[data-theme="dark"] .text-teal-700,
+html[data-theme="dark"] .text-cyan-800,
+html[data-theme="dark"] .text-emerald-800,
+html[data-theme="dark"] .text-violet-800 { color: #8ddbd4 !important; }
+html[data-theme="dark"] .dark-theme-button { background: #1f2937; color: #facc15; border-color: #52647c; }
+html[data-theme="dark"] .bg-white\/90 { background-color: rgba(31, 41, 55, .94) !important; }
+html[data-theme="dark"] .hover\\:bg-slate-50:hover,
+html[data-theme="dark"] .hover\\:bg-slate-100:hover,
+html[data-theme="dark"] .hover\\:bg-teal-50:hover { background-color: #334155 !important; }
