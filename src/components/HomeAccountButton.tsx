@@ -1,20 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
-import { MoreVertical } from "lucide-react";
-import ThemeToggle from "./ThemeToggle";
+import { LogIn } from "lucide-react";
 
 export default function HomeAccountButton() {
   const [destination, setDestination] = useState("/login");
   const [label, setLabel] = useState("تسجيل الدخول");
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const close = (event: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false); };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, []);
-
   useEffect(() => {
     let active = true;
     async function updateAccount(userId: string | null) {
@@ -50,5 +41,5 @@ export default function HomeAccountButton() {
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
-  return <div className="flex items-center gap-2"><Link to={destination} className="bg-teal-700 hover:bg-teal-800 text-white rounded-xl px-5 py-2 font-bold">{label}</Link><div className="relative" ref={menuRef}><button type="button" onClick={() => setMenuOpen(value => !value)} aria-label="خيارات العرض" aria-expanded={menuOpen} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600"><MoreVertical size={20}/></button>{menuOpen && <div className="absolute left-0 top-12 z-[90] w-48 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"><ThemeToggle inMenu /></div>}</div></div>;
+  return <Link to={destination} className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2 font-bold text-white transition hover:bg-teal-800"><LogIn size={17}/><span>{label}</span></Link>;
 }
