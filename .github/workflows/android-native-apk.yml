@@ -61,8 +61,8 @@ jobs:
 
           path = Path("android/app/build.gradle")
           source = path.read_text()
-          source, code_count = re.subn(r'versionCode\\s+1', 'versionCode 4', source, count=1)
-          source, name_count = re.subn(r'versionName\\s+"[^"]+"', 'versionName "1.3.0"', source, count=1)
+          source, code_count = re.subn(r'versionCode\s+1', 'versionCode 4', source, count=1)
+          source, name_count = re.subn(r'versionName\s+"[^"]+"', 'versionName "1.3.0"', source, count=1)
           if code_count != 1 or name_count != 1:
               raise SystemExit("Could not set the Android version safely; refusing to build.")
           signing = """
@@ -80,8 +80,8 @@ jobs:
           if marker not in source:
               raise SystemExit("Could not locate Android buildTypes block; refusing to guess.")
           source = source.replace(marker, signing + marker, 1)
-          pattern = r'(buildTypes\\s*\\{\\s*release\\s*\\{)'
-          source, count = re.subn(pattern, r'\\1\\n            signingConfig signingConfigs.release', source, count=1)
+          pattern = r'(buildTypes\s*\{\s*release\s*\{)'
+          source, count = re.subn(pattern, r'\1\n            signingConfig signingConfigs.release', source, count=1)
           if count != 1:
               raise SystemExit("Could not attach release signing config; refusing to build unsigned APK.")
           path.write_text(source)
