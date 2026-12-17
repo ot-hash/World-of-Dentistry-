@@ -121,7 +121,7 @@ export default function PatientDashboard() {
           return !error && data?.[0] ? { id: clinicId, address: data[0].address } : null;
         })) : Promise.resolve([]),
       ]);
-      const confirmedAddresses = new Map((addressResult.data || []).filter((item: { id: string; address: string | null } | null): item is { id: string; address: string | null } => !!item).map((item: { id: string; address: string | null }) => [item.id, item.address]));
+      const confirmedAddresses = new Map((addressResult || []).filter((item: { id: string; address: string | null } | null): item is { id: string; address: string | null } => !!item).map((item: { id: string; address: string | null }) => [item.id, item.address]));
       setClinics((clinicResult.data || []).map((item: { id: string; name: string; city: string; }) => ({ ...item, address: confirmedAddresses.get(item.id) || null })) as Clinic[]);
       setDentists((dentistResult.data || []) as Dentist[]);
     }
