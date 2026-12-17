@@ -116,9 +116,12 @@ export default function PatientDashboard() {
       const [clinicResult, dentistResult, addressResult] = await Promise.all([
         clinicIds.length ? supabase.from("clinics").select("id,name,city").in("id", clinicIds) : Promise.resolve({ data: [], error: null }),
         dentistIds.length ? supabase.from("dentists").select("id,full_name,specialty,clinic_id").in("id", dentistIds) : Promise.resolve({ data: [], error: null }),
-        confirmedClinicIds.length ? supabase.from("clinics").select("id,address").in("id", confirmedClinicIds) : Promise.resolve({ data: [], error: null }),
+        confirmedClinicIds.length ? Promise.all(confirmedClinicIds.map(async clinicId => {
+          const { data, error } = await supabase.rpc("get_clinic_private_contact", { p_clinic_id: clinicId });
+          return !error && data?.[0] ? { id: clinicId, address: data[0].address } : null;
+        })) : Promise.resolve([]),
       ]);
-      const confirmedAddresses = new Map((addressResult.data || []).map((item: { id: string; address: string | null }) => [item.id, item.address]));
+      const confirmedAddresses = new Map((addressResult.data || []).filter((item: { id: string; address: string | null } | null): item is { id: string; address: string | null } => !!item).map((item: { id: string; address: string | null }) => [item.id, item.address]));
       setClinics((clinicResult.data || []).map((item: { id: string; name: string; city: string; }) => ({ ...item, address: confirmedAddresses.get(item.id) || null })) as Clinic[]);
       setDentists((dentistResult.data || []) as Dentist[]);
     }
