@@ -10,8 +10,8 @@ self.addEventListener("push", (event) => {
   const isSupportNotification = String(payload.type || "").startsWith("support_ticket");
   const options = {
     body: payload.body || "لديك إشعار جديد.",
-    icon: payload.icon || "/dental-world-icon.svg",
-    badge: payload.badge || "/dental-world-icon.svg",
+    icon: "/dental-world-icon.svg",
+    badge: "/dental-world-icon.svg",
     dir: "rtl",
     lang: "ar",
     tag: payload.tag || undefined,
