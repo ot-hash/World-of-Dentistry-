@@ -14,10 +14,15 @@
  <!-- Soft inner scarf frame around the face -->
  <path d="M151 190c5-91 37-145 89-145s84 54 89 145c-20-30-49-46-89-46s-69 16-89 46z" fill="#a16207"/>
  <path d="M151 185c-8 50-1 111 23 157 10 20 23 37 39 49-12-36-17-72-17-109v-62c-18-8-33-20-45-35zM329 185c8 50 1 111-23 157-10 20-23 37-39 49 12-36 17-72 17-109v-62c18-8 33-20 45-35z" fill="#a16207"/>
- <path d="M199 249q17-12 34 0M247 249q17-12 34 0" fill="none" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
- <circle cx="216" cy="254" r="3.5" fill="#334155"/><circle cx="264" cy="254" r="3.5" fill="#334155"/>
- <path d="M240 263l-7 35q7 6 14 0" fill="none" stroke="#bd8b70" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
- <path d="M218 320q22 16 44 0" fill="none" stroke="#9f1239" stroke-width="5" stroke-linecap="round"/>
+ <!-- Clear, natural-looking facial details; no blur or face covering -->
+ <path d="M198 235q17-10 35 0M247 235q18-10 35 0" fill="none" stroke="#654b3e" stroke-width="5" stroke-linecap="round"/>
+ <path d="M198 253q18-13 36 0M246 253q18-13 36 0" fill="none" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+ <ellipse cx="216" cy="254" rx="7" ry="5" fill="#fff"/><ellipse cx="264" cy="254" rx="7" ry="5" fill="#fff"/>
+ <circle cx="217" cy="254" r="3.5" fill="#4b342b"/><circle cx="263" cy="254" r="3.5" fill="#4b342b"/>
+ <circle cx="218" cy="253" r="1.2" fill="#fff"/><circle cx="264" cy="253" r="1.2" fill="#fff"/>
+ <path d="M240 264l-6 31q6 7 12 0" fill="none" stroke="#bd8b70" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M218 319q22 17 44 0" fill="none" stroke="#9f1239" stroke-width="5" stroke-linecap="round"/>
+ <path d="M224 321q16 8 32 0" fill="none" stroke="#d98d83" stroke-width="2.5" stroke-linecap="round"/>
  <path d="M166 391l74 82 74-82 42 39-31 130H155l-31-130z" fill="url(#coat)" stroke="#cbd5e1" stroke-width="6"/>
  <path d="M197 408c-1 46 15 70 43 70s44-24 43-70" fill="none" stroke="#a16207" stroke-width="8"/>
  <path d="M240 473v87" stroke="#94a3b8" stroke-width="5"/>
