@@ -11,7 +11,7 @@ self.addEventListener("push", (event) => {
   const options = {
     body: payload.body || "لديك إشعار جديد.",
     icon: "/dental-world-icon.svg",
-    badge: "/dental-world-icon.svg",
+    badge: "/notification-badge.svg",
     dir: "rtl",
     lang: "ar",
     tag: payload.tag || undefined,
