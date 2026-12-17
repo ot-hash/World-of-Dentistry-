@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 560" role="img" aria-label="رسم توضيحي لطبيبة أسنان ترتدي حجاباً يغطي الشعر بالكامل ووجهها واضح">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d1fae5"/><stop offset="1" stop-color="#f8fafc"/></linearGradient>
+  <linearGradient id="coat" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dbeafe"/></linearGradient>
+  <linearGradient id="scarf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#be123c"/><stop offset="1" stop-color="#be123c" stop-opacity=".82"/></linearGradient>
+ </defs>
+ <rect width="480" height="560" rx="42" fill="url(#bg)"/>
+ <circle cx="240" cy="220" r="176" fill="#fff" opacity=".38"/>
+ <path d="M78 560c12-105 64-169 162-169s150 64 162 169" fill="url(#coat)" stroke="#cbd5e1" stroke-width="7"/>
+ <!-- Hijab silhouette: the scarf fully covers the head and all hair -->
+ <path d="M111 238C105 112 158 38 240 38s135 74 129 200c-4 79-26 137-67 179l58 57-35 86H155l-35-86 58-57c-41-42-63-100-67-179z" fill="url(#scarf)"/>
+ <!-- Fully visible face, with no hair showing -->
+ <path d="M165 177c0-73 31-112 75-112s75 39 75 112v105c0 72-32 116-75 116s-75-44-75-116z" fill="#edc5a5"/>
+ <!-- Soft inner scarf frame around the face -->
+ <path d="M151 190c5-91 37-145 89-145s84 54 89 145c-20-30-49-46-89-46s-69 16-89 46z" fill="#be123c"/>
+ <path d="M151 185c-8 50-1 111 23 157 10 20 23 37 39 49-12-36-17-72-17-109v-62c-18-8-33-20-45-35zM329 185c8 50 1 111-23 157-10 20-23 37-39 49 12-36 17-72 17-109v-62c18-8 33-20 45-35z" fill="#be123c"/>
+ <!-- Clear, natural-looking facial details; no blur or face covering -->
+ <path d="M198 235q17-10 35 0M247 235q18-10 35 0" fill="none" stroke="#654b3e" stroke-width="5" stroke-linecap="round"/>
+ <path d="M198 253q18-13 36 0M246 253q18-13 36 0" fill="none" stroke="#334155" stroke-width="5" stroke-linecap="round"/>
+ <ellipse cx="216" cy="254" rx="7" ry="5" fill="#fff"/><ellipse cx="264" cy="254" rx="7" ry="5" fill="#fff"/>
+ <circle cx="217" cy="254" r="3.5" fill="#4b342b"/><circle cx="263" cy="254" r="3.5" fill="#4b342b"/>
+ <circle cx="218" cy="253" r="1.2" fill="#fff"/><circle cx="264" cy="253" r="1.2" fill="#fff"/>
+ <path d="M240 264l-6 31q6 7 12 0" fill="none" stroke="#bd8b70" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M218 319q22 17 44 0" fill="none" stroke="#9f1239" stroke-width="5" stroke-linecap="round"/>
+ <path d="M224 321q16 8 32 0" fill="none" stroke="#d98d83" stroke-width="2.5" stroke-linecap="round"/>
+ <path d="M166 391l74 82 74-82 42 39-31 130H155l-31-130z" fill="url(#coat)" stroke="#cbd5e1" stroke-width="6"/>
+ <path d="M197 408c-1 46 15 70 43 70s44-24 43-70" fill="none" stroke="#be123c" stroke-width="8"/>
+ <path d="M240 473v87" stroke="#94a3b8" stroke-width="5"/>
+ <path d="M180 447c-22 20-27 52-21 84M300 447c22 20 27 52 21 84" fill="none" stroke="#94a3b8" stroke-width="7" stroke-linecap="round"/>
+ <circle cx="240" cy="489" r="12" fill="#be123c"/>
+ <text x="240" y="535" text-anchor="middle" font-family="Arial,sans-serif" font-size="19" font-weight="700" fill="#be123c">DENTAL WORLD · DEMO</text>
+ </svg>

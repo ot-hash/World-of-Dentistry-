@@ -1,0 +1,1 @@
+revoke all on function public.notify_admins_of_chat_report() from public, anon, authenticated;
