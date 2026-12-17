@@ -137,6 +137,7 @@ export default function DentistSchedule() {
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [archivedAppointmentIds, setArchivedAppointmentIds] = useState<string[]>([]);
   const [showArchivedAppointments, setShowArchivedAppointments] = useState(false);
+  const [deleteAppointmentTarget, setDeleteAppointmentTarget] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{ title: string; message: string; confirmLabel: string; tone: "danger" | "success"; action: () => void } | null>(null);
 
   const [selectedDays, setSelectedDays] = useState<string[]>(["0"]);
@@ -163,7 +164,7 @@ export default function DentistSchedule() {
   ).length;
   const archiveCutoff = new Date(); archiveCutoff.setDate(archiveCutoff.getDate() - 30);
   const archiveCutoffDate = `${archiveCutoff.getFullYear()}-${String(archiveCutoff.getMonth() + 1).padStart(2, "0")}-${String(archiveCutoff.getDate()).padStart(2, "0")}`;
-  const oldAppointmentIds = appointments.filter(item => item.appointment_date < archiveCutoffDate && ["cancelled", "rejected", "completed"].includes(item.status || "") && !archivedAppointmentIds.includes(item.id)).map(item => item.id);
+  const oldAppointmentIds = appointments.filter(item => ["cancelled", "rejected", "completed"].includes(item.status || "") && !archivedAppointmentIds.includes(item.id)).map(item => item.id);
   const visibleAppointments = appointments.filter(item => showArchivedAppointments ? archivedAppointmentIds.includes(item.id) : !archivedAppointmentIds.includes(item.id));
 
   const loadNotifications = useCallback(async (currentUserId: string) => {
@@ -374,6 +375,21 @@ export default function DentistSchedule() {
     if (deleteError) setError("تعذر حذف كل الإشعارات: " + deleteError.message);
     else { const removed = new Set((deleted || []).map(row => row.id)); setNotifications(current => current.filter(item => !removed.has(item.id))); setSelectedNotifications([]); if (!removed.size) setError("لا توجد إشعارات قابلة للحذف."); }
     setNotificationBusy(false);
+  }
+
+
+  async function archiveAppointment(id: string) {
+    const { error: archiveError } = await supabase.from("appointment_archives").upsert({ user_id: userId, appointment_id: id }, { onConflict: "user_id,appointment_id" });
+    if (archiveError) setError("تعذر أرشفة الحجز: " + archiveError.message);
+    else { setArchivedAppointmentIds(current => [...new Set([...current, id])]); setMessage("تمت أرشفة الحجز."); }
+  }
+
+  async function deleteAppointment(id: string) {
+    const { data, error: deleteError } = await supabase.from("appointments").delete().eq("id", id).eq("dentist_id", dentistId).in("status", ["completed", "cancelled", "rejected"]).select("id");
+    if (deleteError) setError("تعذر حذف الحجز: " + deleteError.message);
+    else if (!data?.length) setError("لم يُحذف الحجز؛ يمكن حذف الحجوزات المكتملة أو الملغاة أو المرفوضة فقط.");
+    else { setAppointments(current => current.filter(item => item.id !== id)); setArchivedAppointmentIds(current => current.filter(item => item !== id)); setMessage("تم حذف الحجز نهائياً."); }
+    setDeleteAppointmentTarget(null);
   }
 
   async function archiveOldAppointments() {
@@ -844,10 +860,10 @@ export default function DentistSchedule() {
                           </div>
                         )}
 
-                        {item.status === "confirmed" && !appointmentIsPast(item) && (
+                        {item.status === "confirmed" && (
                           <div className="mt-4">
                             <button type="button" disabled={appointmentBusy === item.id} onClick={() => { setRescheduleTarget(rescheduleTarget === item.id ? null : item.id); setNewDate(""); setNewTime("10:00"); }} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-extrabold text-blue-800 hover:bg-blue-100 disabled:opacity-50">
-                              <CalendarClock size={17}/> اقتراح موعد بديل
+                              <CalendarClock size={17}/> تغيير الموعد
                             </button>
                             {rescheduleTarget === item.id && (
                               <div className="mt-3 grid gap-3 rounded-2xl border border-blue-100 bg-blue-50/60 p-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
@@ -860,7 +876,7 @@ export default function DentistSchedule() {
                                   <input type="time" value={newTime} onChange={event => setNewTime(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold"/>
                                 </label>
                                 <button type="button" disabled={appointmentBusy === item.id || !newDate || !newTime} onClick={() => void rescheduleAppointment(item.id)} className="min-h-11 rounded-xl bg-blue-700 px-4 py-2 text-sm font-extrabold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
-                                  إرسال الاقتراح
+                                  إرسال الموعد الجديد
                                 </button>
                                 <button type="button" onClick={() => setRescheduleTarget(null)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-extrabold text-slate-600 hover:bg-slate-50">
                                   إلغاء
@@ -880,6 +896,12 @@ export default function DentistSchedule() {
                           <p className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm font-bold leading-6 text-blue-800">
                             تم إرسال موعد بديل للمريض. لن يتم اعتماد التغيير إلا بعد موافقة المريض من حسابه.
                           </p>
+                        )}
+                        {["completed", "cancelled", "rejected"].includes(item.status || "") && (
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <button type="button" onClick={() => void archiveAppointment(item.id)} className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-extrabold text-amber-800"><Archive size={16}/> أرشفة الحجز</button>
+                            <button type="button" onClick={() => setDeleteAppointmentTarget(item.id)} className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm font-extrabold text-rose-700"><Trash2 size={16}/> حذف الحجز</button>
+                          </div>
                         )}
                         <Link to={"/chat/" + item.id} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-extrabold text-slate-700 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800">
                           فتح محادثة الحجز
@@ -1085,6 +1107,7 @@ export default function DentistSchedule() {
       </div>
 
       <SupportCenter role="dentist" initialTicketId={new URLSearchParams(location.search).get("ticket_id")} />
+      <ConfirmationDialog open={!!deleteAppointmentTarget} title="حذف الحجز نهائياً" message="سيتم حذف سجل الحجز ورسائل المحادثة والبلاغات المرتبطة به. لا يمكن التراجع عن ذلك. هل تريد المتابعة؟" confirmLabel="نعم، حذف نهائياً" tone="danger" busy={!!appointmentBusy} onConfirm={() => { if (deleteAppointmentTarget) void deleteAppointment(deleteAppointmentTarget); }} onCancel={() => setDeleteAppointmentTarget(null)} />
       <ConfirmationDialog open={!!confirmation} title={confirmation?.title || ""} message={confirmation?.message || ""} confirmLabel={confirmation?.confirmLabel} tone={confirmation?.tone} busy={loggingOut || !!appointmentBusy || !!scheduleBusyId} onConfirm={() => confirmation?.action()} onCancel={() => setConfirmation(null)} />
 
       <footer className="text-center text-slate-400 text-sm py-8">
