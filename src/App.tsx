@@ -13,6 +13,7 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const ClinicDetails = lazy(() => import("./pages/ClinicDetails"));
 const DentistSchedule = lazy(() => import("./pages/DentistSchedule"));
 const PatientDashboard = lazy(() => import("./pages/PatientDashboard"));
+const OralHealthAssistant = lazy(() => import("./pages/OralHealthAssistant"));
 import ProtectedRoute from "./components/ProtectedRoute";
 import HomeAccountButton from "./components/HomeAccountButton";
 import SessionManager from "./components/SessionManager";
@@ -404,6 +405,7 @@ function App() {
       <Suspense fallback={<div dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-bold text-slate-600">جارٍ تحميل الصفحة...</div>}>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/oral-health-assistant" element={<OralHealthAssistant />} />
         <Route path="/legal/terms" element={<TermsOfUse />} />
         <Route path="/legal/privacy" element={<PrivacyPolicy />} />
         <Route path="/login" element={<Login />} />
