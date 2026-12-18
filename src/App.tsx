@@ -116,7 +116,7 @@ function Home() {
     const refreshDirectory = async () => {
       const now = new Date().toISOString();
       const [clinicResult, dentistResult, offerResult] = await Promise.all([
-        supabase.from("clinics").select("id,name,city,address,description,image_url,is_active"),
+        supabase.from("clinics").select("id,name,city,description,image_url,is_active"),
         supabase.from("dentists").select("id,clinic_id,full_name,specialty,bio,image_url,is_approved,is_active").eq("is_approved", true).eq("is_active", true),
         supabase.from("dentist_offers").select("id,dentist_id,service_name,description,original_price,offer_price,starts_at,ends_at,is_active").eq("is_active", true).lte("starts_at", now).gt("ends_at", now),
       ]);
