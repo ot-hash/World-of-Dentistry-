@@ -14,3 +14,7 @@ revoke all on function public.get_admin_clinics() from public, anon;
 revoke all on function public.get_clinic_private_contact(uuid) from public, anon;
 grant execute on function public.get_admin_clinics() to authenticated;
 grant execute on function public.get_clinic_private_contact(uuid) to authenticated;
+
+-- This helper only reports whether an arbitrary push endpoint exists and is not
+-- used by application RPCs or policies. Do not expose it as a probing endpoint.
+revoke all on function public.push_endpoint_has_recipients(text) from public, anon, authenticated;
