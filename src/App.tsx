@@ -194,7 +194,7 @@ function Home() {
         <section className="relative mb-9 w-screen max-w-none overflow-hidden bg-[#073b40] text-white shadow-2xl shadow-teal-950/15" style={{ marginInline: "calc(50% - 50vw)" }}>
           <style>{`@keyframes dentalHeroFade { 0%, 28% { opacity: 1; } 34%, 94% { opacity: 0; } 100% { opacity: 1; } } .dental-hero-slide { animation: dentalHeroFade 21s infinite; } .dental-hero-slide:nth-child(2) { animation-delay: 7s; opacity: 0; } .dental-hero-slide:nth-child(3) { animation-delay: 14s; opacity: 0; } @media (prefers-reduced-motion: reduce) { .dental-hero-slide { animation: none !important; } .dental-hero-slide:first-child { opacity: 1 !important; } .dental-hero-slide:not(:first-child) { display: none; } }`}</style>
           <div className="absolute inset-0">
-            <div className="dental-hero-slide absolute inset-0 bg-cover bg-center" style={{backgroundImage:"url('https://cdn.pixabay.com/photo/2026/01/23/13/36/dentist-10084511_1280.jpg')"}} />
+            <div className="dental-hero-slide absolute inset-0 bg-cover bg-center" style={{backgroundImage:"url('https://cdn.pixabay.com/photo/2018/03/27/00/50/adult-3264741_1280.jpg')"}} />
             <div className="dental-hero-slide absolute inset-0 bg-cover bg-center" style={{backgroundImage:"url('https://cdn.pixabay.com/photo/2017/07/23/10/44/dentist-2530990_1280.jpg')"}} />
             <div className="dental-hero-slide absolute inset-0 bg-cover bg-center" style={{backgroundImage:"url('https://cdn.pixabay.com/photo/2014/08/26/21/54/dentist-428646_1280.jpg')"}} />
           </div>
