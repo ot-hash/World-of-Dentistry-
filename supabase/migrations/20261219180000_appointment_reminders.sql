@@ -1,7 +1,11 @@
 -- Appointment reminders: patient + dentist, 24 hours and 1 hour before confirmed appointments.
 -- This migration is intentionally additive. It does not modify appointments or existing notification triggers.
 
-create extension if not exists pg_cron;
+-- Supabase recommends installing pg_cron in pg_catalog and granting the postgres role
+-- access to the cron schema so it can manage and execute scheduled jobs.
+create extension if not exists pg_cron with schema pg_catalog;
+grant usage on schema cron to postgres;
+grant all privileges on all tables in schema cron to postgres;
 
 create table if not exists public.appointment_reminder_dispatches (
   appointment_id uuid not null references public.appointments(id) on delete cascade,
@@ -134,7 +138,7 @@ $function$;
 
 revoke all on function public.dispatch_appointment_reminders() from public, anon, authenticated;
 
--- Supabase Cron runs this once per minute. Re-running this migration updates the named job.
+-- Supabase Cron replaces an existing job when cron.schedule is called with the same name.
 select cron.schedule(
   'dental-world-appointment-reminders',
   '* * * * *',
