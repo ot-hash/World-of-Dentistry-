@@ -164,8 +164,9 @@ function Home() {
   const filteredClinics = useMemo(() => activeClinics.filter(clinic => {
     const q = search.trim().toLocaleLowerCase("ar");
     const clinicDentists = availableDentists.filter(d => d.clinic_id === clinic.id);
-    return !q || [clinic.name, clinic.city, ...clinicDentists.map(d => d.full_name)].some(v => (v || "").toLocaleLowerCase("ar").includes(q));
-  }), [activeClinics, availableDentists, search]);
+    const matchesCity = selectedCity === "all" || clinic.city === selectedCity;
+    return matchesCity && (!q || [clinic.name, clinic.city, ...clinicDentists.map(d => d.full_name)].some(v => (v || "").toLocaleLowerCase("ar").includes(q)));
+  }), [activeClinics, availableDentists, search, selectedCity]);
 
   return (
     <div dir={isArabic ? "rtl" : "ltr"} className="min-h-screen overflow-x-hidden bg-[#f4f8f8] text-slate-800 home-shell">
