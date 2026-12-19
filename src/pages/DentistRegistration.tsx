@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
+import { useLanguage } from "../contexts/LanguageContext";
 import { getAppAuthUrl, signUp, resendSignupConfirmation } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import LegalConsent from "../components/LegalConsent";
@@ -50,6 +51,7 @@ function readableError(error: unknown): string {
 }
 
 export default function DentistRegistration() {
+  const { isArabic } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const resumeMode = new URLSearchParams(location.search).get("resume");
@@ -402,7 +404,7 @@ export default function DentistRegistration() {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-slate-50 px-4 py-8 text-slate-800 dentist-registration-page">
+    <main dir={isArabic ? "rtl" : "ltr"} className="min-h-screen bg-slate-50 px-4 py-8 text-slate-800 dentist-registration-page">
       <div className="mx-auto max-w-2xl">
         <Link to="/" className="mb-6 inline-flex rounded-xl border bg-white px-4 py-2 font-bold text-teal-800">← الرجوع للرئيسية</Link>
         <section className="overflow-hidden rounded-3xl border bg-white shadow-xl">
@@ -480,17 +482,23 @@ export default function DentistRegistration() {
                   <span className="text-xs text-slate-500">{plan.duration_days} يوم · {plan.description||"اشتراك عيادة"}</span>
                 </label>)}</div>}
               {(!paymentSettings || (!paymentSettings.account_number && !paymentSettings.wallet_number)) && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900">لم تُدخل الإدارة بيانات التحويل بعد. سيُفتح التسجيل المدفوع فور إضافة رقم حساب مصرفي أو محفظة من لوحة تحكم المدير.</p>}
-              {paymentSettings && <div className="mt-4 rounded-2xl border border-teal-100 bg-teal-50/60 p-4">
-                <b className="text-sm text-teal-900">بيانات التحويل المعتمدة</b>
-                <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                  {paymentSettings.bank_name&&<p><span className="text-slate-500">المصرف:</span> <b>{paymentSettings.bank_name}</b></p>}
-                  {paymentSettings.account_name&&<p><span className="text-slate-500">اسم صاحب الحساب:</span> <b>{paymentSettings.account_name}</b></p>}
-                  {paymentSettings.account_number&&<p><span className="text-slate-500">رقم الحساب:</span> <b dir="ltr">{paymentSettings.account_number}</b></p>}
-                  {paymentSettings.wallet_name&&<p><span className="text-slate-500">المحفظة:</span> <b>{paymentSettings.wallet_name}</b></p>}
-                  {paymentSettings.wallet_number&&<p><span className="text-slate-500">رقم المحفظة:</span> <b dir="ltr">{paymentSettings.wallet_number}</b></p>}
+              {paymentSettings && <details className="dw-payment-details mt-4 overflow-hidden rounded-2xl border border-teal-200 bg-teal-50/60">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 text-sm font-black text-teal-900 transition hover:bg-teal-50">
+                  <span className="flex items-center gap-2"><span aria-hidden="true">🏦</span>{isArabic ? "عرض بيانات التحويل البنكي والمحفظة" : "View bank transfer and wallet details"}</span>
+                  <span className="dw-payment-chevron text-lg" aria-hidden="true">⌄</span>
+                </summary>
+                <div className="border-t border-teal-100 px-4 pb-4 pt-3">
+                  <b className="text-sm text-teal-900">{isArabic ? "بيانات التحويل المعتمدة" : "Approved payment details"}</b>
+                  <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                    {paymentSettings.bank_name&&<p><span className="text-slate-500">{isArabic ? "المصرف:" : "Bank:"}</span> <b>{paymentSettings.bank_name}</b></p>}
+                    {paymentSettings.account_name&&<p><span className="text-slate-500">{isArabic ? "اسم صاحب الحساب:" : "Account holder:"}</span> <b>{paymentSettings.account_name}</b></p>}
+                    {paymentSettings.account_number&&<p><span className="text-slate-500">{isArabic ? "رقم الحساب:" : "Account number:"}</span> <b dir="ltr">{paymentSettings.account_number}</b></p>}
+                    {paymentSettings.wallet_name&&<p><span className="text-slate-500">{isArabic ? "المحفظة:" : "Wallet:"}</span> <b>{paymentSettings.wallet_name}</b></p>}
+                    {paymentSettings.wallet_number&&<p><span className="text-slate-500">{isArabic ? "رقم المحفظة:" : "Wallet number:"}</span> <b dir="ltr">{paymentSettings.wallet_number}</b></p>}
+                  </div>
+                  {paymentSettings.transfer_instructions&&<p className="mt-3 whitespace-pre-wrap text-xs leading-6 text-slate-600">{paymentSettings.transfer_instructions}</p>}
                 </div>
-                {paymentSettings.transfer_instructions&&<p className="mt-3 whitespace-pre-wrap text-xs leading-6 text-slate-600">{paymentSettings.transfer_instructions}</p>}
-              </div>}
+              </details>}
               {existingApplicationStatus==="pending"&&<p className={`mt-4 rounded-xl border p-3 text-sm leading-6 ${existingPaymentStatus==="rejected"?"border-rose-200 bg-rose-50 text-rose-800":"border-amber-200 bg-amber-50 text-amber-900"}`}>{existingPaymentStatus==="approved"?"تم اعتماد الدفع، وطلبك الآن بانتظار مراجعة واعتماد الإدارة.":existingPaymentStatus==="pending"?"تم استلام طلبك وإيصال الدفع، وهما قيد المراجعة حالياً.":existingPaymentStatus==="rejected"?"تم رفض إيصال الدفع السابق. يمكنك اختيار باقة وإرفاق إيصال جديد لإعادة الإرسال.":"طلب الطبيب قيد المراجعة."}</p>}
               {existingApplicationStatus==="approved"&&<p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">تم اعتماد حساب الطبيب. انتقل إلى تسجيل الدخول للوصول إلى لوحة الطبيب.</p>}
               <label className="mt-4 block text-sm font-bold">طريقة الدفع
