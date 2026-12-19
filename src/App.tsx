@@ -178,7 +178,7 @@ function Home() {
             <Link to="/oral-health-assistant" className="transition hover:text-teal-700">{t("مساعد الأسنان","Dental Assistant")}</Link>
           </nav>
           <div className="flex items-center gap-2">
-            <Link to="/register-dentist" className="hidden rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-800 transition hover:bg-teal-100 sm:inline-flex">{t("انضم كطبيب","Join as a Dentist")}</Link>
+            <Link to="/register-dentist" className="inline-flex shrink-0 whitespace-nowrap rounded-xl border border-teal-200 bg-teal-50 px-2 py-2 text-[10px] font-extrabold text-teal-800 transition hover:bg-teal-100 sm:px-3 sm:text-xs">{t("انضم كطبيب","Join as a Dentist")}</Link>
             <HomeAccountButton />
           </div>
         </div>
