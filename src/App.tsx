@@ -30,7 +30,7 @@ const PrivacyPolicy = lazy(() => import("./pages/LegalPages").then(module => ({ 
 import { supabase } from "./lib/supabase";
 import LanguageSwitcher from "./components/LanguageSwitcher";
 import { useLanguage } from "./contexts/LanguageContext";
-import { ArrowLeft, BadgeCheck, CalendarCheck, MessageCircle, Search, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CalendarCheck, MessageCircle, Search, ShieldCheck, UserPlus } from "lucide-react";
 
 type Clinic = {
   id: string;
@@ -178,7 +178,6 @@ function Home() {
             <Link to="/oral-health-assistant" className="transition hover:text-teal-700">{t("مساعد الأسنان","Dental Assistant")}</Link>
           </nav>
           <div className="flex items-center gap-2">
-            <Link to="/register-dentist" className="inline-flex shrink-0 whitespace-nowrap rounded-xl border border-teal-200 bg-teal-50 px-2 py-2 text-[10px] font-extrabold text-teal-800 transition hover:bg-teal-100 sm:px-3 sm:text-xs">{t("انضم كطبيب","Join as a Dentist")}</Link>
             <HomeAccountButton />
           </div>
         </div>
@@ -194,6 +193,7 @@ function Home() {
           <div className="relative z-10 mx-auto max-w-4xl px-6 py-12 text-center sm:px-12 sm:py-16">
             <span className="inline-flex items-center gap-2 rounded-full border border-teal-200/25 bg-white/10 px-4 py-2 text-xs font-extrabold text-teal-100"><BadgeCheck size={16}/> منصة الرعاية السنية الرقمية في ليبيا</span>
             <h1 className="mt-6 text-4xl font-black leading-[1.35] sm:text-5xl lg:text-6xl">{t("ابتسامتك تستحق","Your smile deserves")}<br/><span className="text-teal-300">{t("رعاية أفضل كل يوم","better care every day")}</span></h1>
+            <Link to="/register-dentist" className="mx-auto mt-5 inline-flex w-full max-w-xs items-center justify-center gap-2 rounded-2xl border border-teal-200/40 bg-teal-500 px-6 py-3.5 text-sm font-black text-white shadow-lg shadow-teal-950/20 transition hover:-translate-y-0.5 hover:bg-teal-400 sm:w-auto sm:px-8"><UserPlus size={18}/>{t("انضم إلينا كطبيب","Join us as a dentist")}</Link>
             <p className="mx-auto mt-4 max-w-2xl text-sm leading-8 text-slate-200 sm:text-base">{t("اكتشف أطباء الأسنان والعيادات المعتمدة، تعرّف على التخصص المناسب، واطلب موعدك بسهولة من مكان واحد.","Discover verified dentists and clinics, find the right specialty, and request an appointment easily in one place.")}</p>
             <div className="mx-auto mt-8 flex max-w-2xl flex-col gap-3 rounded-2xl bg-white p-3 shadow-2xl sm:flex-row">
               <label className="flex flex-1 items-center gap-3 rounded-xl bg-slate-50 px-4 text-slate-500"><Search size={20} className="shrink-0 text-teal-700"/><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")document.getElementById("doctor-directory")?.scrollIntoView({behavior:"smooth"});}} placeholder={t("ابحث باسم الطبيب أو التخصص أو المدينة...","Search by dentist, specialty, or city...")} className="w-full bg-transparent py-4 text-sm font-semibold text-slate-800 outline-none placeholder:text-slate-400"/></label>
@@ -246,7 +246,7 @@ function Home() {
           <Link to="/register-dentist" className="mt-5 inline-flex shrink-0 items-center justify-center rounded-xl bg-teal-700 px-7 py-3.5 text-sm font-black text-white shadow-lg transition hover:bg-teal-800 sm:mt-0">{t("تسجيل طبيب جديد","Register as a dentist")}</Link>
         </section>
       </main>
-      <footer className="border-t border-teal-900/10 bg-[#062f32] px-5 py-9 text-center text-teal-100"><div className="text-2xl">🦷</div><b className="mt-2 block text-lg font-black text-white">Dental World · عالم طب الأسنان</b><p className="mt-2 text-xs text-teal-200">{t("منصة رقمية لتنظيم الوصول إلى خدمات طب الأسنان في ليبيا","A digital platform connecting people with dental services in Libya")}</p><p className="mt-5 text-[11px] text-teal-300/70">© {new Date().getFullYear()} Dental World. جميع الحقوق محفوظة.</p><div className="mt-3 flex justify-center gap-5 text-xs font-semibold text-teal-200"><Link to="/legal/terms" className="underline underline-offset-4 hover:text-white">{t("شروط الاستخدام","Terms of Use")}</Link><Link to="/legal/privacy" className="underline underline-offset-4 hover:text-white">{t("سياسة الخصوصية","Privacy Policy")}</Link></div></footer>
+      <footer className="border-t border-teal-900/10 bg-[#062f32] px-5 py-9 text-center text-teal-100"><div className="text-2xl">🦷</div><b className="mt-2 block text-lg font-black text-white">Dental World · عالم طب الأسنان</b><p className="mt-2 text-xs text-teal-200">{t("منصة رقمية لتنظيم الوصول إلى خدمات طب الأسنان في ليبيا","A digital platform connecting people with dental services in Libya")}</p><div className="mt-5 flex justify-center"><LanguageSwitcher /></div><p className="mt-5 text-[11px] text-teal-300/70">© {new Date().getFullYear()} Dental World. جميع الحقوق محفوظة.</p><div className="mt-3 flex justify-center gap-5 text-xs font-semibold text-teal-200"><Link to="/legal/terms" className="underline underline-offset-4 hover:text-white">{t("شروط الاستخدام","Terms of Use")}</Link><Link to="/legal/privacy" className="underline underline-offset-4 hover:text-white">{t("سياسة الخصوصية","Privacy Policy")}</Link></div></footer>
     </div>
   );
 }
@@ -408,7 +408,6 @@ function PasswordRecoveryRedirect() {
 function App() {
   return (
     <BrowserRouter>
-      <LanguageSwitcher />
       <PasswordRecoveryRedirect />
       <DentistSignupReturnHandler />
       <PatientSignupReturnHandler />
