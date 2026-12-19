@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, HeartPulse, Send, ShieldCheck, Sparkles, Stethoscope, Wifi, WifiOff } from "lucide-react";
@@ -33,6 +33,11 @@ export default function OralHealthAssistant() {
   const topics = isArabic ? topicsAr : topicsEn;
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([{ role: "assistant", text: isArabic ? welcome : "Welcome! I’m your Dental World oral-health companion 🦷\\nAsk me about your teeth and gums. I share educational information, but I cannot replace a dentist." }]);
+  useEffect(() => {
+    setMessages(current => current.length === 1 && current[0].role === "assistant"
+      ? [{ role: "assistant", text: isArabic ? welcome : "Welcome! I’m your Dental World oral-health companion 🦷\\nAsk me about your teeth and gums. I share educational information, but I cannot replace a dentist." }]
+      : current);
+  }, [isArabic]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
