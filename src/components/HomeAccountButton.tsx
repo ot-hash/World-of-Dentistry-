@@ -43,5 +43,5 @@ export default function HomeAccountButton() {
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
-  return <Link to={destination} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-2.5 py-2 text-[10px] font-bold text-white transition hover:bg-teal-800 sm:gap-2 sm:px-5 sm:text-sm"><LogIn size={15}/><span>{isArabic ? label : ({ "تسجيل الدخول": "Sign in", "لوحة الإدارة": "Admin dashboard", "لوحة الطبيب": "Dentist dashboard", "حساب الطبيب": "Dentist account", "بوابة العيادة": "Clinic portal", "حالة طلب الطبيب": "Application status", "حجوزاتي": "My appointments" }[label] || label)}</span></Link>;
+  return <Link to={destination} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-2.5 py-2 text-[10px] font-bold text-white transition hover:bg-teal-800 sm:gap-2 sm:px-5 sm:text-sm"><LogIn size={15}/><span>{isArabic ? label : ({ "تسجيل الدخول": "Sign in", "لوحة الإدارة": "Admin dashboard", "لوحة الطبيب": "Dentist dashboard", "حساب الطبيب": "Dentist account", "بوابة العيادة": "Clinic portal", "حالة طلب الطبيب": "Application status", "حجوزاتي": "My appointments" } as Record<string, string>)[label] || label)}</span></Link>;
 }
