@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { LogIn } from "lucide-react";
+import { useLanguage } from "../contexts/LanguageContext";
 
 export default function HomeAccountButton() {
+  const { isArabic } = useLanguage();
   const [destination, setDestination] = useState("/login");
   const [label, setLabel] = useState("تسجيل الدخول");
   useEffect(() => {
@@ -41,5 +43,5 @@ export default function HomeAccountButton() {
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
-  return <Link to={destination} className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2 font-bold text-white transition hover:bg-teal-800"><LogIn size={17}/><span>{label}</span></Link>;
+  return <Link to={destination} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-teal-700 px-2.5 py-2 text-[10px] font-bold text-white transition hover:bg-teal-800 sm:gap-2 sm:px-5 sm:text-sm"><LogIn size={15}/><span>{isArabic ? label : ({ "تسجيل الدخول": "Sign in", "لوحة الإدارة": "Admin dashboard", "لوحة الطبيب": "Dentist dashboard", "حساب الطبيب": "Dentist account", "بوابة العيادة": "Clinic portal", "حالة طلب الطبيب": "Application status", "حجوزاتي": "My appointments" }[label] || label)}</span></Link>;
 }
