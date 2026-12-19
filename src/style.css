@@ -143,3 +143,10 @@ html[data-theme="dark"] .bg-white\/90 { background-color: rgba(31, 41, 55, .94) 
 html[data-theme="dark"] .hover\:bg-slate-50:hover,
 html[data-theme="dark"] .hover\:bg-slate-100:hover,
 html[data-theme="dark"] .hover\:bg-teal-50:hover { background-color: #334155 !important; }
+
+/* Accessible disclosure for dentist payment destination details */
+.dw-payment-details > summary::-webkit-details-marker{display:none}
+.dw-payment-details > summary::marker{content:""}
+.dw-payment-chevron{display:inline-block;transition:transform .2s ease}
+.dw-payment-details[open] .dw-payment-chevron{transform:rotate(180deg)}
+.dw-payment-details > summary:focus-visible{outline:3px solid #0d9488;outline-offset:-3px;border-radius:14px}
