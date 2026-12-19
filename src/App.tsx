@@ -192,12 +192,7 @@ function Home() {
         {myDentistApplication && <section role="status" className="mb-7 rounded-2xl border-2 border-amber-200 bg-amber-50 p-5 shadow-sm"><p className="font-black text-amber-900">{t("طلب انضمام الطبيب قيد المراجعة","Dentist application under review")}</p><p className="mt-1 text-sm leading-6 text-amber-900">أهلاً د. {myDentistApplication.full_name}، استلمنا طلبك بنجاح وفريق الإدارة يراجعه حالياً.</p><p className="mt-2 break-all text-sm font-bold text-amber-950" dir="ltr">{myDentistApplication.contact_email}</p></section>}
 
         <section className="relative mb-9 w-screen max-w-none overflow-hidden bg-[#073b40] text-white shadow-2xl shadow-teal-950/15" style={{ marginInline: "calc(50% - 50vw)" }}>
-          <style>{`@keyframes dentalHeroFade { 0%, 28% { opacity: 1; } 34%, 94% { opacity: 0; } 100% { opacity: 1; } } .dental-hero-slide { animation: dentalHeroFade 21s infinite; } .dental-hero-slide:nth-child(2) { animation-delay: 7s; opacity: 0; } .dental-hero-slide:nth-child(3) { animation-delay: 14s; opacity: 0; } @media (prefers-reduced-motion: reduce) { .dental-hero-slide { animation: none !important; } .dental-hero-slide:first-child { opacity: 1 !important; } .dental-hero-slide:not(:first-child) { display: none; } }`}</style>
-          <div className="absolute inset-0">
-            <div className="dental-hero-slide absolute inset-0 bg-cover bg-center" style={{backgroundImage:"url('https://cdn.pixabay.com/photo/2018/03/27/00/50/adult-3264741_1280.jpg')"}} />
-            <div className="dental-hero-slide absolute inset-0 bg-cover bg-center" style={{backgroundImage:"url('https://cdn.pixabay.com/photo/2017/07/23/10/44/dentist-2530990_1280.jpg')"}} />
-            <div className="dental-hero-slide absolute inset-0 bg-cover bg-center" style={{backgroundImage:"url('https://cdn.pixabay.com/photo/2014/08/26/21/54/dentist-428646_1280.jpg')"}} />
-          </div>
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(20,184,166,0.28),_transparent_55%),linear-gradient(135deg,_#073b40,_#062f35)]" />
           <div className="absolute inset-0 bg-gradient-to-l from-[#06363b]/45 via-[#06363b]/20 to-[#06363b]/10" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#062f35]/15 via-transparent to-transparent" />
           <div className="relative z-10 mx-auto max-w-7xl px-5 py-12 sm:px-10 sm:py-16 lg:py-20">
