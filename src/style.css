@@ -150,3 +150,8 @@ html[data-theme="dark"] .hover\:bg-teal-50:hover { background-color: #334155 !im
 .dw-payment-chevron{display:inline-block;transition:transform .2s ease}
 .dw-payment-details[open] .dw-payment-chevron{transform:rotate(180deg)}
 .dw-payment-details > summary:focus-visible{outline:3px solid #0d9488;outline-offset:-3px;border-radius:14px}
+
+/* Respect the selected language direction even in legacy pages with RTL roots. */
+html[data-language="en"] [dir="rtl"]{direction:ltr!important}
+html[data-language="en"] [dir="rtl"] .text-right{text-align:left!important}
+html[data-language="en"] [dir="rtl"] .text-start{text-align:left!important}
