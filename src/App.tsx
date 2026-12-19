@@ -28,6 +28,7 @@ const DentistApplicationStatus = lazy(() => import("./pages/DentistApplicationSt
 const TermsOfUse = lazy(() => import("./pages/LegalPages").then(module => ({ default: module.TermsOfUse })));
 const PrivacyPolicy = lazy(() => import("./pages/LegalPages").then(module => ({ default: module.PrivacyPolicy })));
 import { supabase } from "./lib/supabase";
+import LanguageSwitcher from "./components/LanguageSwitcher";
 import { ArrowLeft, BadgeCheck, CalendarCheck, MessageCircle, Search, ShieldCheck } from "lucide-react";
 
 type Clinic = {
@@ -404,6 +405,7 @@ function PasswordRecoveryRedirect() {
 function App() {
   return (
     <BrowserRouter>
+      <LanguageSwitcher />
       <PasswordRecoveryRedirect />
       <DentistSignupReturnHandler />
       <PatientSignupReturnHandler />
