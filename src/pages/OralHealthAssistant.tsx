@@ -26,7 +26,7 @@ const topicsEn = [
   { label: "Toothache", query: "What should I do if I have a toothache?" },
 ];
 
-const welcome = "أهلاً بك! أنا {isArabic ? "رفيقك لصحة أسنانك" : "Your Oral Health Companion"} 🦷\nاسألني عن صحة الفم والأسنان، وسأحاول مساعدتك بمعلومات توعوية واضحة. تذكّر أنني لا أستبدل فحص طبيب الأسنان.";
+const welcome = "أهلاً بك! أنا رفيقك لصحة أسنانك 🦷\nاسألني عن صحة الفم والأسنان، وسأحاول مساعدتك بمعلومات توعوية واضحة. تذكّر أنني لا أستبدل فحص طبيب الأسنان.";
 
 export default function OralHealthAssistant() {
   const { isArabic } = useLanguage();
@@ -93,7 +93,7 @@ export default function OralHealthAssistant() {
                 <span className="inline-flex items-center gap-2"><Stethoscope size={15}/> {isArabic ? "لا يغني عن الطبيب" : "Not a substitute for a dentist"}</span>
               </div>
             </div>
-            <img src="/dental-assistant-mascot.svg" alt="شخصية {isArabic ? "رفيقك لصحة أسنانك" : "Your Oral Health Companion"}" className="mx-auto h-40 w-40 rounded-[2rem] border-4 border-white/30 object-cover shadow-2xl sm:mx-0 sm:h-48 sm:w-48" />
+            <img src="/dental-assistant-mascot.svg" alt={isArabic ? "شخصية رفيقك لصحة أسنانك" : "Your Oral Health Companion"} className="mx-auto h-40 w-40 rounded-[2rem] border-4 border-white/30 object-cover shadow-2xl sm:mx-0 sm:h-48 sm:w-48" />
           </div>
         </section>
 
@@ -105,7 +105,7 @@ export default function OralHealthAssistant() {
                 <p className="mt-1 text-xs leading-6 text-slate-500">{isArabic ? "اسأل بطريقتك، ويمكنك متابعة الحديث بسؤال آخر." : "Ask in your own words and continue with follow-up questions."}</p>
               </div>
               <span className={online ? "inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700" : "inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700"}>
-                {online ? <Wifi size={14}/> : <WifiOff size={14}/>} {online ? "{isArabic ? "متصل بالإنترنت" : "Online"}" : "{isArabic ? "غير متصل" : "Offline"}"}
+                {online ? <Wifi size={14}/> : <WifiOff size={14}/>} {online ? (isArabic ? "متصل بالإنترنت" : "Online") : (isArabic ? "غير متصل" : "Offline")}
               </span>
             </div>
             <div className="flex min-h-[340px] flex-col gap-4 p-4 sm:p-6" aria-live="polite">
@@ -120,7 +120,7 @@ export default function OralHealthAssistant() {
             </div>
             <form onSubmit={handleSubmit} className="flex gap-2 border-t border-slate-100 bg-white p-3 sm:p-4">
               <label className="sr-only" htmlFor="oral-health-question">{isArabic ? "اكتب سؤالك" : "Your question"}</label>
-              <input id="oral-health-question" value={question} onChange={event => setQuestion(event.target.value)} maxLength={1200} placeholder="{isArabic ? "اكتب سؤالك" : "Your question"} هنا..." className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100" />
+              <input id="oral-health-question" value={question} onChange={event => setQuestion(event.target.value)} maxLength={1200} placeholder={isArabic ? "اكتب سؤالك هنا..." : "Type your question here..."} className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100" />
               <button type="submit" disabled={!question.trim() || sending} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-black text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"><Send size={17}/><span className="hidden sm:inline">{isArabic ? "إرسال" : "Send"}</span></button>
             </form>
           </section>
@@ -129,12 +129,12 @@ export default function OralHealthAssistant() {
             <section className="rounded-[1.5rem] border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex items-center gap-2"><BookOpen size={19} className="text-teal-700"/><h2 className="font-black text-slate-900">{isArabic ? "ابدأ بسؤال" : "Start with a question"}</h2></div>
               <div className="mt-4 flex flex-col gap-2">
-                {topics.map(topic => <button key={topic.label} type="button" disabled={sending} onClick={() => void sendQuestion(topic.query)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-right text-xs font-bold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 disabled:opacity-50">{topic.label}</button>)}
+                {topics.map(topic => <button key={topic.label} type="button" disabled={sending} onClick={() => void sendQuestion(topic.query)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-start text-xs font-bold text-slate-700 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800 disabled:opacity-50">{topic.label}</button>)}
               </div>
             </section>
             <section className="rounded-[1.5rem] border border-amber-200 bg-amber-50 p-5">
               <h2 className="font-black text-amber-950">{isArabic ? "سلامتك أولاً" : "Your safety comes first"}</h2>
-              <p className="mt-2 text-xs leading-7 text-amber-900">المساعد للتثقيف العام فقط، ولا يشخّص الحالات أو يصف العلاج. لا ترسل بيانات شخصية أو صوراً طبية. تورم الوجه مع صعوبة التنفس أو البلع حالة طارئة تستلزم الطوارئ فوراً.</p>
+              <p className="mt-2 text-xs leading-7 text-amber-900">{isArabic ? "المساعد للتثقيف العام فقط، ولا يشخّص الحالات أو يصف العلاج. لا ترسل بيانات شخصية أو صوراً طبية. تورم الوجه مع صعوبة التنفس أو البلع حالة طارئة تستلزم الطوارئ فوراً." : "This assistant provides general education only. It does not diagnose or prescribe treatment. Do not send personal details or medical images. Facial swelling with difficulty breathing or swallowing is an emergency."}</p>
             </section>
             <Link to="/" className="block rounded-xl bg-teal-700 px-4 py-3 text-center text-sm font-black text-white transition hover:bg-teal-800">{isArabic ? "استكشف الأطباء والعيادات" : "Explore dentists and clinics"}</Link>
           </aside>
