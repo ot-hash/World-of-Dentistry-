@@ -191,11 +191,16 @@ function Home() {
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-9">
         {myDentistApplication && <section role="status" className="mb-7 rounded-2xl border-2 border-amber-200 bg-amber-50 p-5 shadow-sm"><p className="font-black text-amber-900">{t("طلب انضمام الطبيب قيد المراجعة","Dentist application under review")}</p><p className="mt-1 text-sm leading-6 text-amber-900">أهلاً د. {myDentistApplication.full_name}، استلمنا طلبك بنجاح وفريق الإدارة يراجعه حالياً.</p><p className="mt-2 break-all text-sm font-bold text-amber-950" dir="ltr">{myDentistApplication.contact_email}</p></section>}
 
-        <section className="relative mb-9 overflow-hidden rounded-[2.2rem] bg-[#073b40] text-white shadow-2xl shadow-teal-950/15">
-          <div className="absolute inset-0 bg-cover bg-[center_42%] opacity-35" style={{backgroundImage:"url('https://images.unsplash.com/photo-1606811971618-4486d14f3f99?auto=format&fit=crop&w=1800&q=85')"}} />
-          <div className="absolute inset-0 bg-gradient-to-l from-[#06363b]/95 via-[#06363b]/82 to-[#06363b]/35" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#062f35]/45 via-transparent to-[#062f35]/15" />
-          <div className="relative z-10 mx-auto max-w-5xl px-5 py-10 sm:px-10 sm:py-14">
+        <section className="relative left-1/2 mb-9 w-screen -translate-x-1/2 overflow-hidden bg-[#073b40] text-white shadow-2xl shadow-teal-950/15">
+          <style>{`@keyframes dentalHeroFade { 0%, 28% { opacity: 1; } 34%, 94% { opacity: 0; } 100% { opacity: 1; } } .dental-hero-slide { animation: dentalHeroFade 21s infinite; } .dental-hero-slide:nth-child(2) { animation-delay: 7s; opacity: 0; } .dental-hero-slide:nth-child(3) { animation-delay: 14s; opacity: 0; } @media (prefers-reduced-motion: reduce) { .dental-hero-slide { animation: none !important; } .dental-hero-slide:first-child { opacity: 1 !important; } .dental-hero-slide:not(:first-child) { display: none; } }`}</style>
+          <div className="absolute inset-0">
+            <div className="dental-hero-slide absolute inset-0 bg-cover bg-center" style={{backgroundImage:"url('https://images.unsplash.com/photo-1606811971618-4486d14f3f99?auto=format&fit=crop&w=2000&q=90')"}} />
+            <div className="dental-hero-slide absolute inset-0 bg-cover bg-center" style={{backgroundImage:"url('https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=2000&q=90')"}} />
+            <div className="dental-hero-slide absolute inset-0 bg-cover bg-center" style={{backgroundImage:"url('https://images.unsplash.com/photo-1609840114035-3c981b782dfe?auto=format&fit=crop&w=2000&q=90')"}} />
+          </div>
+          <div className="absolute inset-0 bg-gradient-to-l from-[#06363b]/85 via-[#06363b]/55 to-[#06363b]/20" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#062f35]/35 via-transparent to-[#062f35]/10" />
+          <div className="relative z-10 mx-auto max-w-7xl px-5 py-12 sm:px-10 sm:py-16 lg:py-20">
             <div className="max-w-3xl">
               <span className="inline-flex items-center gap-2 rounded-full border border-teal-100/25 bg-white/10 px-4 py-2 text-xs font-extrabold text-teal-50 backdrop-blur-sm"><BadgeCheck size={16}/> {t("منصة الرعاية السنية الرقمية في ليبيا","Your dental-care destination in Libya")}</span>
               <h1 className="mt-5 text-3xl font-black leading-[1.4] sm:text-5xl">{t("ابتسامتك تستحق","Your smile deserves")}<br/><span className="text-teal-200">{t("رعاية أفضل كل يوم","better care every day")}</span></h1>
