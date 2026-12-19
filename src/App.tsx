@@ -164,7 +164,7 @@ function Home() {
   }), [activeClinics, availableDentists, search]);
 
   return (
-    <div dir={isArabic ? "rtl" : "ltr"} className="min-h-screen bg-[#f4f8f8] text-slate-800 home-shell">
+    <div dir={isArabic ? "rtl" : "ltr"} className="min-h-screen overflow-x-hidden bg-[#f4f8f8] text-slate-800 home-shell">
       {registrationNotice && <div role="status" className="mx-auto mt-4 max-w-7xl rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-bold leading-7 text-emerald-800">{registrationNotice}</div>}
       <header className="sticky top-0 z-30 border-b border-white/70 bg-white/90 shadow-sm backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
