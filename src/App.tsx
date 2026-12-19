@@ -13,6 +13,7 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const ClinicDetails = lazy(() => import("./pages/ClinicDetails"));
 const DentistSchedule = lazy(() => import("./pages/DentistSchedule"));
 const PatientDashboard = lazy(() => import("./pages/PatientDashboard"));
+const OralHealthAssistant = lazy(() => import("./pages/OralHealthAssistant"));
 import ProtectedRoute from "./components/ProtectedRoute";
 import HomeAccountButton from "./components/HomeAccountButton";
 import SessionManager from "./components/SessionManager";
@@ -170,6 +171,7 @@ function Home() {
           <nav className="hidden items-center gap-7 text-sm font-bold text-slate-600 sm:flex">
             <a href="#doctor-directory" className="transition hover:text-teal-700">الأطباء</a>
             <a href="#clinic-search" className="transition hover:text-teal-700">العيادات</a>
+            <Link to="/oral-health-assistant" className="transition hover:text-teal-700">مساعد الأسنان</Link>
           </nav>
           <div className="flex items-center gap-2">
             <Link to="/register-dentist" className="hidden rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-extrabold text-teal-800 transition hover:bg-teal-100 sm:inline-flex">انضم كطبيب</Link>
@@ -196,6 +198,14 @@ function Home() {
             <div className="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs font-bold text-teal-100"><span className="inline-flex items-center gap-2"><ShieldCheck size={15}/> أطباء معتمدون</span><span className="inline-flex items-center gap-2"><CalendarCheck size={15}/> حجز منظم</span><span className="inline-flex items-center gap-2"><MessageCircle size={15}/> تواصل خاص</span></div>
           </div>
         </section>
+
+        <Link to="/oral-health-assistant" className="mb-12 flex flex-col gap-4 overflow-hidden rounded-[1.8rem] border border-teal-100 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg sm:flex-row sm:items-center sm:justify-between sm:p-8">
+          <div className="flex items-center gap-4">
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-teal-50 text-4xl">🦷</span>
+            <span><span className="block text-xs font-black text-teal-700">رفيقك لصحة أسنانك</span><strong className="mt-1 block text-xl font-black text-slate-900">اسأل وتعلّم كيف تعتني بابتسامتك</strong><span className="mt-1 block text-sm leading-6 text-slate-500">نصائح توعوية مبسطة عن الأسنان واللثة والعناية اليومية.</span></span>
+          </div>
+          <span className="inline-flex shrink-0 items-center justify-center rounded-xl bg-teal-700 px-6 py-3 text-sm font-black text-white">افتح المساعد <ArrowLeft size={16} className="mr-2"/></span>
+        </Link>
 
         <section id="doctor-directory" className="mb-14 scroll-mt-28">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -404,6 +414,7 @@ function App() {
       <Suspense fallback={<div dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-bold text-slate-600">جارٍ تحميل الصفحة...</div>}>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/oral-health-assistant" element={<OralHealthAssistant />} />
         <Route path="/legal/terms" element={<TermsOfUse />} />
         <Route path="/legal/privacy" element={<PrivacyPolicy />} />
         <Route path="/login" element={<Login />} />
